@@ -44,13 +44,7 @@ ollama pull qwen2.5:7b     # one time, about 4.7 GB
 ollama serve               # leave this terminal open; use a second terminal for the rest
 ```
 
-Then set these three lines in `.env`:
-
-```
-LLM_BASE_URL=http://localhost:11434/v1
-LLM_MODEL=qwen2.5:7b
-LLM_API_KEY=ollama
-```
+The `.env` you copied in step 1 is already set up for this (Option A block), so there's nothing to edit.
 
 **Option B: on the SMU GPU cluster** (the model used for the real results)
 
@@ -71,8 +65,8 @@ tail -f vllm-<jobid>.log                      # wait for "Application startup co
 ssh -N -L 8000:<node>:8000 <you>@<login-node>
 ```
 
-Keep the default `LLM_BASE_URL=http://localhost:8000/v1` and `LLM_MODEL` in `.env`.
-Report results from this model only, because S1 to S4 must all use the same one.
+In `.env`, comment out the Option A block, uncomment the Option B block, and set `LLM_API_KEY`
+to your `VLLM_API_KEY`. Report results from this model only, because S1 to S4 must all use the same one.
 
 **Either option, check the LLM is reachable:**
 
