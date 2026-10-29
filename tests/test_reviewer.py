@@ -34,3 +34,19 @@ def test_parse_reviewer_json():
     assert _parse_issues('Sure! {"issues": ["Finding 1: wrong age"]}') == ["Finding 1: wrong age"]
     assert _parse_issues('{"issues": []}') == []
     assert _parse_issues("looks good") is None
+
+
+def test_parse_per_finding_judgements():
+    reply = ('{"findings": [{"finding": 1, "supported": true, "reason": "T1 says look-alike"},'
+             ' {"finding": 2, "supported": false, "reason": "T1 says 400 days, not 3"}],'
+             ' "risk_ok": true, "risk_reason": "fake link"}')
+    assert _parse_issues(reply) == ["Finding 2: T1 says 400 days, not 3"]
+
+
+def test_all_supported_means_no_issues():
+    assert _parse_issues('{"findings": [{"finding": 1, "supported": true, "reason": "ok"}], "risk_ok": true}') == []
+
+
+def test_bad_overall_risk_is_an_issue():
+    issues = _parse_issues('{"findings": [], "risk_ok": false, "risk_reason": "only urgent tone"}')
+    assert issues == ["Overall risk: only urgent tone"]
