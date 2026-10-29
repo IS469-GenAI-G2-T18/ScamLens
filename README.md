@@ -9,6 +9,106 @@ message ─► guardrails ─► investigator loop ⇄ MCP tools ─► reviewer
               └──────────── every step ──► traces/<run_id>.jsonl
 ```
 
+## How to run it
+
+Every command below runs from the project folder, in a terminal.
+
+### Step 1: one-time setup
+
+```bash
+cd ScamLens
+python3 -m venv .venv
+source .venv/bin/activate          # your prompt now starts with (.venv)
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Each time you open a new terminal, run `cd ScamLens` and `source .venv/bin/activate` again.
+
+### Step 2: check the code works (no LLM needed)
+
+```bash
+pytest -v
+```
+
+All 35 tests should say `PASSED`. Run this after every change.
+
+### Step 3: start an LLM
+
+The agent needs an LLM server. Pick one option.
+
+**Option A: on your laptop with Ollama** (easiest, fine for trying it out)
+
+```bash
+ollama pull qwen2.5:7b     # one time, about 4.7 GB
+ollama serve               # leave this terminal open; use a second terminal for the rest
+```
+
+Then set these three lines in `.env`:
+
+```
+LLM_BASE_URL=http://localhost:11434/v1
+LLM_MODEL=qwen2.5:7b
+LLM_API_KEY=ollama
+```
+
+**Option B: on the SMU GPU cluster** (the model used for the real results)
+
+Check SMU's cluster docs for partition names, GPU types and time limits, then adjust
+`cluster/serve_llm.sbatch` to match.
+
+```bash
+# on the cluster login node, one time:
+python3 -m venv ~/venvs/vllm && source ~/venvs/vllm/bin/activate && pip install vllm
+
+# on the cluster, each session:
+export VLLM_API_KEY=<long random string>      # put the same value in .env as LLM_API_KEY
+sbatch cluster/serve_llm.sbatch
+squeue -u $USER                               # wait for state R; note the node name
+tail -f vllm-<jobid>.log                      # wait for "Application startup complete"
+
+# on your laptop, in a terminal you leave open:
+ssh -N -L 8000:<node>:8000 <you>@<login-node>
+```
+
+Keep the default `LLM_BASE_URL=http://localhost:8000/v1` and `LLM_MODEL` in `.env`.
+Report results from this model only, because S1 to S4 must all use the same one.
+
+**Either option, check the LLM is reachable:**
+
+```bash
+python scripts/check_llm.py        # all 3 checks must pass
+```
+
+### Step 4: use it
+
+| To do this | Run |
+|---|---|
+| Investigate your own message, watching each step live | `python -m agent "DBS: Your account is locked. Verify at dbs-secure.co" --sender DBS` |
+| Investigate an email | `python -m agent "Confirm your login at https://bit.ly/x" --channel email --sender "DBS <a@dbs-alerts.test>"` |
+| Try a built-in example | `python -m agent --sample s03` |
+| Compare with the bare agent (no reviewer, no guardrails) | `python -m agent --sample s03 --system S3` |
+| Run all 10 examples, one result line each | `python scripts/smoke_test.py` |
+| Run a few examples with every step shown | `python scripts/smoke_test.py -v --only s01,g05` |
+| Replay the last run | `python scripts/show_trace.py --latest` |
+| Open the demo app in your browser | `streamlit run app/streamlit_app.py` |
+| Stop a run | `Ctrl+C` |
+
+Built-in examples (in `data/sample_messages.jsonl`): `s01` to `s05` are scams, `g01` to `g05` are genuine.
+Add `--full` to `python -m agent` or `show_trace.py` to see long results without shortening.
+Every run is saved to `traces/<run id>.jsonl`.
+
+### For teammates
+
+Member 4, calling the agent from Python:
+
+```python
+from agent import preset, run_batch
+results = run_batch(messages, preset("S4", disabled_tools=["search_advisories"]), tag="r1")
+```
+
+Member 2, switching from the mock tools to your real server: set `MCP_SERVER_CMD=python path/to/server.py` in `.env`.
+
 ## What's where
 
 | File | What it does |
@@ -27,62 +127,6 @@ message ─► guardrails ─► investigator loop ⇄ MCP tools ─► reviewer
 | `scripts/check_llm.py`, `scripts/smoke_test.py` | "Is the LLM up?" and "does the agent work?" checks |
 | `scripts/show_trace.py`, `agent/console.py` | Replay a saved trace / live printing of each step |
 | `tests/` | 35 tests; they run without a GPU using a scripted fake LLM |
-
-## Setup (your laptop)
-
-```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env          # then edit it
-pytest                        # should be all green, no LLM needed
-```
-
-## Running the LLM on the SMU GPU cluster
-
-Check SMU's cluster docs for partition names, GPU types and time limits, then adjust
-`cluster/serve_llm.sbatch` to match.
-
-```bash
-# on the cluster login node, one time:
-python3 -m venv ~/venvs/vllm && source ~/venvs/vllm/bin/activate && pip install vllm
-
-# each session:
-export VLLM_API_KEY=<long random string>      # put the same value in your laptop's .env as LLM_API_KEY
-sbatch cluster/serve_llm.sbatch
-squeue -u $USER                               # wait for state R; note the node name
-tail -f vllm-<jobid>.log                      # wait for "Application startup complete"
-```
-
-```bash
-# on your laptop, in another terminal (keep it open):
-ssh -N -L 8000:<node>:8000 <you>@<login-node>
-python scripts/check_llm.py                   # all 3 checks must pass
-```
-
-**Quick local alternative** (slower, weaker model, fine for plumbing tests):
-`ollama pull qwen2.5:7b`, then set `LLM_BASE_URL=http://localhost:11434/v1`, `LLM_MODEL=qwen2.5:7b`,
-`LLM_API_KEY=ollama`. Don't report results from a different model than the one used for S1 and S2.
-
-## Using it
-
-```bash
-python -m agent "DBS: Your account is locked. Verify at dbs-secure.co within 24h." --sender DBS   # watch it live
-python -m agent --sample s03                  # a message from data/sample_messages.jsonl
-python -m agent --sample s03 --system S3      # bare agent, for comparison
-python scripts/smoke_test.py                  # all 10 samples, one progress line each
-python scripts/smoke_test.py -v --only s01,g01   # with every step live
-python scripts/show_trace.py --latest         # replay the most recent trace
-streamlit run app/streamlit_app.py            # demo
-```
-
-From Python (Member 4):
-
-```python
-from agent import preset, run_batch
-results = run_batch(messages, preset("S4", disabled_tools=["search_advisories"]), tag="r1")
-```
-
-Switching to Member 2's real tool server: set `MCP_SERVER_CMD=python path/to/server.py` in `.env`.
 
 ## Design decisions (for the report)
 
