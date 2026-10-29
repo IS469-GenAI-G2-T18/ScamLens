@@ -22,8 +22,9 @@ For integration contracts and inter-member schemas, see [CONTRACTS.md](CONTRACTS
     - [Option B: Remote LLM on SMU GPU Cluster (origami + A40)](#option-b-remote-llm-on-smu-gpu-cluster-origami--a40)
     - [Verification: Test LLM Connectivity & Tool Calling](#verification-test-llm-connectivity--tool-calling)
   - [Step 4: Choose Tool Configuration (Mock vs. Real MCP)](#step-4-choose-tool-configuration-mock-vs-real-mcp)
-  - [Step 5: Run Investigations](#step-5-run-investigations)
-  - [Step 6: Teardown & Resource Cleanup](#step-6-teardown--resource-cleanup)
+  - [Step 5: Launch the Web Demo (Streamlit)](#step-5-launch-the-web-demo-streamlit)
+  - [Step 6: Run Investigations](#step-6-run-investigations)
+  - [Step 7: Teardown & Resource Cleanup](#step-7-teardown--resource-cleanup)
 - [Cluster Troubleshooting](#cluster-troubleshooting)
 - [Teammate Integration Guide](#teammate-integration-guide)
 - [Repository Structure (What's Where)](#repository-structure-whats-where)
@@ -260,9 +261,25 @@ MCP_SERVER_CMD=python mcp/server.py
 
 ---
 
-### Step 5: Run Investigations
+### Step 5: Launch the Web Demo (Streamlit)
 
-Run investigations through the CLI, test against pre-packaged benchmark samples, or open the interactive web UI.
+For an interactive browser-based experience with live progress indicators, system toggles, ablation controls, and visual trace inspectors:
+
+```bash
+# Launch interactive graphical user interface in your browser
+streamlit run app/streamlit_app.py
+```
+
+Once running, navigate to `http://localhost:8501` in your browser. The web UI allows you to:
+- Paste arbitrary suspicious messages or pick from preset case studies.
+- Toggle between System S4 (full pipeline) and System S3 (bare baseline) or selectively ablate individual tools.
+- View structured verdicts, evidence citations (`T1`, `H1`), and full step-by-step reasoning traces.
+
+---
+
+### Step 6: Run Investigations
+
+Run investigations through the CLI, test against pre-packaged benchmark samples, run batch smoke tests, or inspect execution traces.
 
 #### 1. Investigate Custom Messages via CLI
 
@@ -310,16 +327,9 @@ python scripts/show_trace.py --latest
 python scripts/show_trace.py traces/s01-S4-smoke.jsonl --full
 ```
 
-#### 5. Launch the Streamlit Web Demo
-
-```bash
-# Launch interactive graphical user interface in your browser
-streamlit run app/streamlit_app.py
-```
-
 ---
 
-### Step 6: Teardown & Resource Cleanup
+### Step 7: Teardown & Resource Cleanup
 
 To free resources when you are finished working:
 
