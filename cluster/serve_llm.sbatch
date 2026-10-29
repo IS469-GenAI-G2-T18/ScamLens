@@ -6,21 +6,40 @@
 # and whether you need `module load` lines. These differ between clusters.
 
 #SBATCH --job-name=scamlens-llm
-#SBATCH --gres=gpu:1
-#SBATCH --cpus-per-task=8
-#SBATCH --mem=64G
+#SBATCH --partition=student
+# Always name the GPU type: plain gpu:1 can land on an 11 GB GTX 1080 Ti, which vLLM can't use.
+# 48 GB options: gpu:a40:1 (node avenue, tested: NVIDIA A40, 46068 MiB) or gpu:l40s:1 (node lucas, a bit faster).
+# 96 GB option:  gpu:rtx_pro_6000_blackwell_max:1 (node block; needs a recent vLLM build for Blackwell).
+#SBATCH --gres=gpu:a40:1
+# Your QOS caps CPUs per job (sbatch error: QOSMaxCpuPerJobLimit). vLLM runs on the GPU and needs few CPUs.
+# Check your limits: sacctmgr show qos format=name%20,maxtrespu%40,maxtres%40 -p
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=32G
+# student partition: max 24:00:00, no default (so --time is required). Shorter jobs usually start sooner.
+# PreemptMode=REQUEUE: a higher-priority job can stop this one and Slurm restarts it later, possibly on
+# a different node. If ScamLens suddenly can't connect, run `squeue -u $USER` and redo the SSH tunnel.
 #SBATCH --time=08:00:00
 #SBATCH --output=vllm-%j.log
-##SBATCH --partition=<gpu partition>     # remove one '#' and fill in if required
-##SBATCH --account=<your project>
+##SBATCH --account=<your project>       # remove one '#' and fill in if required
 
 set -euo pipefail
 
+# vLLM needs Python 3.10-3.12. The system python3 is 3.9 and the module default is 3.14, so name the version.
+# The venv must be created with this same module loaded:
+#   module load Python/3.12.8-GCCcore-13.3.0 && python3 -m venv ~/venvs/vllm
+module load Python/3.12.8-GCCcore-13.3.0
 source ~/venvs/vllm/bin/activate
 export HF_HOME="${HF_HOME:-$HOME/scratch/hf}"   # model weights are big; keep them off your home quota
+# Download the model once on the login node first, then never go online from the GPU node:
+#   python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen2.5-14B-Instruct')"
+export HF_HUB_OFFLINE=1
+# GPU nodes have no CUDA compiler (nvcc), so FlashInfer's sampler can't compile at startup
+# ("RuntimeError: Could not find nvcc"). Use PyTorch's sampler instead; no real speed difference here.
+export VLLM_USE_FLASHINFER_SAMPLER=0
 : "${VLLM_API_KEY:?Set VLLM_API_KEY before sbatch, e.g. export VLLM_API_KEY=some-long-random-string}"
 
-# 14B needs ~30 GB of GPU memory (A100 40/80GB). On a 24 GB GPU use Qwen/Qwen2.5-7B-Instruct.
+# 14B needs ~30 GB of GPU memory, so it fits an L40S/A40 (48 GB) with room left for parallel requests.
+# On a 3090 (24 GB) use Qwen/Qwen2.5-14B-Instruct-AWQ or Qwen/Qwen2.5-7B-Instruct instead.
 MODEL="${MODEL:-Qwen/Qwen2.5-14B-Instruct}"
 
 echo "Node: $(hostname)  Model: $MODEL"

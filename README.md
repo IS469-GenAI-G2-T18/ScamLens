@@ -52,7 +52,8 @@ Check SMU's cluster docs for partition names, GPU types and time limits, then ad
 `cluster/serve_llm.sbatch` to match.
 
 ```bash
-# on the cluster login node, one time:
+# on the cluster login node, one time (vLLM needs Python 3.10-3.12; the system python3 is 3.9):
+module load Python/3.12.8-GCCcore-13.3.0
 python3 -m venv ~/venvs/vllm && source ~/venvs/vllm/bin/activate && pip install vllm
 
 # on the cluster, each session:
