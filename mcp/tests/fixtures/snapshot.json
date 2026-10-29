@@ -1,0 +1,20 @@
+{
+  "recorded_at": "2026-10-29",
+  "entries": {
+    "redirect:http://bit.ly/dbs-sg-verify": ["http://bit.ly/dbs-sg-verify", "https://dbs-sg-secure.top/login"],
+    "rdap:dbs-sg-secure.top": "2026-10-26",
+    "mx:dbs-sg-secure.top": "no",
+    "crtsh:dbs-sg-secure.top": "2026-10-27",
+    "safebrowsing:https://dbs-sg-secure.top/login": "not listed",
+    "urlhaus:https://dbs-sg-secure.top/login": "not listed",
+    "rdap:old-but-reported.com": "2015-03-02",
+    "mx:old-but-reported.com": "yes",
+    "crtsh:old-but-reported.com": "2016-01-01",
+    "safebrowsing:http://old-but-reported.com/x": "listed: social_engineering",
+    "urlhaus:http://old-but-reported.com/x": "not listed",
+    "rdap:quiet-old-shop.com": "2012-05-05",
+    "mx:quiet-old-shop.com": "yes",
+    "crtsh:quiet-old-shop.com": "2014-02-02",
+    "rdap:singtel.com": "1995-06-14"
+  }
+}
