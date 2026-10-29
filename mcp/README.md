@@ -12,7 +12,7 @@ and a `risk` (`high`, `medium`, `low`, or `unknown` when a lookup failed or ther
 | `check_conversation` (extra) | `text` (a chat, one message per line) | Warning signs in the order they first appear (easy-money offer, move to Telegram, request for money, OTP or app install, pressure, secrecy), each with its line and a quote, and the scam pattern they match (job, investment, police impersonation, romance, phishing, malware, prize) |
 | `check_qr` (extra) | `image` (path or base64) | Reads QR codes; links go through the link check, SGQR/PayNow codes show who the money goes to |
 | `quick_score` | `text` | Fast first-opinion wording classifier (`scam_prob` in `[0, 1]`, `model`, `risk`, plain-English `signals`). Supports a fine-tuned HuggingFace transformer (`mcp/data/quick_score/hf_model/`), a portable TF-IDF + L2 Logistic Regression model (`mcp/data/quick_score/linear_model.json`), or the built-in calibrated linear classifier |
-| `search_advisories` | as in the contract | **Still the mock version** (Member 3). Replace it in `server.py` when the real one is ready |
+| `search_advisories` | `query`, `k` | Finds the official advisories (`data/advisories.csv`) that match a scam, by meaning and by keywords combined. Returns each advisory's summary, official advice, source link and 0-1 score, plus `match`: strong, weak or none. See "How search_advisories works" below |
 
 Two extra fields help the agent go beyond a "scam / not scam" lookup:
 
@@ -21,6 +21,53 @@ Two extra fields help the agent go beyond a "scam / not scam" lookup:
   The numbers in `data/official_contacts.csv` are marked `verified=no` until someone checks them on each official site.
 - `could_not_check` (in `check_link`, and `check_sender` for unknown numbers): lookups that failed or were skipped,
   so a gap is never read as "safe".
+
+## How search_advisories works
+
+**In one sentence:** it looks up which police advisory a suspicious message most resembles, and says how sure it is.
+
+1. **A small library.** `data/advisories.csv` has one row per official advisory: `title`, `text` (how the scam works),
+   `advice` (what to do), `advice_origin` (`source` if the advice is on the source page, `general` if it is general good
+   practice, `partly`), `examples` (2-3 typical scam messages, separated by ` | `), `genuine_examples` (real, harmless
+   messages on the same topic, e.g. a genuine "new payee added" bank alert), `source` link, `scam_type`, `date`.
+2. **Passages.** Each advisory is searchable through its summary *and* each example message. A query that describes the
+   scam matches the summary; a query that sounds like the scam message itself matches an example.
+3. **Two ways of matching, combined.**
+   - *Meaning* (embedding): the `all-MiniLM-L6-v2` model turns text into numbers so that similar meanings sit close together,
+     e.g. "parcel stuck, pay to release" matches "redelivery fee". Needs `sentence-transformers`; the model downloads once.
+   - *Words* (keyword, TF-IDF): shared words count, rare ones like "SingPost" or "APK" count more.
+   - *Hybrid* (default) merges the two rankings with reciprocal rank fusion, so an advisory either method ranks highly comes first.
+4. **How sure.** Each result has a `score` from 0 to 1, and the search returns `match` with `what_the_match_means`:
+   `strong` (the message follows a known scam pattern: one warning sign, not proof), `weak` (search again with more
+   specific words) or `none` (no advisory covers this, which does not mean safe). This is what lets the agent decide
+   to retry, the "agentic" part of the RAG.
+5. **Not fooled by genuine look-alikes.** A match measures similarity, not scamminess: a real bank alert is about the
+   same topic as bank phishing. So the genuine examples are scored too. If the message is closer to a genuine example
+   than to the scam passages, `match` is capped at `weak`, the result shows `closer_to_genuine`, and a `warning` tells
+   the agent to rely on the link and sender checks.
+6. **Fast and never breaks.** The server loads the model in the background when it starts, so the first search isn't slow.
+   Without the model it falls back to keyword search and says so in `note`.
+
+Settings: `SCAMLENS_ADVISORY_SEARCH` = `hybrid` (default), `embedding` or `keyword`; `SCAMLENS_EMBED_MODEL` to try another model.
+
+**Measuring it:** `python eval_advisories.py` runs the 38 test queries in `data/advisory_eval.csv` (28 scams, 2 unrelated questions,
+8 genuine messages) and prints for each method: hit@1, hit@3, MRR, *scam strong* (scam queries that got a strong
+match) and *false strong* (genuine messages that got a strong match), plus the scores to set the thresholds in `advisories.py`.
+
+Keyword search, measured in the sandbox (embedding and hybrid need the model, run them on a laptop):
+
+| | hit@1 | hit@3 | false strong on genuine messages |
+|---|---|---|---|
+| summaries only | 89% | 100% | not measured |
+| + scam example messages | 96% | 100% | 38% |
+| + genuine look-alikes | 96% | 100% | 12% (1 of 8) |
+
+**Known limits:** the summaries and examples are paraphrases written for this project, not quotes, and 2 of the 14
+advisories come from news sites. The evaluation queries were written by the same person as the examples, so ask
+someone else to add queries for a fairer number. Keyword search is English-only. The embedding thresholds
+(0.55 / 0.35) are untuned until `eval_advisories.py` is run with the model.
+
+To add an advisory, add a row to the CSV. Keep its examples different from the eval queries, or the numbers will be too good.
 
 ## Setup
 

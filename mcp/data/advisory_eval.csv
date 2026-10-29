@@ -1,0 +1,39 @@
+query,expected_scam_type
+fake job asking me to share my Singpass password,job_scam
+job screening wants my NRIC photo and Singpass login,job_scam
+recruiter asked me to approve a Singpass request,job_scam
+"part-time job liking products, then pay to unlock commission",job_scam
+"WhatsApp job offer earn money daily, must top up first",job_scam
+cannot withdraw earnings until I pay more for tasks,job_scam
+"parcel held, pay small fee to redeliver",parcel_phishing
+delivery failed SMS with link asking card details,parcel_phishing
+"SingPost WhatsApp says address incomplete, click to reschedule",parcel_phishing
+"customs detained my parcel, confirm details via link",parcel_phishing
+"bank SMS says my account is suspended, verify at link",bank_phishing
+"DBS digital token will be deactivated, re-register",bank_phishing
+text claims unusual activity on my bank account with login link,bank_phishing
+SMS came from an email address saying my card is blocked,bank_phishing
+caller from telco says my number was used for crime,government_impersonation
+"police officer says I am linked to money laundering, keep it secret",government_impersonation
+told to withdraw cash and hand it over for safe keeping,government_impersonation
+met someone online who shows me crypto trading profits,investment_scam
+investment platform asks for tax before I can withdraw profit,investment_scam
+guaranteed weekly returns from a trading group on Telegram,investment_scam
+asked to install an APK to fix a payment problem,malware_scam
+told to turn off Google Play Protect and install an app,malware_scam
+seller wants PayNow first for concert tickets,ecommerce_scam
+"cheap iPhone on Instagram, deposit by bank transfer",ecommerce_scam
+unknown number says guess who I am and asks for money,impersonation_friend_family
+son messaged from a new number asking for urgent transfer,impersonation_friend_family
+Lazada staff called about a payment discrepancy and asked for OTP,ecommerce_phishing
+"marketplace says I won a prize, log in to claim",ecommerce_phishing
+recipe for chicken rice,none
+what time does the MRT close tonight,none
+DBS: A new payee JOHN TAN was added to your account on 12 Oct. Not you? Call 1800 111 1111,genuine
+"Your POSB one-time password is 551203, valid for 5 minutes. Never share it",genuine
+OCBC: SGD 250.00 was transferred from your account to MARY LIM via PayNow,genuine
+SingPost: Parcel SG987654321 has been delivered to your letterbox,genuine
+Your Lazada order is out for delivery and will arrive today,genuine
+StarHub: Your monthly bill of $38.50 will be deducted by GIRO on 15 Nov,genuine
+Carousell: The buyer has marked your item as received. Payment will be released to you,genuine
+"Hi it's Wei Ling from tuition, this is my new number, see you Saturday",genuine
