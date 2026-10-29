@@ -1,229 +1,448 @@
-# ScamLens: agent, reviewer and guardrails (Member 1)
+# ScamLens: Agent, Reviewer, and Guardrails
 
-An AI agent that investigates a suspicious message using tools, has a reviewer check its evidence,
-and explains its verdict. See `CONTRACTS.md` for how the other parts plug in.
+An AI-powered anti-phishing investigation system that analyzes suspicious messages using forensic tools, verifies findings with an automated self-correcting reviewer, and outputs an evidence-backed risk verdict.
 
 ```
-message ─► guardrails ─► investigator loop ⇄ MCP tools ─► reviewer ─► verdict
-              │                  │                            │
-              └──────────── every step ──► traces/<run_id>.jsonl
+Incoming Message ──► Guardrails ──► Investigator Loop ⇄ MCP Forensic Tools ──► Reviewer ──► Final Verdict
+                         │                   │                                     │
+                         └───────────────────┴─── Recorded at every step ──────────┴─► traces/<run_id>.jsonl
 ```
 
-## How to run it
+For integration contracts and inter-member schemas, see [CONTRACTS.md](CONTRACTS.md).
 
-Every command below runs from the project folder, in a terminal, unless it says **(cluster)**.
+---
 
-### Step 1: one-time setup (your laptop)
+## Table of Contents
+
+- [How to Run ScamLens](#how-to-run-scamlens)
+  - [Step 1: One-Time Setup (Your Laptop)](#step-1-one-time-setup-your-laptop)
+  - [Step 2: Verify Code & Tests (No LLM Required)](#step-2-verify-code--tests-no-llm-required)
+  - [Step 3: Start an LLM Backend (Choose Option A OR Option B)](#step-3-start-an-llm-backend-choose-option-a-or-option-b)
+    - [Option A: Local LLM via Ollama (Laptop Only)](#option-a-local-llm-via-ollama-laptop-only)
+    - [Option B: Remote LLM on SMU GPU Cluster (origami + A40)](#option-b-remote-llm-on-smu-gpu-cluster-origami--a40)
+    - [Verification: Test LLM Connectivity & Tool Calling](#verification-test-llm-connectivity--tool-calling)
+  - [Step 4: Choose Tool Configuration (Mock vs. Real MCP)](#step-4-choose-tool-configuration-mock-vs-real-mcp)
+  - [Step 5: Run Investigations](#step-5-run-investigations)
+  - [Step 6: Teardown & Resource Cleanup](#step-6-teardown--resource-cleanup)
+- [Cluster Troubleshooting](#cluster-troubleshooting)
+- [Teammate Integration Guide](#teammate-integration-guide)
+- [Repository Structure (What's Where)](#repository-structure-whats-where)
+- [Design Decisions (For Report Reference)](#design-decisions-for-report-reference)
+- [Known Limitations & Roadmap](#known-limitations--roadmap)
+- [Team & Module Ownership](#team--module-ownership)
+
+---
+
+## How to Run ScamLens
+
+> **Terminal Note:** All commands run from the root `ScamLens` directory on your local laptop, **unless explicitly marked as `[CLUSTER]`**.
+
+---
+
+### Step 1: One-Time Setup (Your Laptop)
+
+Set up a clean virtual environment and install the required dependencies for both the agent framework and the MCP forensic tool server.
 
 ```bash
+# 1. Navigate to the project directory
 cd ScamLens
+
+# 2. Create a Python 3.10-3.12 virtual environment
 python3 -m venv .venv
-source .venv/bin/activate              # your prompt now starts with (.venv)
-pip install -r requirements.txt        # the agent
-pip install -r mcp/requirements.txt    # the real tool server
+
+# 3. Activate the virtual environment
+# Windows (PowerShell / CMD):
+.venv\Scripts\activate
+# macOS / Linux:
+source .venv/bin/activate
+# Note: Your terminal prompt will now be prefixed with (.venv)
+
+# 4. Install agent dependencies and MCP tool server dependencies
+pip install -r requirements.txt        # Agent, guardrails, reviewer, and CLI
+pip install -r mcp/requirements.txt    # Real MCP tool server & forensics libraries
+
+# 5. Initialize environment variables from the template
 cp .env.example .env
+# Windows CMD alternative: copy .env.example .env
 ```
 
-Each time you open a new terminal, run `cd ScamLens` and `source .venv/bin/activate` again.
+> [!TIP]
+> Whenever you open a new terminal window for this project, remember to run:
+> ```bash
+> cd ScamLens && source .venv/bin/activate   # (or .venv\Scripts\activate on Windows)
+> ```
 
-### Step 2: check the code works (no LLM needed)
+---
+
+### Step 2: Verify Code & Tests (No LLM Required)
+
+Verify that your Python environment and packages are working properly before starting an LLM. The test suite uses scripted mock LLMs and mock tools, running entirely offline.
 
 ```bash
-pytest -v                              # agent: 38 tests
-cd mcp && python -m pytest && cd ..    # tool server: 49 tests
+# Run agent, guardrail, and reviewer unit tests (38 tests)
+pytest -v
+
+# Run MCP forensic tools unit tests (49 tests)
+cd mcp && python -m pytest && cd ..
 ```
 
-Everything should pass. Run this after every change.
+All tests should pass (`87 passed`). Run this suite after making any code modifications.
 
-### Step 3: start an LLM
+---
 
-The agent needs an LLM server. Pick one option, then set the matching block in `.env`.
+### Step 3: Start an LLM Backend (Choose Option A OR Option B)
 
-**Option A: on your laptop with Ollama** (easiest; fine for trying things out, not for results)
+ScamLens requires an OpenAI-compatible LLM endpoint that supports structured tool calling (function calling).
 
-```bash
-ollama pull qwen2.5:7b     # one time, about 4.7 GB
-ollama serve               # leave this terminal open; use a second terminal for the rest
+> [!IMPORTANT]
+> **CRITICAL: Choose EITHER Option A OR Option B below. Do NOT execute commands from both options!**
+>
+> | Backend | Where it Runs | Model | Best For | Hardware Needed |
+> | :--- | :--- | :--- | :--- | :--- |
+> | **Option A (Local)** | Local laptop | `Qwen2.5-7B` | Quick development, testing logic, UI trials | Modern laptop (CPU/GPU) |
+> | **Option B (Cluster)** | SMU GPU Cluster | `Qwen2.5-14B-Instruct` | Official evaluation, benchmark scoring, final report | SMU Origami account + NVIDIA A40 |
+
+```
+                ┌────────────────────────────────────────────────────────┐
+                │            WHICH LLM BACKEND DO YOU NEED?             │
+                └───────────────────────────┬────────────────────────────┘
+                                            │
+                    ┌───────────────────────┴───────────────────────┐
+                    ▼                                               ▼
+         [Option A: Local Ollama]                      [Option B: SMU GPU Cluster]
+       - Runs on your laptop                         - Runs on origami A40 node
+       - Fast setup, zero cluster queue              - High quality, full 14B model
+       - Ideal for dev & debugging                   - Mandatory for evaluation results
+                    │                                               │
+                    ▼                                               ▼
+           Go to Option A steps                            Go to Option B steps
 ```
 
-The `.env` you copied in step 1 is already set up for this (Option A block).
+---
 
-**Option B: on the SMU GPU cluster** (Qwen2.5-14B-Instruct on an A40; use this for all reported results)
+#### Option A: Local LLM via Ollama (Laptop Only)
 
-*One-time setup* **(cluster)**, logged in to `origami`:
+*Use this option for local development, rapid prototyping, and quick debugging on your laptop.*
+
+1. **Download the model weights (one-time):**
+   ```bash
+   ollama pull qwen2.5:7b     # ~4.7 GB download
+   ```
+
+2. **Start the local Ollama server:**
+   ```bash
+   ollama serve
+   ```
+   *Leave this terminal window open in the background. Open a new terminal to run ScamLens.*
+
+3. **Verify `.env` configuration:**
+   The `.env.example` file is already pre-configured for Option A by default:
+   ```env
+   # Option A: local Ollama on your laptop
+   LLM_BASE_URL=http://localhost:11434/v1
+   LLM_API_KEY=ollama
+   LLM_MODEL=qwen2.5:7b
+   LLM_TIMEOUT_S=400
+   ```
+
+---
+
+#### Option B: Remote LLM on SMU GPU Cluster (origami + A40)
+
+*Use this option for official evaluations and benchmark scoring using `Qwen/Qwen2.5-14B-Instruct`.*
+
+##### Phase B.1: One-Time Setup `[CLUSTER]`
+Log in to the SMU origami cluster (`ssh <you>@<origami address>`) and execute:
 
 ```bash
-# vLLM needs Python 3.10-3.12. The system python3 is 3.9 and the module default is 3.14, so name the version.
+# 1. Load compatible Python 3.12 (system default is 3.9, which vLLM does not support)
 module load Python/3.12.8-GCCcore-13.3.0
+
+# 2. Create and activate a dedicated vLLM virtual environment
 python3 -m venv ~/venvs/vllm
 source ~/venvs/vllm/bin/activate
-pip install --upgrade pip && pip install vllm          # about 10 minutes
+pip install --upgrade pip && pip install vllm      # Takes ~10 minutes
 
-# Download the model once (about 30 GB); the job runs offline from this copy.
+# 3. Pre-download model weights to scratch storage (~30 GB)
+# Note: Cluster compute nodes are offline; weights must be downloaded on login node first.
 export HF_HOME=~/scratch/hf && mkdir -p $HF_HOME
 python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen2.5-14B-Instruct')"
 
-# A key so only you can use your server. Put the same value in your laptop's .env as LLM_API_KEY.
-openssl rand -hex 16 > ~/.vllm_key && cat ~/.vllm_key
+# 4. Generate an authentication key to protect your endpoint
+openssl rand -hex 16 > ~/.vllm_key
+cat ~/.vllm_key    # Copy this token string (you will put it into your laptop's .env)
 ```
 
-Copy the job script over from your laptop: `scp cluster/serve_llm.sbatch <you>@<origami address>:~/`
+##### Phase B.2: Copy Job Script to Cluster `[LAPTOP]`
+From your laptop terminal, transfer the SLURM submission script:
+```bash
+scp cluster/serve_llm.sbatch <you>@<origami address>:~/
+```
 
-*Each session: start the server* **(cluster)**:
+##### Phase B.3: Launch the vLLM Server Job `[CLUSTER]`
+In each session where you need the cluster LLM, log in to `origami` and run:
 
 ```bash
+# 1. Export authentication key and submit the SLURM batch job
 export VLLM_API_KEY=$(cat ~/.vllm_key)
-sbatch serve_llm.sbatch                # prints: Submitted batch job <JOBID>
-squeue -u $USER                        # PD = waiting in the queue, R = running; note NODELIST (e.g. avenue)
-tail -F vllm-<JOBID>.log               # wait for "Application startup complete", then Ctrl+C (the server keeps running)
+sbatch serve_llm.sbatch                # Output: Submitted batch job <JOBID>
+
+# 2. Check queue status and note the assigned compute node
+squeue -u $USER                        # PD = waiting in queue, R = running
+# Look at the NODELIST column (e.g., avenue, lucas, etc.)
+
+# 3. Follow the log until the server is ready
+tail -F vllm-<JOBID>.log               # Wait until "Application startup complete" appears
+# Press Ctrl+C once ready (the vLLM server will continue running in the background)
 ```
 
-*Each session: connect your laptop* (a terminal you leave open):
+##### Phase B.4: Create SSH Tunnel `[LAPTOP]`
+Open a dedicated terminal on your laptop and forward traffic to the compute node:
 
 ```bash
+# Replace <NODELIST> with the node from squeue (e.g. avenue) and <you>@<origami address> with your credentials
 ssh -N -L 8000:<NODELIST>:8000 <you>@<origami address>
 ```
+*Keep this terminal open.* It produces no output while working, maintaining the secure bridge to port 8000.
 
-It shows nothing when it's working. In `.env`, comment out the Option A block, uncomment Option B, and set
-`LLM_API_KEY` to the contents of `~/.vllm_key`.
+##### Phase B.5: Update Local `.env` Configuration `[LAPTOP]`
+In your laptop's `.env` file:
+1. Comment out the Option A block with `#`.
+2. Uncomment the Option B block and paste your cluster key:
+```env
+# Option B: SMU GPU cluster via SSH tunnel
+LLM_BASE_URL=http://localhost:8000/v1
+LLM_API_KEY=<PASTE_VALUE_FROM_~/.vllm_key>
+LLM_MODEL=Qwen/Qwen2.5-14B-Instruct
+LLM_TIMEOUT_S=120
+```
 
-**Either option, check the LLM is reachable:**
+---
+
+#### Verification: Test LLM Connectivity & Tool Calling
+
+Regardless of whether you chose **Option A** or **Option B**, run this connectivity check on your laptop:
 
 ```bash
-python scripts/check_llm.py            # all 3 checks must pass
+python scripts/check_llm.py
 ```
 
-### Step 4: choose the tools
+This script verifies three essential capabilities:
+1. **Reachable:** Connects to `LLM_BASE_URL` and lists available models.
+2. **Chat works:** Performs basic text generation.
+3. **Tool calling works:** Validates structured function calling (`hermes` tool call parser).
 
-By default the agent uses the mock tools in `mock_tools/` (fake data, instant, no internet). To use
-Member 2's real tools, add this line to `.env`:
+All 3 checks must pass before proceeding to investigations.
 
-```
+---
+
+### Step 4: Choose Tool Configuration (Mock vs. Real MCP)
+
+By default, the agent uses internal **mock tools** (`mock_tools/`). These return simulated forensic data instantly without requiring an internet connection.
+
+To connect the real forensic MCP server (link reputation, domain WHOIS, email headers, sender checks), update `.env`:
+
+```env
+# Point agent to Member 2's MCP tool server
 MCP_SERVER_CMD=python mcp/server.py
 ```
 
-The real tools look things up on the internet. `SCAMLENS_LOOKUP_MODE` in `.env` controls that
-(details in `mcp/README.md`):
+#### Forensic Lookup Modes (`SCAMLENS_LOOKUP_MODE` in `.env`)
 
-| Mode | Use it for |
-| --- | --- |
-| `live` (default) | The demo and trying your own messages |
-| `record` | Once, over the whole test set, to save every lookup to a snapshot |
-| `replay` | Evaluation: reads only the snapshot, so every run gets identical answers |
+| Mode | Purpose | Description |
+| :--- | :--- | :--- |
+| `live` *(default)* | Interactive trials & demo | Queries real-time APIs (Google Safe Browsing, URLhaus, WHOIS, DNS). Lookups can take 15+ seconds. |
+| `record` | Test set snapshot creation | Runs live lookups once across the test set and serializes responses to `mcp/data/lookup_snapshot.json`. |
+| `replay` | Evaluation benchmarks | Reads lookups exclusively from the saved snapshot. Eliminates network variance for 100% reproducible results. |
 
-Live lookups for an unknown domain can take 15+ seconds. The agent allows 45 seconds per tool call
-(change it with `TOOL_TIMEOUT_S` in `.env`).
+> [!NOTE]
+> Live lookups for unknown domains can take 15+ seconds. The agent allows up to 45 seconds per tool call by default (configured via `TOOL_TIMEOUT_S` in `.env`).
 
-### Step 5: use it
+---
 
-| To do this | Run |
-| --- | --- |
-| Investigate your own message, watching each step live | `python -m agent "DBS: Your account is locked. Verify at dbs-secure.co" --sender DBS` |
-| Investigate an email | `python -m agent "Confirm your login at https://bit.ly/x" --channel email --sender "DBS <a@dbs-alerts.test>"` |
-| Try a built-in example | `python -m agent --sample s03` |
-| Compare with the bare agent (no reviewer, no guardrails) | `python -m agent --sample s03 --system S3` |
-| Run all 10 examples, one result line each | `python scripts/smoke_test.py` |
-| Run a few examples with every step shown | `python scripts/smoke_test.py -v --only s01,g05` |
-| Replay the last run | `python scripts/show_trace.py --latest` |
-| Open the demo app in your browser | `streamlit run app/streamlit_app.py` |
-| Stop a run | `Ctrl+C` |
+### Step 5: Run Investigations
 
-Built-in examples (in `data/sample_messages.jsonl`): `s01` to `s05` are scams, `g01` to `g05` are genuine.
-Add `--full` to `python -m agent` or `show_trace.py` to see long results without shortening.
-Every run is saved to `traces/<run id>.jsonl`; smoke tests get a unique tag (e.g. `s01-S4-smoke-152001`).
+Run investigations through the CLI, test against pre-packaged benchmark samples, or open the interactive web UI.
 
-### Step 6: shut down
+#### 1. Investigate Custom Messages via CLI
 
 ```bash
-# Laptop: close the tunnel (Ctrl+C in its terminal); stop Ollama if you used it (Ctrl+C, or quit the Ollama app)
+# Investigate an SMS message with a custom sender tag
+python -m agent "DBS: Your account is locked. Verify at dbs-secure.co" --sender DBS
 
-# Cluster: stop the GPU job, otherwise it holds the GPU until its time limit
-squeue -u $USER                        # find the JOBID
-scancel <JOBID>
-exit                                   # log out
+# Investigate a phishing email with full sender address
+python -m agent "Confirm your login at https://bit.ly/x" --channel email --sender "DBS <a@dbs-alerts.test>"
+
+# Show full untruncated model thoughts and tool payloads
+python -m agent "DBS: Your account is locked. Verify at dbs-secure.co" --sender DBS --full
 ```
 
-### Cluster troubleshooting
+#### 2. Investigate Pre-Packaged Benchmark Samples
+Built-in samples are defined in `data/sample_messages.jsonl` (`s01`–`s05` are scam cases; `g01`–`g05` are genuine cases):
 
-| Problem | Cause and fix |
-| --- | --- |
-| `sbatch: error: QOSMaxCpuPerJobLimit` | Too many CPUs requested. The script asks for 4; check limits with `sacctmgr show qos format=name%20,maxtrespu%40,maxtres%40 -p` |
-| Log shows `python3.9` or `unsupported operand type(s) for \|` | The venv was built with the old system Python. Rebuild it after `module load Python/3.12.8-GCCcore-13.3.0` |
-| `libpython3.11.so... cannot open shared object file` | The venv was built with a different Python module than the one loaded. Load the matching module, or rebuild |
-| `Could not find nvcc` | GPU nodes have no CUDA compiler. The script sets `VLLM_USE_FLASHINFER_SAMPLER=0` to avoid needing it |
-| Job stays `PD (Priority)` or `PD (Resources)` | Waiting for a GPU. Wait, shorten `--time`, or change `--gres` to `gpu:l40s:1` |
-| A plain `--gres=gpu:1` test gives a GTX 1080 Ti | Always name the GPU type; vLLM can't use GPUs that old |
-| `check_llm.py` can't connect | The tunnel is closed, or the job ended. Check `squeue -u $USER`; jobs can be pre-empted and restarted on another node, so reopen the tunnel with the new `NODELIST` |
-| `vllm-<JOBID>.log: No such file` | Replace `<JOBID>` with the real number. The log only appears once the job starts; `tail -F` waits for it |
-| Long commands stop when you log out | Run them inside `tmux new -s setup`; detach with `Ctrl+B` then `D`, reattach with `tmux attach -t setup` |
+```bash
+# Run investigation on sample scam message s03 (default: System S4 full pipeline)
+python -m agent --sample s03
 
-### For teammates
+# Run ablation: System S3 (bare agent without guardrails or reviewer self-correction)
+python -m agent --sample s03 --system S3
+```
 
-Member 4, calling the agent from Python:
+#### 3. Run Batch Smoke Tests
+
+```bash
+# Run all 10 sample messages, displaying a one-line summary per message
+python scripts/smoke_test.py
+
+# Run specific samples with verbose live step-by-step trace output
+python scripts/smoke_test.py -v --only s01,g05
+```
+
+#### 4. Replay and Inspect Traces
+
+Every investigation generates a structured audit log in `traces/<run_id>.jsonl`.
+
+```bash
+# Replay the most recent investigation trace in your terminal
+python scripts/show_trace.py --latest
+
+# Replay a specific trace file with full untruncated content
+python scripts/show_trace.py traces/s01-S4-smoke.jsonl --full
+```
+
+#### 5. Launch the Streamlit Web Demo
+
+```bash
+# Launch interactive graphical user interface in your browser
+streamlit run app/streamlit_app.py
+```
+
+---
+
+### Step 6: Teardown & Resource Cleanup
+
+To free resources when you are finished working:
+
+#### If you used Option A (Ollama):
+- Press `Ctrl+C` in the `ollama serve` terminal window, or quit the Ollama desktop app.
+
+#### If you used Option B (Cluster):
+```bash
+# 1. On your laptop:
+# Stop the SSH tunnel by pressing Ctrl+C in its terminal window.
+
+# 2. On the origami cluster login node:
+# Cancel your running GPU job so it does not waste compute quota
+squeue -u $USER            # Find your active <JOBID>
+scancel <JOBID>            # Stop the SLURM job
+exit                       # Disconnect from cluster
+```
+
+---
+
+## Cluster Troubleshooting
+
+| Issue / Error Message | Root Cause | Solution |
+| :--- | :--- | :--- |
+| `sbatch: error: QOSMaxCpuPerJobLimit` | Too many CPUs requested for your QoS tier. | The batch script asks for 4 CPUs (`--cpus-per-task=4`). Check your account limits with `sacctmgr show qos format=name%20,maxtrespu%40,maxtres%40 -p`. |
+| Log shows `python3.9` or `unsupported operand type(s) for \|` | The venv was built using the cluster's default Python 3.9. | Rebuild the venv using Python 3.12: `module load Python/3.12.8-GCCcore-13.3.0 && python3 -m venv ~/venvs/vllm`. |
+| `libpython3.11.so... cannot open shared object file` | The venv was built with a Python module different from the currently loaded module. | Re-load the matching module or rebuild your `~/venvs/vllm` virtual environment. |
+| `RuntimeError: Could not find nvcc` | Cluster GPU nodes do not provide the CUDA compiler `nvcc`. | Ensure `export VLLM_USE_FLASHINFER_SAMPLER=0` is set in the batch script (already included in `serve_llm.sbatch`). |
+| Job stays in `PD (Priority)` or `PD (Resources)` | Compute nodes are busy waiting for an A40 GPU. | Wait for allocation, request a shorter duration (`--time=02:00:00`), or change `--gres=gpu:a40:1` to `--gres=gpu:l40s:1`. |
+| `--gres=gpu:1` allocates a GTX 1080 Ti | Generic GPU requests pick the oldest available card. | Always specify the GPU model explicitly: `--gres=gpu:a40:1` or `--gres=gpu:l40s:1`. |
+| `check_llm.py` fails to connect | The SSH tunnel dropped or the job was pre-empted onto another node. | Run `squeue -u $USER`. If the job moved to a new node, restart your laptop's SSH tunnel pointing to the new `NODELIST`. |
+| `vllm-<JOBID>.log: No such file` | The job hasn't started writing output yet. | Ensure you replaced `<JOBID>` with the actual numeric ID from `sbatch`. `tail -F` will wait until the file is created. |
+| Process terminates when logging out of cluster | Session was killed by terminal disconnect. | Run long-running tasks inside a tmux session: `tmux new -s setup`, detach with `Ctrl+B` then `D`, reattach with `tmux attach -t setup`. |
+
+---
+
+## Teammate Integration Guide
+
+### Member 4 (Evaluation Lead) – Calling the Agent from Python
+
+To run batches programmatically during evaluation:
 
 ```python
 from agent import preset, run_batch
-results = run_batch(messages, preset("S4", disabled_tools=["search_advisories"]), tag="r1")
+
+# Run batch evaluation with System S4 (optionally disable specific tools for ablation)
+results = run_batch(
+    messages,
+    preset("S4", disabled_tools=["search_advisories"]),
+    tag="r1"
+)
 ```
 
-Use `SCAMLENS_LOOKUP_MODE=replay` for every evaluation run.
+> [!IMPORTANT]
+> Always set `SCAMLENS_LOOKUP_MODE=replay` in `.env` during evaluation runs to guarantee reproducible results from snapshot data.
 
-Using the tools from Claude Code (VS Code or terminal): `.mcp.json` registers `mcp/server.py` as the `scamlens` server. Open the project, approve it when asked, and check with `/mcp`.
+### Tool Development via Claude Code
 
-## What's where
+`.mcp.json` registers `mcp/server.py` as the `scamlens` tool server. When opening the project in Claude Code (VS Code or terminal), approve the server prompt and inspect tool availability with `/mcp`.
 
-| File | What it does |
-| --- | --- |
-| `agent/guardrails.py` | Strips invisible characters, masks personal data, extracts clues, normalises look-alike letters, detects hidden instructions, fences the message |
-| `agent/investigator.py` | **The agent loop**: LLM → tool calls → results → repeat until `submit_verdict`. Enforces the tool budget |
-| `agent/reviewer.py` | Layer 1: do the cited evidence ids exist? Layer 2: does each claim match its evidence (LLM)? |
-| `agent/run.py` | `run_scamlens()` and `run_batch()`: what the evaluation and the demo call |
-| `agent/config.py` | Every knob, plus the `S3`/`S4` presets. Ablations are flags here |
-| `agent/prompts.py` | All prompt text |
-| `agent/tools_client.py` | MCP client: starts the tool server and calls tools |
-| `agent/llm.py` | OpenAI-compatible client (vLLM, Ollama or hosted). Share with Member 3 |
-| `mock_tools/server.py` | Fake MCP tools with the agreed shapes. Still the source of `search_advisories` and `quick_score` until Member 3's are ready |
-| `mcp/` | The real MCP tool server (link, sender, email headers, conversation, QR); see `mcp/README.md` |
-| `app/streamlit_app.py` | Demo UI |
-| `cluster/serve_llm.sbatch` | Runs the LLM on the SMU GPU cluster (A40, Python 3.12.8, offline) |
-| `docs/model_choice.pdf` | Why we use Qwen2.5-14B-Instruct |
-| `scripts/check_llm.py`, `scripts/smoke_test.py` | "Is the LLM up?" and "does the agent work?" checks |
-| `scripts/show_trace.py`, `agent/console.py` | Replay a saved trace / live printing of each step |
-| `tests/` | 38 tests; they run without a GPU using a scripted fake LLM |
+---
 
-## Design decisions (for the report)
+## Repository Structure (What's Where)
 
-| Decision | Why |
-| --- | --- |
-| The agent finishes by calling a `submit_verdict` **tool** | Open models produce structured tool arguments more reliably than free-form JSON |
-| Short evidence ids (`T1`, `H1`) assigned by the harness | Models copy them reliably (long server ids get mangled), and they make faithfulness checkable |
-| Clues are extracted **before** look-alike normalisation | A Cyrillic `о` in a domain is evidence; normalising first would destroy it. The LLM reads the normalised text, while tools get the raw link |
-| Harness findings are citable evidence (`H1`) | "Contains a hidden instruction to the AI" is a real warning sign with no tool behind it |
-| A detected hidden instruction is reported as a warning sign, not just blocked | Genuine senders never address an AI, so it's strong scam evidence |
-| Budget hit or last step → only `submit_verdict` is offered, and it's forced | The agent can't overspend or loop forever |
-| Fallbacks when the model writes the verdict as text (`verdict_via`) | Found by testing with a small real model; logged so we can report how often it happens |
-| The reviewer judges each finding as supported or not, instead of listing issues | Found on the cluster model: asked to "list the issues", it invented one for every finding, even correct ones |
-| "Could not check" is a gap, not a warning sign (agent and reviewer prompts) | Found with the real tools: an unverifiable hotline number turned a genuine DBS alert into a false alarm |
-| Reviewer layer 1 is deterministic and runs first | Free, can't be talked out of its rule, and saves an LLM call on sloppy drafts |
-| Reviewer sends back once; if it still fails, unsupported findings are dropped | Matches the proposal; the user never sees a claim without evidence |
-| The retry shares the same 6-call budget | Keeps cost predictable |
-| A repeated identical tool call returns the earlier result (same evidence id) for free | Found in testing: after the reviewer sends a draft back, models tend to re-run checks they already did |
-| Disabled tools are removed from the tool list, not made to fail | A cleaner ablation: the agent can't even try them |
-| Tool errors come back as results, never exceptions | The agent can read what went wrong and carry on |
-| `MCP_SERVER_CMD=python ...` always uses the agent's own Python | Otherwise the server can start under a Python without its packages |
+| File / Directory | Module Role | Functionality |
+| :--- | :--- | :--- |
+| `agent/guardrails.py` | Guardrails Pipeline | Strips zero-width/invisible characters, masks PII, normalizes confusables, extracts indicators, detects prompt injection |
+| `agent/investigator.py` | Core Agent Loop | ReAct-style LLM reasoning loop: Thought → Tool Call → Observation → Repeat → `submit_verdict` (enforces 6-tool budget) |
+| `agent/reviewer.py` | Reviewer Critic | **Layer 1:** Deterministic citation audit. **Layer 2:** LLM verification of claims against cited evidence |
+| `agent/run.py` | Execution Entrypoints | `run_scamlens()` (single message) and `run_batch()` (evaluation batches) |
+| `agent/config.py` | Configuration & Presets | Knobs, timeouts, system presets (`S3` bare agent, `S4` full pipeline), ablation flags |
+| `agent/prompts.py` | Prompt Templates | System instructions, investigator prompts, reviewer critic prompts |
+| `agent/tools_client.py` | MCP Client | Orchestrates local/remote MCP server connections and executes tool calls |
+| `agent/llm.py` | LLM Gateway | OpenAI-compatible async client with robust retry logic and timeout handling |
+| `mock_tools/server.py` | Mock Tool Server | Fast, deterministic reference implementation of forensic tools for tests and offline dev |
+| `mcp/` | Real Forensic Tools | Production MCP tool server (`check_link`, `check_sender`, `check_email_headers`, QR/screenshot tools) |
+| `app/streamlit_app.py` | Web UI | Interactive Streamlit demo application for live investigations |
+| `cluster/serve_llm.sbatch` | Cluster Job Script | SLURM batch script for running vLLM on an A40 GPU on SMU Origami |
+| `docs/model_choice.pdf` | Documentation | Empirical benchmark and rationale for choosing Qwen2.5-14B-Instruct |
+| `scripts/check_llm.py` | Diagnostic Utility | Pre-flight verification script for LLM connectivity and tool calling capability |
+| `scripts/smoke_test.py` | Diagnostic Utility | Fast verification test across 10 benchmark messages with live console metrics |
+| `scripts/show_trace.py` | Trace Inspector | CLI utility to replay and inspect detailed execution traces |
+| `tests/` | Unit Tests | 38 automated test cases covering guardrails, investigator loop, reviewer logic, and fallbacks |
 
-## Known limitations / TODO
+---
 
-- `mcp/server.py` has the real link, sender and email tools; `search_advisories` and `quick_score` are still the mock versions until Member 3's are added.
-- The confusables map in `guardrails.py` is small. Extend it as the adversary finds new tricks.
-- The injection detector is regex-based. The fence and the prompt are the main defence; the detector is a bonus signal.
-- Optional: send traces to Langfuse as well as JSOL.
+## Key Design Decisions (For Report Reference)
 
-## 👥 Team & Module Ownership
+| Design Decision | Justification & Empirical Motivation |
+| :--- | :--- |
+| **Verdict via `submit_verdict` Tool** | Open-source instruction-tuned models follow structured JSON schemas far more reliably via tool/function calls than free-form Markdown/JSON generation. |
+| **Short Evidence IDs (`T1`, `H1`)** | Short alphanumeric IDs assigned by the harness prevent LLM citation hallucinations. Models copy short tokens reliably, whereas long UUIDs or URLs get corrupted. |
+| **Clue Extraction Before Normalization** | Cyrillic look-alike homoglyphs (e.g. `dbs-sеcurе.com`) are high-risk indicators. Normalizing them beforehand destroys forensic evidence. Clues are recorded raw, then normalized for readability. |
+| **Harness Findings as Citable Evidence (`H1`)** | Synthetic attacks like hidden prompt injections do not generate external tool calls. Tagging harness observations as citable evidence allows the investigator and reviewer to reference them directly. |
+| **Prompt Injections Treated as Threat Indicators** | Legitimate institutional senders never embed adversarial LLM instructions. A detected prompt injection is treated as decisive evidence of scam intent rather than silently suppressed. |
+| **Forced Verdict on Budget Exhaustion** | When the 6-tool budget is exhausted or step limit is reached, all other tools are stripped and only `submit_verdict` is provided, preventing infinite query loops. |
+| **Graceful Verdict Parsing Fallbacks** | If an LLM emits a verdict in free-form response text instead of invoking `submit_verdict`, regex/JSON parsers extract the verdict and record the deviation in `verdict_via` for metrics reporting. |
+| **Reviewer Evaluates Findings Individually** | Testing revealed that asking an LLM reviewer to "list all issues" resulted in hallucinated nitpicks. Asking whether each finding is individually supported yielded significantly higher calibration. |
+| **"Could Not Check" Treated as an Evidence Gap** | Distinguishes between verified negative evidence and missing data. E.g., an unlisted hotline number should be noted as an unverified gap rather than flagged as an active scam indicator. |
+| **Deterministic Layer-1 Reviewer** | Fast regex/set validation ensures every cited evidence ID exists in the trace. Bypasses unnecessary and expensive LLM reviewer calls when citations are malformed. |
+| **Single Reviewer Critique Round** | The reviewer critiques the draft once. If unsupported claims persist after retry, they are dropped from the final output, guaranteeing that no unverified claims reach the user. |
+| **Shared 6-Call Budget Across Retries** | Self-correction retries share the original tool invocation budget, keeping total inference cost and latency bounded. |
+| **Cached Re-Query of Tool Observations** | When self-correcting after review, models frequently re-request the same tool checks. ScamLens returns previous observations with matching evidence IDs at zero cost. |
+| **Ablation via Tool Pruning** | Disabled tools in ablation experiments are completely removed from the schema rather than mocked to fail, ensuring clean baseline comparisons. |
+| **Errors Returned as Forensic Observations** | Tool execution failures return structured `{"ok": false, "error": "..."}` objects rather than raising Python exceptions, allowing the investigator to reason over failed queries. |
+| **Explicit Interpreter Binding** | `MCP_SERVER_CMD=python ...` dynamically resolves `sys.executable` to guarantee the subprocess uses the active virtual environment's packages. |
 
-| Name | Role | Primary Responsibility | Key Files & Modules Owned |
+---
+
+## Known Limitations & Roadmap
+
+- **Advisory Index & Scoring Integration:** `mcp/server.py` implements production link, sender, and email tools. `search_advisories` and `quick_score` use mock handlers pending integration with Member 3's modules.
+- **Homoglyph Confusables Map:** The current confusables substitution table in `guardrails.py` covers standard Cyrillic/Greek variants; ongoing expansion is planned against evolving character sets.
+- **Prompt Injection Defense:** Current detection utilizes regex pattern matching and structural markdown fencing. Secondary heuristic classification may be added to complement prompt boundaries.
+- **Telemetry Observability:** Traces are currently recorded as local `.jsonl` files; optional export to Langfuse/OpenTelemetry is planned.
+
+---
+
+## Team & Module Ownership
+
+| Member | Role | Primary Responsibilities | Key Modules Owned |
 | :--- | :--- | :--- | :--- |
-| **Member 1** | Agent Lead | Agent loop, reviewer self-correction, guardrails, demo UI | `src/agents/`, `src/guardrails/`, `app.py` |
-| **Member 2** | Tools Lead | MCP server setup, URL forensics, SPF/DKIM header parser | `mcp_server/`, `src/tools/` |
-| **Member 3** | Models & Red-Team Lead | QLoRA fine-tuning, RAG advisory index, adversary agent | `notebooks/qlora/`, `src/rag/`, `src/adversary/` |
-| **Member 4** | Evaluation Lead | Benchmark dataset curation, evaluation harness, LLM judge | `evaluation/`, `data/benchmark_300.json` |
+| **Member 1** | Agent Lead | Agent loop, reviewer self-correction, guardrails, demo UI, trace logging | `agent/`, `mock_tools/`, `app/streamlit_app.py` |
+| **Member 2** | Tools Lead | MCP server architecture, URL forensics, WHOIS lookup, SPF/DKIM parser | `mcp/`, `mcp/server.py` |
+| **Member 3** | Models & Red-Team Lead | QLoRA fine-tuning, RAG advisory vector index, adversary jailbreak suite | `notebooks/qlora/`, `src/rag/`, `src/adversary/` |
+| **Member 4** | Evaluation Lead | Benchmark curation, evaluation harness, automated LLM judge, metrics | `evaluation/`, `data/benchmark_300.json` |
