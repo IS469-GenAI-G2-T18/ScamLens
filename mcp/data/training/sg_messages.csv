@@ -1,0 +1,51 @@
+id,text,label,scam_type,origin,source_url
+sg001,Your accout is block. Kindly click here to re-activate your accout,scam,bank_phishing,verbatim,https://www.sms.gov.sg/blog/how-to-spot-a-scam-sms
+sg002,We are unable to deliver your parcel as the delivery address provided was incomplete or incorrect.,scam,parcel_phishing,verbatim,https://sg.news.yahoo.com/got-whatsapp-message-singpost-failed-041200685.html
+sg003,DBS: Access to some of your services has been cut off. Confirm your details to avoid suspension of your account: dbs-sg-review.com,scam,bank_phishing,reconstructed_from_advisory,https://mothership.sg/2022/01/dbs-scam-sms/
+sg004,"OCBC: A new payee has been added to your account. If this was not you, cancel here: ocbc-payee-cancel.net",scam,bank_phishing,reconstructed_from_advisory,https://mothership.sg/2022/01/dbs-scam-sms/
+sg005,Your bank account was unusual. Please verify your identity at uob-secure-check.com to restore access.,scam,bank_phishing,reconstructed_from_advisory,https://www.police.gov.sg/Media-Hub/News/2022/20220605_police_advisory_on_banking-related_phishing_scams
+sg006,DBS: Your digital token will be deactivated today. Re-register now at dbs-token-renew.com,scam,bank_phishing,reconstructed_from_advisory,https://www.police.gov.sg/media-room/news/20241008_joint_advisory_by_spf_and_dbs_on_phising_scams_involving_impersonation
+sg007,DBS exclusive: you are invited to our Treasures membership promotion. Apply before tonight at dbs-treasures-offer.com,scam,bank_phishing,reconstructed_from_advisory,https://www.police.gov.sg/media-room/news/20241008_joint_advisory_by_spf_and_dbs_on_phising_scams_involving_impersonation
+sg008,POSB: Unusual login detected from a new device. Key in your OTP at posb-verify.co to block it.,scam,bank_phishing,reconstructed_from_advisory,https://www.police.gov.sg/Media-Hub/News/2022/20220605_police_advisory_on_banking-related_phishing_scams
+sg009,SingPost: Your parcel could not be delivered due to incomplete information. Update your address for redelivery: singpost-sg.top/redeliver,scam,parcel_phishing,reconstructed_from_advisory,https://www.police.gov.sg/media-hub/news/2026/03/20260327_advisory_on_phishing_scams_involving_whatsapp_messages_impersonating_sg_post
+sg010,S.G. Customs: Your singpost parcel has been temporarily detained. Confirm your details within 48 hours: sgcustoms-clearance.com,scam,parcel_phishing,reconstructed_from_advisory,https://mustsharenews.com/singapore-customs-scam/
+sg011,Your package is on hold at our warehouse. Pay the S$2.80 handling fee to release it: parcel-sg-release.xyz,scam,parcel_phishing,reconstructed_from_advisory,https://www.police.gov.sg/Media-Hub/News/2022/20220611_police_advisory_on_phishing_scams_involving_parcel_delivery
+sg012,Ninja Van: Delivery failed. Reschedule and pay the S$1.50 redelivery charge here: ninjavan-resched.info,scam,parcel_phishing,reconstructed_from_advisory,https://www.police.gov.sg/Media-Hub/News/2022/20220611_police_advisory_on_phishing_scams_involving_parcel_delivery
+sg013,[from: notice@163.com] UOB: your card has been suspended due to suspicious activity. Call +65 8765 4321 now.,scam,bank_phishing,reconstructed_from_advisory,https://www.police.gov.sg/Media-Hub/News/2021/20211203_police_advisory_on_new_variant_of_scams_involving_smses_from_dubious_email_addresses
+sg014,"Hi, I am Jessie from Shopee. Would you like to earn $5 for each item you like? Takes 10 minutes a day.",scam,job_scam,reconstructed_from_advisory,https://www.malaymail.com/news/money/mediaoutreach/2023/05/24/joint-news-release-by-singapore-police-force-and-shopee-singapore/222049
+sg015,Thank you for completing the Shopee survey! Our mentor will add you to the Shopee Assistant programme. Daily income $200-$800.,scam,job_scam,reconstructed_from_advisory,https://www.malaymail.com/news/money/mediaoutreach/2023/05/24/joint-news-release-by-singapore-police-force-and-shopee-singapore/222049
+sg016,"To start the Shopee Assistant task package, please transfer $150 to the account below. Commission is credited after 3 tasks.",scam,job_scam,reconstructed_from_advisory,https://www.malaymail.com/news/money/mediaoutreach/2023/05/24/joint-news-release-by-singapore-police-force-and-shopee-singapore/222049
+sg017,"Your earnings of $1,240 are frozen. Top up $800 to complete the final task and unlock withdrawal.",scam,job_scam,reconstructed_from_advisory,https://www.malaymail.com/news/money/mediaoutreach/2023/05/24/joint-news-release-by-singapore-police-force-and-shopee-singapore/222049
+sg018,"Hello! Part-time job, work from home, no experience needed. Just like YouTube videos and earn $50-$300 daily. Add our HR on Telegram.",scam,job_scam,reconstructed_from_advisory,https://www.police.gov.sg/Media-Hub/News/2024/20240309_police_advisory_on_job_scams
+sg019,For job screening please change your Singpass email to the one I send you and share your Singpass password and NRIC photo.,scam,job_scam,reconstructed_from_advisory,https://www.police.gov.sg/Media-Hub/News/2024/20240309_police_advisory_on_job_scams
+sg020,"To retrieve your job profile, please approve the Singpass login request sent to your phone now.",scam,job_scam,reconstructed_from_advisory,https://www.police.gov.sg/Media-Hub/News/2024/20240309_police_advisory_on_job_scams
+sg021,This is Inspector Lim from SPF. Your bank account is linked to a money laundering case. Do not tell anyone. Call me back at +65 9123 4455.,scam,government_impersonation,written_typical,
+sg022,MOM notice: your work pass record has an error. Pay the $350 correction fee today or the pass will be cancelled.,scam,government_impersonation,written_typical,
+sg023,ICA: Your passport has been flagged at immigration. Press 1 to speak to an officer.,scam,government_impersonation,written_typical,
+sg024,IRAS: You are entitled to a tax refund of $487.20. Claim it before it expires: iras-refund-sg.com,scam,government_impersonation,written_typical,
+sg025,CPF: Your account will be frozen. Verify with Singpass at cpf-gov-sg.online to avoid losing your savings.,scam,government_impersonation,written_typical,
+sg026,"Hi dear, I am a trader with a private investment group. Our members earn 30% returns every week with USDT. Want me to show you?",scam,investment_scam,written_typical,
+sg027,"Guaranteed 15% monthly profit, MAS regulated. Limited slots this week, deposit minimum $1,000 to start.",scam,investment_scam,written_typical,
+sg028,"Hi Dad, I dropped my phone. This is my new number. Can you PayNow me $600 urgently? Will explain later.",scam,impersonation_friend_family,written_typical,
+sg029,"Hey, it's me! Changed my number. Are you free? Need a small favour, can you buy some gift cards for me?",scam,impersonation_friend_family,written_typical,
+sg030,"Congratulations! You won $1,000 in the NTUC FairPrice lucky draw. Pay $25 admin fee to claim your prize.",scam,prize_scam,written_typical,
+sg031,Singtel: Your mobile line will be terminated in 2 hours due to unpaid bill. Pay now: singtel-billpay.top,scam,telco_phishing,written_typical,
+sg032,"Selling Taylor Swift concert tickets cheap, can't go anymore. Pay by bank transfer first, I will send the e-ticket after.",scam,ecommerce_scam,written_typical,
+sg033,"DBS: You have sent SGD 45.00 to JOHN TAN via PayNow on 12 Oct. If unauthorised, call 1800 111 1111.",genuine,bank_alert,written_typical,
+sg034,"Your OCBC One-Time Password is 739204 for login. Never share your OTP with anyone, including OCBC staff.",genuine,otp,written_typical,
+sg035,UOB: Card ending 5521 was used for SGD 12.90 at GRAB*RIDE. Not you? Call 1800 222 2121.,genuine,bank_alert,written_typical,
+sg036,SingPost: Your item SG123456789 is out for delivery today. Track at singpost.com.,genuine,delivery,written_typical,
+sg037,Your Shopee order 2310ABCD has been delivered. Rate your purchase in the Shopee app.,genuine,delivery,written_typical,
+sg038,Reminder: your appointment at Polyclinic is on 5 Nov at 9:30am. Reply Y to confirm or call to reschedule.,genuine,appointment,written_typical,
+sg039,"Singpass: Your Singpass password was changed on 28 Oct 10:42. If this was not you, contact the Singpass helpdesk.",genuine,account_notice,written_typical,
+sg040,CPF: Your monthly contribution for Sep has been received. Log in at cpf.gov.sg to view your statement.,genuine,account_notice,written_typical,
+sg041,Grab: Your driver Ahmad is arriving in 3 mins. Silver Toyota Prius SLA1234X.,genuine,service_notice,written_typical,
+sg042,Your Singtel bill of $45.60 is ready. View it in the My Singtel app. No action needed if you are on GIRO.,genuine,bill,written_typical,
+sg043,"Hi all, project meeting moved to Thursday 3pm at SMU SCIS seminar room 2-1. Please bring your slides.",genuine,personal,written_typical,
+sg044,"Ma, I'll be home late tonight, eat first don't wait for me",genuine,personal,written_typical,
+sg045,Bro you coming for futsal tmr? 8pm same place,genuine,personal,written_typical,
+sg046,Your parcel from Lazada will be delivered by Ninja Van between 2pm and 6pm today.,genuine,delivery,written_typical,
+sg047,NTUC FairPrice: You've earned 120 LinkPoints from your purchase today. Check your balance in the FairPrice app.,genuine,service_notice,written_typical,
+sg048,IRAS: Your Notice of Assessment for YA2026 is ready. View it at mytax.iras.gov.sg.,genuine,account_notice,written_typical,
+sg049,"DBS: You have requested to add a new payee. If this was not you, call 1800 111 1111 immediately. Do not share your OTP.",genuine,bank_alert,written_typical,
+sg050,Your Netflix payment failed. Update your payment details in the Netflix app or at netflix.com/account.,genuine,bill,written_typical,

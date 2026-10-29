@@ -63,14 +63,15 @@ CASES = [
     ("check_sender", {"sender": "DBS Bank <alerts@dbs-alerts.top>", "channel": "email"}),
     ("check_sender", {"sender": "Mum", "channel": "chat"}),
     ("check_email_headers", {"headers": EMAIL_HEADERS}),
+    ("quick_score", {"text": "DBS: Your account is locked. Verify at dbs-secure.co within 24h."}),
 ]
 
 
 def test_tool_names_cover_the_contract(real):
     names = {t.name for t in asyncio.run(real.mcp.list_tools())}
-    assert {"check_link", "check_sender", "check_email_headers"} <= names
+    assert {"check_link", "check_sender", "check_email_headers", "quick_score"} <= names
     if HAS_MOCK:
-        assert {"search_advisories", "quick_score"} <= names
+        assert {"search_advisories"} <= names
 
 
 @pytest.mark.parametrize("name,args", CASES, ids=[f"{n}-{i}" for i, (n, _) in enumerate(CASES)])
@@ -103,3 +104,4 @@ def test_headers_values(real):
 def test_errors_come_back_as_ok_false(real):
     assert call(real, "check_link", {"url": ""})["ok"] is False
     assert call(real, "check_email_headers", {"headers": ""})["ok"] is False
+    assert call(real, "quick_score", {"text": "   "})["ok"] is False

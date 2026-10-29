@@ -6,8 +6,7 @@ Point the agent at it with this line in .env:   MCP_SERVER_CMD=python mcp/server
 Run alone to check it starts:  python mcp/server.py   (it waits for MCP messages on stdin)
 The docstrings are what the LLM reads to choose a tool, so keep them clear.
 
-quick_score belongs to Member 3. Until its real version lands here, the mock version is served
-so the agent keeps every contract tool (its results say "source": "mock").
+search_advisories and quick_score are Member 3's tools (advisories.py and quick_score.py).
 """
 import sys
 from pathlib import Path
@@ -128,20 +127,11 @@ def search_advisories(query: str, k: int = 3) -> dict:
     return _safe("search_advisories", _search_advisories, query, k)
 
 
-# quick_score belongs to Member 3: served from the mock until the real one is added here.
-if str(ROOT) not in sys.path:
-    sys.path.append(str(ROOT))  # appended, so the installed `mcp` package still wins over this folder
-try:
-    from mock_tools.server import quick_score as _mock_quick_score
-except ImportError:
-    _mock_quick_score = None
-
-if _mock_quick_score:
-    @mcp.tool()
-    def quick_score(text: str) -> dict:
-        """Fast first opinion from a small trained classifier: probability (0 to 1) that the text is a scam.
-        It only reads wording; it cannot check links or senders."""
-        return _safe("quick_score", _mock_quick_score, text)
+@mcp.tool()
+def quick_score(text: str) -> dict:
+    """Fast first opinion from a small trained classifier: probability (0 to 1) that the text is a scam.
+    It only reads wording; it cannot check links or senders."""
+    return _safe("quick_score", contract.quick_score, text)
 
 
 if __name__ == "__main__":
