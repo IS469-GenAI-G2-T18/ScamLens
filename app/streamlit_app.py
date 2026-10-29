@@ -30,6 +30,11 @@ with st.sidebar:
     disabled = st.multiselect("Disable tools (ablation)", ["check_link", "check_sender", "check_email_headers",
                                                             "search_advisories", "quick_score"])
     example = st.selectbox("Load an example", ["(none)", *EXAMPLES])
+    # Read from .env at start-up, so restart Streamlit after changing it.
+    active = preset(system)
+    tools = "mock" if "mock_tools" in " ".join(active.mcp_command) else "real"
+    st.divider()
+    st.caption(f"Model: `{active.model}`  \nLLM server: `{active.base_url}`  \nTools: {tools}")
 
 default_text, default_channel, default_sender = EXAMPLES.get(example, ("", "sms", ""))
 text = st.text_area("Paste the suspicious message", value=default_text, height=140)
