@@ -1,0 +1,119 @@
+"""Entry points. Member 4's evaluation and the demo app only ever call these.
+
+    result = run_scamlens({"text": "...", "channel": "sms"}, preset("S4"))
+    results = run_batch(messages, preset("S3"), tag="r1")      # keeps one tool server open
+
+Inside async code, use the ScamLens class directly:
+
+    async with ScamLens(cfg) as lens:
+        result = await lens.investigate(message)
+"""
+import asyncio
+import uuid
+from pathlib import Path
+
+from .config import AgentConfig
+from .guardrails import prepare
+from .investigator import Investigator
+from .llm import LLM
+from .reviewer import drop_unsupported, review
+from .schemas import RunResult, Verdict
+from .tools_client import ToolClient
+from .tracing import Trace
+
+
+class ScamLens:
+    def __init__(self, cfg: AgentConfig | None = None, llm=None):
+        self.cfg = cfg or AgentConfig()
+        self.llm = llm or LLM(self.cfg)
+        self.tools = ToolClient(self.cfg.mcp_command, self.cfg.tool_timeout_s)
+
+    async def __aenter__(self):
+        await self.tools.__aenter__()
+        unknown = set(self.cfg.disabled_tools) - set(self.tools.names)
+        if unknown:
+            raise ValueError(f"disabled_tools {sorted(unknown)} are not on the tool server {self.tools.names}")
+        return self
+
+    async def __aexit__(self, *exc):
+        await self.tools.__aexit__(*exc)
+
+    async def investigate(self, message: dict, run_id: str | None = None) -> RunResult:
+        run_id = run_id or _new_run_id(message)
+        trace = Trace(run_id, self.cfg.trace_dir)
+        try:
+            return await self._investigate(message, run_id, trace)
+        except Exception as e:
+            trace.log("error", where="run", error=repr(e))
+            raise
+
+    async def _investigate(self, message: dict, run_id: str, trace: Trace) -> RunResult:
+        cfg = self.cfg
+        trace.log("run_start", message_id=message.get("id"), channel=message.get("channel"),
+                  config=cfg.model_dump(exclude={"api_key"}))
+
+        prepared = prepare(message, use_guardrails=cfg.use_guardrails)
+        trace.log("guardrail", enabled=cfg.use_guardrails, **prepared.summary())
+
+        inv = Investigator(self.llm, self.tools, cfg, trace, prepared)
+        verdict = await inv.run()
+
+        rounds, approved = 0, None
+        if cfg.use_reviewer:
+            while True:
+                result = await review(verdict, inv.evidence, self.llm, cfg, trace)
+                approved = result["approved"]
+                trace.log("review", round=rounds, **result)
+                if approved or rounds >= cfg.max_review_rounds:
+                    break
+                rounds += 1
+                inv.add_feedback(result["issues"])
+                verdict = await inv.run(max_steps=cfg.retry_steps)
+            if not approved:
+                verdict = drop_unsupported(verdict, inv.evidence)
+
+        out = RunResult(
+            run_id=run_id, message_id=message.get("id"), verdict=verdict,
+            tool_calls=inv.calls_used, tools_used=inv.tools_used,
+            llm_calls=trace.llm_calls, prompt_tokens=trace.prompt_tokens, completion_tokens=trace.completion_tokens,
+            latency_s=round(trace.elapsed, 3), review_rounds=rounds, review_approved=approved,
+            injection_detected=prepared.injection_detected, verdict_via=inv.verdict_via, trace_path=str(trace.path),
+        )
+        trace.log("final", **out.model_dump(exclude={"trace_path"}))
+        return out
+
+    async def safe_investigate(self, message: dict, run_id: str | None = None) -> RunResult:
+        """Like investigate(), but one broken message can't kill a 300-message evaluation run."""
+        run_id = run_id or _new_run_id(message)
+        try:
+            return await self.investigate(message, run_id)
+        except Exception as e:  # already logged to the run's trace by investigate()
+            return RunResult(
+                run_id=run_id, message_id=message.get("id"),
+                verdict=Verdict(risk="unsure", could_not_check=["ScamLens hit an internal error."]),
+                tool_calls=0, tools_used=[], llm_calls=0, prompt_tokens=0, completion_tokens=0,
+                latency_s=0.0, review_rounds=0, review_approved=None, injection_detected=False,
+                trace_path=str(Path(self.cfg.trace_dir) / f"{run_id}.jsonl"), error=repr(e),
+            )
+
+
+def _new_run_id(message: dict) -> str:
+    return f"{message.get('id', 'msg')}-{uuid.uuid4().hex[:8]}"
+
+
+def run_scamlens(message: dict, cfg: AgentConfig | None = None, run_id: str | None = None, llm=None) -> RunResult:
+    async def _go():
+        async with ScamLens(cfg, llm) as lens:
+            return await lens.investigate(message, run_id)
+    return asyncio.run(_go())
+
+
+def run_batch(messages: list[dict], cfg: AgentConfig | None = None, tag: str = "r1", llm=None) -> list[RunResult]:
+    """Run ids are '<message id>-<tag>', e.g. 'm042-r1', so repeat runs line up across systems."""
+    async def _go():
+        async with ScamLens(cfg, llm) as lens:
+            results = []
+            for i, m in enumerate(messages):
+                results.append(await lens.safe_investigate(m, run_id=f"{m.get('id', i)}-{tag}"))
+            return results
+    return asyncio.run(_go())

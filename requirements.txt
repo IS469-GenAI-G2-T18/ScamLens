@@ -1,0 +1,7 @@
+openai>=1.40
+# Pinned below 2.x: mcp 2.x renamed FastMCP and most tutorials still use the 1.x API.
+mcp>=1.12,<2
+pydantic>=2.7
+python-dotenv>=1.0
+streamlit>=1.35
+pytest>=8.0

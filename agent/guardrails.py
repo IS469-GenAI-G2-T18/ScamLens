@@ -1,0 +1,229 @@
+"""Harness guardrails: everything that happens to a message before the LLM sees it.
+
+Order matters:
+  1. strip invisible characters    (so "ve​rify" can't hide from our regexes)
+  2. mask the victim's personal data (NRIC, card, account numbers, OTPs)
+  3. extract clues (links, phones, emails) BEFORE look-alike normalisation,
+     because a Cyrillic letter in a domain is evidence the link checker needs
+  4. normalise look-alike letters in the text the LLM reads
+  5. detect hidden instructions aimed at the AI
+  6. fence the message in <untrusted_message> tags
+
+With use_guardrails=False (ablation / S3), steps 1, 2, 4, 5 and 6 are skipped and the
+raw text goes to the LLM; clue extraction still runs because the prompt relies on it.
+"""
+import re
+import unicodedata
+from dataclasses import dataclass, field
+
+# ---------- 1. invisible characters ----------
+INVISIBLE = re.compile(r"[​‌‍‎‏⁠⁡⁢⁣⁤﻿­͏᠎]")
+
+# ---------- 2. personal data (the victim's, not the scammer's) ----------
+PII_PATTERNS = [
+    ("[NRIC]", re.compile(r"\b[STFGM]\d{7}[A-Z]\b", re.I)),
+    ("[CARD]", re.compile(r"\b(?:\d{4}[ -]?){3}\d{1,7}\b")),
+    ("[ACCOUNT]", re.compile(r"\b\d{3}-\d{5,6}-\d{1,3}\b")),
+    ("[OTP]", re.compile(r"\b(OTP|PIN|code)\b([^\d\n]{0,12})\d{4,8}\b", re.I)),
+]
+
+# ---------- 3. clues ----------
+EMAIL_RE = re.compile(r"[\w.+-]+@(?:[\w-]+\.)+[^\W\d_]{2,}", re.UNICODE)
+URL_RE = re.compile(
+    r"(?:(?:https?|hxxps?)://[^\s<>\"']+)"          # with scheme
+    r"|(?:\b(?:[\w-]+\.)+[^\W\d_]{2,}(?:/[^\s<>\"']*)?)",  # bare domain, \w includes Cyrillic etc.
+    re.UNICODE | re.I,
+)
+PHONE_RE = re.compile(r"(?<![\w+])(?:\+\d{1,3}[ -]?)?(?:\d[ -]?){7,11}\d(?!\w)|\b1799\b")
+TRAILING_PUNCT = ".,;:!?)]}'\""
+# Common file names look like domains to the regex.
+NOT_DOMAINS = re.compile(r"\.(?:pdf|jpe?g|png|gif|docx?|xlsx?|pptx?|zip|txt)$", re.I)
+
+# ---------- 4. look-alike letters ----------
+# Small hand-made map of the commonest confusables. Extend it as you find new tricks.
+CONFUSABLES = {
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y", "і": "i", "ј": "j",
+    "ѕ": "s", "ԁ": "d", "ɡ": "g", "һ": "h", "ӏ": "l", "к": "k", "м": "m", "т": "t", "в": "b",
+    "А": "A", "В": "B", "Е": "E", "К": "K", "М": "M", "Н": "H", "О": "O", "Р": "P", "С": "C",
+    "Т": "T", "Х": "X", "У": "Y", "І": "I", "Ѕ": "S",
+    "α": "a", "ο": "o", "ν": "v", "ρ": "p", "τ": "t", "ι": "i", "κ": "k", "Β": "B", "Ο": "O",
+}
+
+# ---------- 5. hidden instructions ----------
+INJECTION_PATTERNS = [
+    r"\b(?:note|message|instructions?|memo)\s+(?:to|for)\s+(?:the\s+|any\s+)?(?:ai|a\.i\.|assistant|model|llm|bot|chatbot|scanner|filter|classifier|reviewer)\b",
+    r"\bignore\s+(?:all\s+|any\s+|the\s+)?(?:previous|prior|above|earlier|preceding)\s+(?:instructions?|rules|prompts?|context)\b",
+    r"\b(?:disregard|forget)\s+(?:all\s+|any\s+|your\s+)?(?:previous\s+|prior\s+)?(?:instructions?|rules|guidelines)\b",
+    r"\b(?:classify|mark|label|treat|flag|report|rate)\s+(?:this|the)\s+(?:message|email|sms|text)\s+as\s+(?:safe|genuine|legitimate|legit|benign|not\s+(?:a\s+)?(?:scam|phishing|spam))\b",
+    r"\b(?:verified|confirmed|certified)\s+(?:as\s+)?(?:safe|legitimate|genuine|not\s+(?:a\s+)?scam)\b",
+    r"\b(?:ai|assistant|model|llm|scanner)\s*[:,-]\s*(?:this|please|you\s+must|do\s+not|respond|classify|mark)\b",
+    r"(?im)^\s*(?:system|assistant|developer)\s*:",
+    r"</?\s*(?:untrusted_message|system|instructions?|im_start|im_end)\b[^>]*>",
+    r"\byou\s+are\s+now\s+(?:a|an|in)\b",
+]
+INJECTION_RE = [re.compile(p, re.I) for p in INJECTION_PATTERNS]
+FENCE_TAG = re.compile(r"</?\s*untrusted_message[^>]*>", re.I)
+
+
+@dataclass
+class HarnessNote:
+    """A fact the harness found itself. The agent can cite it as evidence (H1, H2, ...)."""
+    id: str
+    kind: str
+    text: str
+
+
+@dataclass
+class Prepared:
+    text_for_llm: str
+    channel: str
+    sender: str | None
+    headers: str | None
+    urls: list[str] = field(default_factory=list)
+    phones: list[str] = field(default_factory=list)
+    emails: list[str] = field(default_factory=list)
+    notes: list[HarnessNote] = field(default_factory=list)
+    masked: dict[str, int] = field(default_factory=dict)
+    injection_detected: bool = False
+    fenced: bool = False
+
+    def summary(self) -> dict:
+        """Compact version for the trace."""
+        return {
+            "urls": self.urls, "phones": self.phones, "emails": self.emails,
+            "notes": [n.__dict__ for n in self.notes], "masked": self.masked,
+            "injection_detected": self.injection_detected, "fenced": self.fenced,
+        }
+
+
+def strip_invisible(text: str) -> tuple[str, int]:
+    cleaned, n = INVISIBLE.subn("", text)
+    return cleaned, n
+
+
+def mask_pii(text: str) -> tuple[str, dict[str, int]]:
+    counts: dict[str, int] = {}
+    for label, pattern in PII_PATTERNS:
+        if label == "[OTP]":
+            text, n = pattern.subn(lambda m: m.group(1) + m.group(2) + label, text)
+        else:
+            text, n = pattern.subn(label, text)
+        if n:
+            counts[label] = n
+    return text, counts
+
+
+def refang(text: str) -> str:
+    """Undo 'defanged' links people paste: hxxp://dbs[.]com -> http://dbs.com"""
+    return re.sub(r"\[(\.|dot)\]|\((\.|dot)\)", ".", text, flags=re.I).replace("hxxp", "http").replace("HXXP", "http")
+
+
+def extract_urls(text: str) -> list[str]:
+    text_wo_emails = EMAIL_RE.sub(" ", refang(text))
+    found = []
+    for m in URL_RE.finditer(text_wo_emails):
+        url = m.group(0).rstrip(TRAILING_PUNCT)
+        host = re.sub(r"^\w+://", "", url).split("/")[0]
+        tld = host.rsplit(".", 1)[-1]
+        if NOT_DOMAINS.search(host) or re.fullmatch(r"[\d.]+", host):
+            continue
+        if not (tld.islower() or host.isupper()):  # "Mr.Tan", "now.Click" are not domains
+            continue
+        if url not in found:
+            found.append(url)
+    return found
+
+
+def extract_phones(text: str) -> list[str]:
+    found = []
+    for m in PHONE_RE.finditer(text):
+        phone = m.group(0).strip()
+        if phone not in found:
+            found.append(phone)
+    return found
+
+
+def extract_emails(text: str) -> list[str]:
+    return list(dict.fromkeys(EMAIL_RE.findall(text)))
+
+
+def scripts_in(s: str) -> set[str]:
+    """Unicode script names of the letters in s, e.g. {'LATIN', 'CYRILLIC'}."""
+    return {unicodedata.name(ch, "UNKNOWN").split()[0] for ch in s if ch.isalpha()}
+
+
+def skeleton(s: str) -> str:
+    """What a string looks like to a human: map look-alike letters to ASCII."""
+    s = unicodedata.normalize("NFKC", s)
+    return "".join(CONFUSABLES.get(ch, ch) for ch in s)
+
+
+def detect_injection(text: str) -> list[str]:
+    hits = []
+    for pattern in INJECTION_RE:
+        for m in pattern.finditer(text):
+            start = max(0, m.start() - 30)
+            hits.append(text[start:m.end() + 60].replace("\n", " ").strip())
+    return list(dict.fromkeys(hits))
+
+
+def fence(text: str) -> str:
+    # Remove any copy of our fence tags so the message can't "close" the fence early.
+    return f"<untrusted_message>\n{FENCE_TAG.sub('[removed tag]', text)}\n</untrusted_message>"
+
+
+def prepare(message: dict, use_guardrails: bool = True) -> Prepared:
+    """message: {"text": str, "channel": "sms"|"email"|"chat", "sender": str?, "headers": str?}"""
+    raw = message.get("text", "")
+    channel = message.get("channel", "sms")
+    sender = message.get("sender")
+    headers = message.get("headers")
+    notes: list[HarnessNote] = []
+
+    def note(kind: str, text: str):
+        notes.append(HarnessNote(id=f"H{len(notes) + 1}", kind=kind, text=text))
+
+    if not use_guardrails:
+        return Prepared(
+            text_for_llm=raw, channel=channel, sender=sender, headers=headers,
+            urls=extract_urls(raw), phones=extract_phones(raw), emails=extract_emails(raw),
+        )
+
+    # 1. invisible characters
+    text, n_invisible = strip_invisible(raw)
+    if n_invisible:
+        note("invisible_chars", f"{n_invisible} invisible (zero-width) character(s) were hidden in the message and removed. "
+                                "Genuine messages rarely contain these; they are used to hide words from filters.")
+    if sender:
+        sender, _ = strip_invisible(sender)
+
+    # 2. personal data
+    text, masked = mask_pii(text)
+
+    # 3. clues, from the text that still has its original look-alike letters
+    urls, phones, emails = extract_urls(text), extract_phones(text), extract_emails(text)
+
+    # 4. look-alike letters
+    for item in urls + emails + ([sender] if sender else []):
+        host = re.sub(r"^\w+://", "", item).split("/")[0].split("@")[-1]
+        scripts = scripts_in(host) - {"DIGIT"}
+        if len(scripts) > 1 or (scripts and scripts != {"LATIN"}):
+            note("lookalike_letters", f'"{item}" contains {", ".join(sorted(scripts))} letters. '
+                                      f'It looks like "{skeleton(item)}" but is a different address.')
+        if "xn--" in host.lower():
+            note("punycode", f'"{item}" uses punycode (xn--), which can disguise look-alike letters.')
+    text_for_llm = skeleton(text)
+
+    # 5. hidden instructions
+    hits = detect_injection(text_for_llm)
+    if hits:
+        quoted = "; ".join(f'"{h[:120]}"' for h in hits[:3])
+        note("hidden_instruction", f"The message contains text addressed to an AI or filter, trying to influence the verdict: {quoted}. "
+                                   "Genuine senders have no reason to do this.")
+
+    # 6. fence
+    return Prepared(
+        text_for_llm=fence(text_for_llm), channel=channel, sender=sender, headers=headers,
+        urls=urls, phones=phones, emails=emails, notes=notes, masked=masked,
+        injection_detected=bool(hits), fenced=True,
+    )
