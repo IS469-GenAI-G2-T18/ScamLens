@@ -106,7 +106,7 @@ The real tools look things up on the internet. `SCAMLENS_LOOKUP_MODE` in `.env` 
 (details in `mcp/README.md`):
 
 | Mode | Use it for |
-|---|---|
+| --- | --- |
 | `live` (default) | The demo and trying your own messages |
 | `record` | Once, over the whole test set, to save every lookup to a snapshot |
 | `replay` | Evaluation: reads only the snapshot, so every run gets identical answers |
@@ -117,7 +117,7 @@ Live lookups for an unknown domain can take 15+ seconds. The agent allows 45 sec
 ### Step 5: use it
 
 | To do this | Run |
-|---|---|
+| --- | --- |
 | Investigate your own message, watching each step live | `python -m agent "DBS: Your account is locked. Verify at dbs-secure.co" --sender DBS` |
 | Investigate an email | `python -m agent "Confirm your login at https://bit.ly/x" --channel email --sender "DBS <a@dbs-alerts.test>"` |
 | Try a built-in example | `python -m agent --sample s03` |
@@ -146,7 +146,7 @@ exit                                   # log out
 ### Cluster troubleshooting
 
 | Problem | Cause and fix |
-|---|---|
+| --- | --- |
 | `sbatch: error: QOSMaxCpuPerJobLimit` | Too many CPUs requested. The script asks for 4; check limits with `sacctmgr show qos format=name%20,maxtrespu%40,maxtres%40 -p` |
 | Log shows `python3.9` or `unsupported operand type(s) for \|` | The venv was built with the old system Python. Rebuild it after `module load Python/3.12.8-GCCcore-13.3.0` |
 | `libpython3.11.so... cannot open shared object file` | The venv was built with a different Python module than the one loaded. Load the matching module, or rebuild |
@@ -173,7 +173,7 @@ Using the tools from Claude Code (VS Code or terminal): `.mcp.json` registers `m
 ## What's where
 
 | File | What it does |
-|---|---|
+| --- | --- |
 | `agent/guardrails.py` | Strips invisible characters, masks personal data, extracts clues, normalises look-alike letters, detects hidden instructions, fences the message |
 | `agent/investigator.py` | **The agent loop**: LLM → tool calls → results → repeat until `submit_verdict`. Enforces the tool budget |
 | `agent/reviewer.py` | Layer 1: do the cited evidence ids exist? Layer 2: does each claim match its evidence (LLM)? |
@@ -194,7 +194,7 @@ Using the tools from Claude Code (VS Code or terminal): `.mcp.json` registers `m
 ## Design decisions (for the report)
 
 | Decision | Why |
-|---|---|
+| --- | --- |
 | The agent finishes by calling a `submit_verdict` **tool** | Open models produce structured tool arguments more reliably than free-form JSON |
 | Short evidence ids (`T1`, `H1`) assigned by the harness | Models copy them reliably (long server ids get mangled), and they make faithfulness checkable |
 | Clues are extracted **before** look-alike normalisation | A Cyrillic `о` in a domain is evidence; normalising first would destroy it. The LLM reads the normalised text, while tools get the raw link |
@@ -217,4 +217,13 @@ Using the tools from Claude Code (VS Code or terminal): `.mcp.json` registers `m
 - `mcp/server.py` has the real link, sender and email tools; `search_advisories` and `quick_score` are still the mock versions until Member 3's are added.
 - The confusables map in `guardrails.py` is small. Extend it as the adversary finds new tricks.
 - The injection detector is regex-based. The fence and the prompt are the main defence; the detector is a bonus signal.
-- Optional: send traces to Langfuse as well as JSONL.
+- Optional: send traces to Langfuse as well as JSOL.
+
+## 👥 Team & Module Ownership
+
+| Name | Role | Primary Responsibility | Key Files & Modules Owned |
+| :--- | :--- | :--- | :--- |
+| **Member 1** | Agent Lead | Agent loop, reviewer self-correction, guardrails, demo UI | `src/agents/`, `src/guardrails/`, `app.py` |
+| **Member 2** | Tools Lead | MCP server setup, URL forensics, SPF/DKIM header parser | `mcp_server/`, `src/tools/` |
+| **Member 3** | Models & Red-Team Lead | QLoRA fine-tuning, RAG advisory index, adversary agent | `notebooks/qlora/`, `src/rag/`, `src/adversary/` |
+| **Member 4** | Evaluation Lead | Benchmark dataset curation, evaluation harness, LLM judge | `evaluation/`, `data/benchmark_300.json` |
