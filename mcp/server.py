@@ -6,8 +6,8 @@ Point the agent at it with this line in .env:   MCP_SERVER_CMD=python mcp/server
 Run alone to check it starts:  python mcp/server.py   (it waits for MCP messages on stdin)
 The docstrings are what the LLM reads to choose a tool, so keep them clear.
 
-search_advisories and quick_score belong to Member 3. Until their real versions land here,
-the mock versions are served so the agent keeps all five tools (their results say "source": "mock").
+quick_score belongs to Member 3. Until its real version lands here, the mock version is served
+so the agent keeps every contract tool (its results say "source": "mock").
 """
 import sys
 from pathlib import Path
@@ -18,6 +18,8 @@ except ImportError:  # mcp 2.x renamed FastMCP to MCPServer
     from mcp.server.mcpserver import MCPServer
 
 from scamlens_tools import contract
+from scamlens_tools.advisories import search_advisories as _search_advisories
+from scamlens_tools.advisories import warm_up as _warm_up_advisories
 from scamlens_tools.conversation import check_conversation as _check_conversation
 from scamlens_tools.qr_checker import check_qr as _check_qr
 
@@ -111,21 +113,28 @@ def check_conversation(text: str) -> dict:
     return _safe("check_conversation", run, text)
 
 
-# Member 3's tools: served from the mock until the real ones are added here.
+@mcp.tool()
+def search_advisories(query: str, k: int = 3) -> dict:
+    """Search official Singapore scam advisories (Singapore Police Force and others) for scams like this one.
+
+    query: describe the scam in a few words ("parcel redelivery fee link", "part-time job liking videos
+    deposit"), or paste the key sentence of the message. Each result has a relevance score from 0 to 1,
+    the official advice (use it for next_steps) and a source link. `match` says how close the best result is:
+    "strong" = the message follows a known scam pattern (one warning sign, not proof: genuine bank and
+    delivery messages are about the same topics), "weak" = try again with more specific words,
+    "none" = no advisory covers it (that does not mean safe). If the result has a `warning` that the
+    message looks like a genuine one, rely on the link and sender checks instead.
+    """
+    return _safe("search_advisories", _search_advisories, query, k)
+
+
+# quick_score belongs to Member 3: served from the mock until the real one is added here.
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))  # appended, so the installed `mcp` package still wins over this folder
 try:
     from mock_tools.server import quick_score as _mock_quick_score
-    from mock_tools.server import search_advisories as _mock_search_advisories
 except ImportError:
-    _mock_quick_score = _mock_search_advisories = None
-
-if _mock_search_advisories:
-    @mcp.tool()
-    def search_advisories(query: str, k: int = 3) -> dict:
-        """Search official Singapore scam advisories. Returns the best matches with a relevance score from 0 to 1.
-        If the best score is low, try again with more specific words (e.g. the scam type and organisation)."""
-        return _safe("search_advisories", _mock_search_advisories, query, k)
+    _mock_quick_score = None
 
 if _mock_quick_score:
     @mcp.tool()
@@ -136,4 +145,7 @@ if _mock_quick_score:
 
 
 if __name__ == "__main__":
+    # Load the advisory search model in the background, so the first search isn't slowed by it.
+    import threading
+    threading.Thread(target=_warm_up_advisories, daemon=True).start()
     mcp.run()
