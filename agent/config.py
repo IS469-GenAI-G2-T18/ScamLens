@@ -16,7 +16,12 @@ load_dotenv(ROOT / ".env")
 
 def _default_mcp_command() -> list[str]:
     if cmd := os.getenv("MCP_SERVER_CMD"):
-        return shlex.split(cmd)
+        parts = shlex.split(cmd)
+        # "python ..." would start whatever python is first on PATH (often one without the
+        # server's packages). Use the interpreter running the agent instead.
+        if parts and parts[0] in ("python", "python3"):
+            parts[0] = sys.executable
+        return parts
     return [sys.executable, str(ROOT / "mock_tools" / "server.py")]
 
 
@@ -33,7 +38,8 @@ class AgentConfig(BaseModel):
     tool_budget: int = 6           # max real tool calls per message (submit_verdict is free)
     max_steps: int = 10            # max LLM turns in the first investigation
     retry_steps: int = 4           # extra LLM turns allowed after the reviewer sends it back
-    tool_timeout_s: float = 20.0
+    # Live lookups (redirects, domain registration, DNS) can take 15+ s for an unknown domain.
+    tool_timeout_s: float = Field(default_factory=lambda: float(os.getenv("TOOL_TIMEOUT_S", "45")))
 
     # S3 vs S4, and ablations
     use_reviewer: bool = True      # False -> S3 (bare agent)
