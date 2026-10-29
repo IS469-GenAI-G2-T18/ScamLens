@@ -1,0 +1,72 @@
+graph TD
+  %% ScamLens system architecture
+  subgraph CT["Client Tier"]
+    UI["Streamlit demo app<br/>app/streamlit_app.py"]
+    CLI["CLI / batch runner<br/>python -m agent, run_batch()"]
+    CC["Claude Code (optional)<br/>.mcp.json"]
+  end
+
+  subgraph AG["Agent Layer (agent/)"]
+    GR["Guardrails<br/>extract links, numbers, emails<br/>mask personal data, detect injection"]
+    INV["Investigator loop<br/>plan, call tools, tool budget 6"]
+    REV["Reviewer<br/>checks every finding cites evidence"]
+    TR["Tracing<br/>traces/run_id.jsonl"]
+    TC["MCP client<br/>tools_client.py"]
+  end
+
+  subgraph LLM["LLM Serving (OpenAI-compatible API)"]
+    OL["Ollama on laptop<br/>qwen2.5:7b"]
+    VL["vLLM on GPU cluster<br/>Qwen2.5-14B-Instruct"]
+  end
+
+  subgraph MCP["MCP Tool Server (mcp/server.py, stdio)"]
+    T1["check_link"]
+    T2["check_sender"]
+    T3["check_email_headers"]
+    T4["check_qr"]
+    T5["check_conversation"]
+    T6["search_advisories<br/>hybrid: MiniLM + TF-IDF"]
+    T7["quick_score<br/>trained classifier"]
+    LK["lookups.py<br/>live / record / replay"]
+  end
+
+  subgraph DL["Data Layer (mcp/data/)"]
+    REF[("brand_domains.csv<br/>official_contacts.csv")]
+    ADV[("advisories.csv<br/>+ embeddings in memory")]
+    QSM[("quick_score/linear_model.json")]
+    SNAP[("lookup_snapshot.json<br/>recorded lookups")]
+  end
+
+  subgraph EXT["External Services (read-only lookups)"]
+    RDAP["RDAP<br/>domain age"]
+    CRT["crt.sh<br/>first certificate"]
+    DNS["DNS MX<br/>mail server"]
+    HEAD["HTTP HEAD<br/>short-link redirects"]
+    BL["Google Safe Browsing<br/>URLhaus"]
+  end
+
+  subgraph EV["Evaluation (Member 4)"]
+    EVAL["Runner, LLM judge,<br/>ablations S1 to S4, charts"]
+  end
+
+  UI -->|message| GR
+  CLI -->|messages| GR
+  CC -.->|MCP stdio| MCP
+  GR -->|cleaned message + notes| INV
+  INV <-->|chat completions| LLM
+  INV -->|tool calls| TC
+  TC <-->|MCP over stdio| MCP
+  INV -->|draft verdict| REV
+  REV -->|approved or sent back| INV
+  REV <-->|review prompt| LLM
+  INV -->|verdict| UI
+  GR & INV & REV -.->|events| TR
+  TR -.->|trace files| EVAL
+  CLI -->|run results| EVAL
+
+  T1 & T2 & T3 --> REF
+  T1 & T4 --> LK
+  T6 --> ADV
+  T7 --> QSM
+  LK <-->|replay / record| SNAP
+  LK -->|live mode| RDAP & CRT & DNS & HEAD & BL

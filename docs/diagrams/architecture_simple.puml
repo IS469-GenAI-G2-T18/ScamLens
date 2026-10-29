@@ -1,0 +1,51 @@
+@startuml ScamLens
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam rectangle {
+  RoundCorner 10
+}
+skinparam package {
+  BackgroundColor #FFFDF0
+  BorderColor #C9B458
+}
+
+actor "User\npastes a suspicious message" as U #E8F1FF
+
+package "ScamLens agent" {
+  rectangle "1. Guardrails\nfind links, numbers, emails\nblock hidden instructions" as G #FFF4E0
+  rectangle "2. Investigator\ndecides which checks to run" as I #FFF4E0
+  rectangle "4. Reviewer\nis every claim backed by evidence?" as R #FFF4E0
+}
+
+rectangle "LLM\nQwen2.5" as B #F3E8FF
+
+package "3. Tools (MCP server)" as T {
+  package "Check who and where" {
+    rectangle "check_link\nfake or new website?" as T1 #E9F7EE
+    rectangle "check_sender\nreal number or sender?" as T2 #E9F7EE
+    rectangle "check_email_headers\nemail really from them?" as T3 #E9F7EE
+    rectangle "check_qr\nwhere does the QR / PayNow go?" as T4 #E9F7EE
+  }
+  package "Read the wording" {
+    rectangle "check_conversation\nchat building up to a scam?" as T5 #E9F7EE
+    rectangle "quick_score\nscam-like wording, 0 to 1" as T6 #E9F7EE
+  }
+  package "Compare with known scams" {
+    rectangle "search_advisories\nmatches police scam warnings" as T7 #E9F7EE
+  }
+}
+
+database "Internet lookups\ndomain age, blocklists" as W #F3E8FF
+rectangle "Verdict\nscam / unsure / genuine\n+ evidence + next steps" as V #E8F1FF
+
+U --> G
+G --> I
+I <--> B : thinks with
+I <--> T : calls
+T1 ..> W
+T4 ..> W
+I --> R
+R --> I : missing evidence:\ncheck more
+R --> V : approved
+@enduml

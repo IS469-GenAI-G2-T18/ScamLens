@@ -1,0 +1,51 @@
+graph LR
+  U(["👤 User<br/>pastes a suspicious message"])
+
+  subgraph S["ScamLens agent"]
+    direction LR
+    G["1. Guardrails<br/>find links, numbers, emails<br/>block hidden instructions"]
+    I["2. Investigator<br/>decides which checks to run"]
+    R["4. Reviewer<br/>is every claim backed by evidence?"]
+  end
+
+  B{{"🧠 LLM<br/>Qwen2.5"}}
+
+  subgraph T["3. Tools (MCP server)"]
+    direction LR
+    subgraph TA["Check who and where"]
+      direction TB
+      T1["check_link<br/>fake or new website?"]
+      T2["check_sender<br/>real number or sender?"]
+      T3["check_email_headers<br/>email really from them?"]
+      T4["check_qr<br/>where does the QR / PayNow go?"]
+    end
+    subgraph TB2["Read the wording"]
+      direction TB
+      T5["check_conversation<br/>chat building up to a scam?"]
+      T6["quick_score<br/>scam-like wording, 0 to 1"]
+    end
+    subgraph TC["Compare with known scams"]
+      direction TB
+      T7["search_advisories<br/>matches police scam warnings"]
+    end
+  end
+
+  W[("🌐 Internet lookups<br/>domain age, blocklists")]
+  V(["✅ Verdict<br/>scam / unsure / genuine<br/>+ evidence + next steps"])
+
+  U --> G --> I
+  I <-->|thinks with| B
+  I <-->|calls| T
+  T1 & T4 -.-> W
+  I --> R
+  R -->|missing evidence: check more| I
+  R -->|approved| V
+
+  classDef user fill:#e8f1ff,stroke:#3b6fd4,color:#111
+  classDef agent fill:#fff4e0,stroke:#d48a1f,color:#111
+  classDef tool fill:#e9f7ee,stroke:#2f8f4e,color:#111
+  classDef out fill:#f3e8ff,stroke:#7a3fd4,color:#111
+  class U,V user
+  class G,I,R agent
+  class T1,T2,T3,T4,T5,T6,T7 tool
+  class B,W out
