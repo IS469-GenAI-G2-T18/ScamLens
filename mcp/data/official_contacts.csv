@@ -1,0 +1,12 @@
+org,type,value,verified,source
+DBS,phone,1800 111 1111,no,check dbs.com.sg/contact before use
+DBS,phone,+65 6327 2265,no,check dbs.com.sg/contact before use
+DBS,sms_sender_id,DBS,no,check IMDA SMS Sender ID Registry
+OCBC,phone,1800 363 3333,no,check ocbc.com contact page before use
+OCBC,sms_sender_id,OCBC,no,check IMDA SMS Sender ID Registry
+UOB,phone,1800 222 2121,no,check uob.com.sg contact page before use
+UOB,sms_sender_id,UOB,no,check IMDA SMS Sender ID Registry
+CPF,phone,1800 227 1188,no,check cpf.gov.sg before use
+IRAS,phone,1800 356 8300,no,check iras.gov.sg before use
+ScamShield,phone,1799,no,check scamshield.gov.sg before use
+SPF,phone,999,no,emergency line
