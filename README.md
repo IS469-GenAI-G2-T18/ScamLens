@@ -28,7 +28,7 @@ For integration contracts and inter-member schemas, see [CONTRACTS.md](CONTRACTS
 - [Cluster Troubleshooting](#cluster-troubleshooting)
 - [Teammate Integration Guide](#teammate-integration-guide)
 - [Repository Structure (What's Where)](#repository-structure-whats-where)
-- [Design Decisions (For Report Reference)](#design-decisions-for-report-reference)
+- [Key Design Decisions (For Report Reference)](#key-design-decisions-for-report-reference)
 - [Known Limitations & Roadmap](#known-limitations--roadmap)
 - [Team & Module Ownership](#team--module-ownership)
 
@@ -77,17 +77,17 @@ cp .env.example .env
 
 ### Step 2: Verify Code & Tests (No LLM Required)
 
-Verify that your Python environment and packages are working properly before starting an LLM. The test suite uses scripted mock LLMs and mock tools, running entirely offline.
+Verify that your Python environment and packages are working properly before starting an LLM. The agent tests use a scripted fake LLM (`tests/fake_llm.py`), and the tool tests use a recorded lookup snapshot and a fake network, so no GPU or internet is needed.
 
 ```bash
 # Run agent, guardrail, and reviewer unit tests (38 tests)
 pytest -v
 
-# Run MCP forensic tools unit tests (49 tests)
+# Run MCP tool tests, including search_advisories and quick_score (76 tests)
 cd mcp && python -m pytest && cd ..
 ```
 
-All tests should pass (`87 passed`). Run this suite after making any code modifications.
+All tests should pass (`114 passed` in total). Run this suite after making any code modifications.
 
 ---
 
@@ -241,12 +241,27 @@ All 3 checks must pass before proceeding to investigations.
 
 By default, the agent uses internal **mock tools** (`mock_tools/`). These return simulated forensic data instantly without requiring an internet connection.
 
-To connect the real forensic MCP server (link reputation, domain WHOIS, email headers, sender checks), update `.env`:
+To connect the real MCP tool server, update `.env`:
 
 ```env
-# Point agent to Member 2's MCP tool server
+# Point agent to the real MCP tool server
 MCP_SERVER_CMD=python mcp/server.py
 ```
+
+The real server offers 7 tools:
+
+| Tool | What it checks |
+| :--- | :--- |
+| `check_link` | Short-link redirects, official or look-alike domain, domain age (RDAP), mail server, first HTTPS certificate, known-bad link lists |
+| `check_sender` | SMS sender IDs, phone numbers (country, mobile vs. hotline), email display-name mismatches |
+| `check_email_headers` | SPF, DKIM and DMARC results, Reply-To and Return-Path domains |
+| `check_qr` | QR codes in an image; links are checked like `check_link`, SGQR/PayNow codes are unpacked |
+| `check_conversation` | Warning signs across a whole chat, the line where each first appears, and the scam pattern they match |
+| `search_advisories` | Hybrid search (MiniLM embeddings + TF-IDF, merged by reciprocal rank fusion) over 14 official scam advisories in `mcp/data/advisories.csv` |
+| `quick_score` | Wording-only scam probability from a trained TF-IDF + logistic regression model (`mcp/data/quick_score/linear_model.json`) |
+
+> [!NOTE]
+> `search_advisories` downloads the `all-MiniLM-L6-v2` embedding model on first use, and the server loads it in the background at start-up. Without `sentence-transformers` it falls back to keyword search and says so in its result. Settings: `SCAMLENS_ADVISORY_SEARCH` (`hybrid`, `embedding` or `keyword`) and `SCAMLENS_QUICK_SCORE_MODEL` (`builtin`, a path to a `linear_model.json`, or a HuggingFace model). See [mcp/README.md](mcp/README.md).
 
 #### Forensic Lookup Modes (`SCAMLENS_LOOKUP_MODE` in `.env`)
 
@@ -274,6 +289,8 @@ Once running, navigate to `http://localhost:8501` in your browser. The web UI al
 - Paste arbitrary suspicious messages or pick from preset case studies.
 - Toggle between System S4 (full pipeline) and System S3 (bare baseline) or selectively ablate individual tools.
 - View structured verdicts, evidence citations (`T1`, `H1`), and full step-by-step reasoning traces.
+
+The app reads `.env` once at start-up, so restart Streamlit after changing it.
 
 ---
 
@@ -324,7 +341,18 @@ Every investigation generates a structured audit log in `traces/<run_id>.jsonl`.
 python scripts/show_trace.py --latest
 
 # Replay a specific trace file with full untruncated content
-python scripts/show_trace.py traces/s01-S4-smoke.jsonl --full
+# (smoke-test traces are named <message id>-<system>-smoke-<HHMMSS>.jsonl)
+python scripts/show_trace.py traces/s01-S4-smoke-143012.jsonl --full
+```
+
+#### 5. Evaluate the Advisory Search and Retrain the Classifier
+
+```bash
+# Hit@1, hit@3 and MRR for search_advisories on mcp/data/advisory_eval.csv
+cd mcp && python eval_advisories.py && cd ..
+
+# Retrain quick_score on mcp/data/training/ (overwrites linear_model.json; add --output <path> to save elsewhere)
+python scripts/train_quick_score.py
 ```
 
 ---
@@ -388,7 +416,20 @@ results = run_batch(
 
 ### Tool Development via Claude Code
 
-`.mcp.json` registers `mcp/server.py` as the `scamlens` tool server. When opening the project in Claude Code (VS Code or terminal), approve the server prompt and inspect tool availability with `/mcp`.
+To use the tools directly from Claude Code, create a `.mcp.json` file in the project root (it is not committed):
+
+```json
+{
+  "mcpServers": {
+    "scamlens": {
+      "command": ".venv/bin/python",
+      "args": ["mcp/server.py"]
+    }
+  }
+}
+```
+
+When you open the project in Claude Code (VS Code or terminal), approve the server prompt and inspect tool availability with `/mcp`.
 
 ---
 
@@ -402,16 +443,22 @@ results = run_batch(
 | `agent/run.py` | Execution Entrypoints | `run_scamlens()` (single message) and `run_batch()` (evaluation batches) |
 | `agent/config.py` | Configuration & Presets | Knobs, timeouts, system presets (`S3` bare agent, `S4` full pipeline), ablation flags |
 | `agent/prompts.py` | Prompt Templates | System instructions, investigator prompts, reviewer critic prompts |
-| `agent/tools_client.py` | MCP Client | Orchestrates local/remote MCP server connections and executes tool calls |
-| `agent/llm.py` | LLM Gateway | OpenAI-compatible async client with robust retry logic and timeout handling |
-| `mock_tools/server.py` | Mock Tool Server | Fast, deterministic reference implementation of forensic tools for tests and offline dev |
-| `mcp/` | Real Forensic Tools | Production MCP tool server (`check_link`, `check_sender`, `check_email_headers`, QR/screenshot tools) |
-| `app/streamlit_app.py` | Web UI | Interactive Streamlit demo application for live investigations |
+| `agent/tools_client.py` | MCP Client | Starts the MCP tool server as a subprocess (stdio), lists its tools, and executes tool calls; errors come back as `{"ok": false}` |
+| `agent/llm.py` | LLM Gateway | Thin async wrapper around the OpenAI client; works with vLLM, Ollama or a hosted API, with the timeout from `LLM_TIMEOUT_S` |
+| `mock_tools/server.py` | Mock Tool Server | Fast, deterministic stand-in with the same tool names and output fields; used when `MCP_SERVER_CMD` is not set |
+| `mcp/server.py` | Real MCP Tool Server | Publishes the 7 tools: `check_link`, `check_sender`, `check_email_headers`, `check_qr`, `check_conversation`, `search_advisories`, `quick_score` |
+| `mcp/scamlens_tools/` | Tool Implementations | Link, sender, email, QR and conversation checkers, lookups (live / record / replay), `advisories.py` (advisory search), `quick_score.py` (classifier) |
+| `mcp/data/` | Reference & Model Data | Official brand domains and contacts, `advisories.csv` (14 advisories), `advisory_eval.csv`, training data, `quick_score/linear_model.json` |
+| `mcp/eval_advisories.py` | Evaluation Utility | Measures advisory search hit@1, hit@3, MRR and false strong matches for each search method |
+| `mcp/tests/` | Tool Tests | 76 offline tests for the tools, advisory search, classifier, and contract compatibility with the mock |
+| `app/streamlit_app.py` | Web UI | Streamlit demo with a live step-by-step view, timer, and S3/S4 and ablation settings |
 | `cluster/serve_llm.sbatch` | Cluster Job Script | SLURM batch script for running vLLM on an A40 GPU on SMU Origami |
 | `docs/model_choice.pdf` | Documentation | Empirical benchmark and rationale for choosing Qwen2.5-14B-Instruct |
+| `docs/diagrams/` | Documentation | Architecture diagrams (simple and detailed), as Mermaid/PlantUML sources and PNGs |
 | `scripts/check_llm.py` | Diagnostic Utility | Pre-flight verification script for LLM connectivity and tool calling capability |
 | `scripts/smoke_test.py` | Diagnostic Utility | Fast verification test across 10 benchmark messages with live console metrics |
 | `scripts/show_trace.py` | Trace Inspector | CLI utility to replay and inspect detailed execution traces |
+| `scripts/train_quick_score.py` | Training Script | Trains and evaluates the `quick_score` classifier (TF-IDF + logistic regression, or optional DistilBERT fine-tuning) |
 | `tests/` | Unit Tests | 38 automated test cases covering guardrails, investigator loop, reviewer logic, and fallbacks |
 
 ---
@@ -436,12 +483,18 @@ results = run_batch(
 | **Ablation via Tool Pruning** | Disabled tools in ablation experiments are completely removed from the schema rather than mocked to fail, ensuring clean baseline comparisons. |
 | **Errors Returned as Forensic Observations** | Tool execution failures return structured `{"ok": false, "error": "..."}` objects rather than raising Python exceptions, allowing the investigator to reason over failed queries. |
 | **Explicit Interpreter Binding** | `MCP_SERVER_CMD=python ...` dynamically resolves `sys.executable` to guarantee the subprocess uses the active virtual environment's packages. |
+| **Hybrid Advisory Search** | Embeddings match paraphrases ("parcel stuck" ≈ "redelivery fee") while TF-IDF matches exact names (DBS, Telegram). Reciprocal rank fusion merges the two rankings without having to compare their score scales. |
+| **Genuine Look-Alikes in the Advisory Index** | Genuine bank and delivery messages are about the same topics as the scams. If a message is closer to a genuine example than to the scam examples, a strong match is capped at weak and the agent is told to rely on link and sender checks. |
+| **Advisory Match Is Not Proof** | A strong advisory match only shows the topic, so the investigator prompt requires another verified warning sign before `likely_scam`. |
 
 ---
 
 ## Known Limitations & Roadmap
 
-- **Advisory Index & Scoring Integration:** `mcp/server.py` implements production link, sender, and email tools. `search_advisories` and `quick_score` use mock handlers pending integration with Member 3's modules.
+- **Advisory Coverage:** The advisory index has 14 advisories. A scam type outside them gets `match: "none"`, which is reported as "not covered", not as safe. In `eval_advisories.py`, 3 of 8 genuine messages still get a strong match in hybrid mode.
+- **Classifier Training Data:** `quick_score` is trained on 5,624 messages, of which 5,574 are the UCI SMS Spam Collection and only 50 are Singapore scam or genuine messages (weighted 25× in training). Some of its hand-written protective patterns are close to the genuine sample messages, so it should be judged on held-out data.
+- **Planned (Member 3):** QLoRA fine-tuning and an adversary jailbreak suite for red-teaming the guardrails are planned but not in this repository yet.
+- **Cost-Aware Cascade:** `train_quick_score.py` reports how many messages the classifier could decide without the LLM, but the agent does not implement a cascade yet; `quick_score` is one tool the LLM may call.
 - **Homoglyph Confusables Map:** The current confusables substitution table in `guardrails.py` covers standard Cyrillic/Greek variants; ongoing expansion is planned against evolving character sets.
 - **Prompt Injection Defense:** Current detection utilizes regex pattern matching and structural markdown fencing. Secondary heuristic classification may be added to complement prompt boundaries.
 - **Telemetry Observability:** Traces are currently recorded as local `.jsonl` files; optional export to Langfuse/OpenTelemetry is planned.
@@ -453,6 +506,6 @@ results = run_batch(
 | Member | Role | Primary Responsibilities | Key Modules Owned |
 | :--- | :--- | :--- | :--- |
 | **Member 1** | Agent Lead | Agent loop, reviewer self-correction, guardrails, demo UI, trace logging | `agent/`, `mock_tools/`, `app/streamlit_app.py` |
-| **Member 2** | Tools Lead | MCP server architecture, URL forensics, WHOIS lookup, SPF/DKIM parser | `mcp/`, `mcp/server.py` |
-| **Member 3** | Models & Red-Team Lead | QLoRA fine-tuning, RAG advisory vector index, adversary jailbreak suite | `notebooks/qlora/`, `src/rag/`, `src/adversary/` |
-| **Member 4** | Evaluation Lead | Benchmark curation, evaluation harness, automated LLM judge, metrics | `evaluation/`, `data/benchmark_300.json` |
+| **Member 2** | Tools Lead | MCP server architecture, URL forensics, WHOIS lookup, SPF/DKIM parser | `mcp/server.py`, `mcp/scamlens_tools/` |
+| **Member 3** | Models & Red-Team Lead | Advisory search (RAG), `quick_score` classifier and training, S1/S2 baselines. Planned: QLoRA fine-tuning, adversary jailbreak suite | `mcp/scamlens_tools/advisories.py`, `mcp/scamlens_tools/quick_score.py`, `scripts/train_quick_score.py`, `mcp/eval_advisories.py` |
+| **Member 4** | Evaluation Lead | Benchmark curation, evaluation harness, automated LLM judge, metrics | Not in this repository yet |
