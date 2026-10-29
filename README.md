@@ -102,7 +102,9 @@ from agent import preset, run_batch
 results = run_batch(messages, preset("S4", disabled_tools=["search_advisories"]), tag="r1")
 ```
 
-Member 2, switching from the mock tools to your real server: set `MCP_SERVER_CMD=python path/to/server.py` in `.env`.
+Switching from the mock tools to the real ones: set `MCP_SERVER_CMD=python mcp/server.py` in `.env` (setup in `mcp/README.md`).
+
+Using the tools from Claude Code (VS Code or terminal): `.mcp.json` registers `mcp/server.py` as the `scamlens` server. Open the project, approve it when asked, and check with `/mcp`.
 
 ## What's where
 
@@ -117,6 +119,7 @@ Member 2, switching from the mock tools to your real server: set `MCP_SERVER_CMD
 | `agent/tools_client.py` | MCP client: starts the tool server and calls tools |
 | `agent/llm.py` | OpenAI-compatible client (vLLM, Ollama or hosted). Share with Member 3 |
 | `mock_tools/server.py` | Fake MCP tools with the agreed shapes, until the real ones are ready |
+| `mcp/` | The real MCP tool server (link, sender, email headers, QR); see `mcp/README.md` |
 | `app/streamlit_app.py` | Demo UI |
 | `cluster/serve_llm.sbatch` | Runs the LLM on the SMU GPU cluster |
 | `scripts/check_llm.py`, `scripts/smoke_test.py` | "Is the LLM up?" and "does the agent work?" checks |
@@ -143,7 +146,7 @@ Member 2, switching from the mock tools to your real server: set `MCP_SERVER_CMD
 
 ## Known limitations / TODO
 
-- `mock_tools/server.py` uses made-up data; replace it with Member 2's and Member 3's servers.
+- `mcp/server.py` has the real link, sender and email tools; `search_advisories` and `quick_score` are still the mock versions until Member 3's are added.
 - The confusables map in `guardrails.py` is small. Extend it as the adversary finds new tricks.
 - The injection detector is regex-based. The fence and the prompt are the main defence; the detector is a bonus signal.
 - Optional: send traces to Langfuse as well as JSONL.

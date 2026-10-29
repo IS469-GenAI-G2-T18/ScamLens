@@ -1,0 +1,244 @@
+"""Tests run fully offline: replay mode reads tests/fixtures/snapshot.json, and the
+live-mode tests swap the network for a fake transport."""
+import asyncio
+from pathlib import Path
+
+import httpx
+import pytest
+
+import base64
+
+import cv2
+
+from scamlens_tools import link_checker, lookups, site_setup
+from scamlens_tools.email_checker import check_email
+from scamlens_tools.link_checker import check_links, extract_urls
+from scamlens_tools.qr_checker import check_qr, parse_payment
+from scamlens_tools.sender_checker import check_sender
+
+FIXTURE = Path(__file__).parent / "fixtures" / "snapshot.json"
+DBS_SMS = ("DBS: Your account is locked. Verify within 24h at bit.ly/dbs-sg-verify "
+           "or call +65 8123 4567")
+
+
+@pytest.fixture(autouse=True)
+def replay(monkeypatch):
+    monkeypatch.setenv("SCAMLENS_LOOKUP_MODE", "replay")
+    monkeypatch.setenv("SCAMLENS_SNAPSHOT", str(FIXTURE))
+    monkeypatch.delenv("GOOGLE_SAFE_BROWSING_KEY", raising=False)
+    monkeypatch.delenv("URLHAUS_AUTH_KEY", raising=False)
+    monkeypatch.delenv("SCAMLENS_BLOCKLISTS", raising=False)
+    lookups.reset_cache()
+    yield
+    lookups.reset_cache()
+
+
+# ---- link checker -------------------------------------------------------------
+
+def test_extracts_bare_and_full_links_but_not_abbreviations():
+    text = "Go to bit.ly/abc or https://www.dbs.com.sg/x, e.g. today at 9 a.m. Thanks."
+    assert extract_urls(text) == ["bit.ly/abc", "https://www.dbs.com.sg/x"]
+
+
+def test_dbs_scam_link_is_expanded_and_flagged():
+    result = check_links(DBS_SMS)
+    link = result["links"][0]
+    assert link["final_url"] == "https://dbs-sg-secure.top/login"
+    assert link["domain_age_days"] == 3          # measured from the recording date
+    assert link["imitates_brand"] == "DBS"
+    assert link["risk"] == "high"
+    assert result["overall_risk"] == "high"
+
+
+def test_official_domain_is_low_risk():
+    link = check_links("https://www.dbs.com.sg/personal")["links"][0]
+    assert link["official_brand"] == "DBS" and link["risk"] == "low"
+
+
+def test_government_subdomains_are_official():
+    assert check_links("https://www.mom.gov.sg")["links"][0]["official_brand"] == "Singapore Government"
+
+
+@pytest.mark.parametrize("url,brand", [
+    ("https://paypa1.com/login", "PayPal"),          # digit swap
+    ("https://xn--pple-43d.com", "Apple"),           # Cyrillic 'а' via punycode
+    ("https://singpas.com/verify", "Singpass"),      # one letter missing
+    ("https://dbs.com.sg.secure-login.xyz", "DBS"),  # brand in an unofficial domain
+])
+def test_lookalikes(url, brand):
+    assert check_links(url)["links"][0]["imitates_brand"] == brand
+
+
+def test_unknown_age_is_reported_as_unknown_not_safe():
+    link = check_links("https://example-unlisted-site.com")["links"][0]
+    assert link["domain_age_days"] is None and link["risk"] == "unknown"
+
+
+def test_old_unrelated_domain_is_low():
+    assert check_links("https://singtel.com")["links"][0]["risk"] == "low"
+
+
+def test_live_mode_follows_redirect_headers_only(monkeypatch):
+    monkeypatch.setenv("SCAMLENS_LOOKUP_MODE", "live")
+
+    def handler(request):
+        if request.url.host == "bit.ly":
+            assert request.method == "HEAD"
+            return httpx.Response(301, headers={"location": "https://evil.example.top/a"})
+        if request.url.host == "crt.sh":
+            return httpx.Response(200, json=[{"not_before": "2001-02-03T00:00:00"}])
+        if request.url.host == "rdap.org":
+            return httpx.Response(200, json={"events": [
+                {"eventAction": "registration", "eventDate": "2000-01-01T00:00:00Z"}]})
+        return httpx.Response(200)
+
+    monkeypatch.setattr(site_setup.dns.resolver, "resolve", lambda *a, **kw: ["mx"])
+    transport = httpx.MockTransport(handler)
+    real_client = httpx.Client
+    monkeypatch.setattr(link_checker.httpx, "Client", lambda **kw: real_client(transport=transport, **kw))
+    monkeypatch.setattr(link_checker.httpx, "get",
+                        lambda url, **kw: real_client(transport=transport).get(url, **kw))
+    link = check_links("bit.ly/zzz")["links"][0]
+    assert link["redirect_chain"] == ["http://bit.ly/zzz", "https://evil.example.top/a"]
+    assert link["registered_on"] == "2000-01-01"
+    assert link["has_mail_server"] is True
+    assert link["first_certificate_on"] == "2001-02-03"
+    assert link["blocklists"]["urlhaus"] == "not checked"  # no key set
+
+
+def test_network_failure_becomes_unknown(monkeypatch):
+    monkeypatch.setenv("SCAMLENS_LOOKUP_MODE", "live")
+
+    def boom(*a, **kw):
+        raise httpx.ConnectError("offline")
+
+    monkeypatch.setattr(link_checker.httpx, "Client", boom)
+    monkeypatch.setattr(link_checker.httpx, "get", boom)
+    monkeypatch.setattr(site_setup.httpx, "get", boom)
+    monkeypatch.setattr(site_setup.dns.resolver, "resolve", boom)
+    link = check_links("bit.ly/zzz")["links"][0]
+    assert link["redirect_chain"] == ["http://bit.ly/zzz"]
+    assert link["domain_age_days"] is None
+
+
+def test_dbs_scam_site_setup_signals():
+    link = check_links(DBS_SMS)["links"][0]
+    assert link["has_mail_server"] is False
+    assert any("certificate issued only 2 days ago" in f for f in link["flags"])
+
+
+def test_blocklist_hit_makes_an_old_domain_high_risk():
+    link = check_links("http://old-but-reported.com/x")["links"][0]
+    assert link["blocklists"]["google_safe_browsing"] == "listed: social_engineering"
+    assert link["risk"] == "high"
+
+
+def test_blocklist_modes_for_the_comparison_experiment(monkeypatch):
+    monkeypatch.setenv("SCAMLENS_BLOCKLISTS", "only")
+    # blocklists alone miss the brand-new DBS scam site...
+    assert check_links(DBS_SMS)["links"][0]["risk"] == "unknown"
+    monkeypatch.setenv("SCAMLENS_BLOCKLISTS", "off")
+    # ...which our own checks catch
+    assert check_links(DBS_SMS)["links"][0]["risk"] == "high"
+    assert check_links("http://old-but-reported.com/x")["links"][0]["risk"] == "low"
+
+
+def test_quiet_old_site_is_low():
+    assert check_links("https://quiet-old-shop.com")["links"][0]["risk"] == "low"
+
+
+# ---- QR checker ---------------------------------------------------------------
+
+def _tlv(tag, value):
+    return f"{tag}{len(value):02d}{value}"
+
+
+def _qr_png(text, tmp_path):
+    img = cv2.QRCodeEncoder.create().encode(text)
+    img = cv2.copyMakeBorder(cv2.resize(img, None, fx=8, fy=8, interpolation=cv2.INTER_NEAREST),
+                             40, 40, 40, 40, cv2.BORDER_CONSTANT, value=255)
+    path = tmp_path / "qr.png"
+    cv2.imwrite(str(path), img)
+    return path
+
+
+def test_qr_with_scam_link(tmp_path):
+    result = check_qr(str(_qr_png("http://bit.ly/dbs-sg-verify", tmp_path)))
+    assert result["codes_found"] == 1
+    assert result["codes"][0]["type"] == "link"
+    assert result["overall_risk"] == "high"
+
+
+def test_qr_accepts_base64(tmp_path):
+    data = base64.b64encode(_qr_png("https://www.dbs.com.sg", tmp_path).read_bytes()).decode()
+    assert check_qr(data)["overall_risk"] == "low"
+
+
+def test_paynow_qr_shows_who_gets_paid(tmp_path):
+    paynow = _tlv("00", "SG.PAYNOW") + _tlv("01", "2") + _tlv("02", "201234567A") + _tlv("03", "1")
+    payload = _tlv("00", "01") + _tlv("01", "12") + _tlv("26", paynow) + _tlv("52", "0000") + \
+        _tlv("53", "702") + _tlv("58", "SG") + _tlv("59", "QUICK REFUND PTE LTD") + _tlv("60", "Singapore")
+    assert parse_payment(payload)["paynow_to"] == "201234567A"
+    code = check_qr(str(_qr_png(payload, tmp_path)))["codes"][0]
+    assert code["type"] == "payment"
+    assert code["payment"]["merchant_name"] == "QUICK REFUND PTE LTD"
+
+
+def test_unreadable_image():
+    assert check_qr("not an image")["risk"] == "unknown"
+
+
+# ---- sender checker -----------------------------------------------------------
+
+def test_mobile_number_claiming_to_be_bank_is_high_risk():
+    r = check_sender("+65 8123 4567", "DBS")
+    assert r["number_type"] == "mobile" and r["risk"] == "high"
+    assert r["official_contacts_for_claimed_org"]  # gives the real numbers for the advice
+
+
+def test_official_hotline_is_low_risk():
+    assert check_sender("1800 111 1111", "DBS")["risk"] == "low"
+
+
+def test_overseas_number_is_flagged():
+    r = check_sender("+44 20 7946 0958", "UOB")
+    assert r["country"] == "GB" and r["risk"] == "high"
+
+
+def test_sender_ids():
+    assert check_sender("DBS")["risk"] == "low"
+    assert check_sender("DBS-Alert", "DBS")["risk"] == "medium"
+
+
+# ---- email checker ------------------------------------------------------------
+
+PHISH = """Authentication-Results: mx.google.com; spf=fail smtp.mailfrom=dbs-alerts.top; dkim=none; dmarc=fail
+From: "DBS Bank Security" <security@dbs-alerts.top>
+Reply-To: help.dbs.sg@gmail.com
+Subject: Your DBS account is suspended
+
+body"""
+
+GENUINE = """Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=dbs.com; dkim=pass header.d=dbs.com; dmarc=pass
+From: DBS <ibanking.alert@dbs.com>
+Subject: Transaction alert
+
+body"""
+
+
+def test_spoofed_bank_email_is_high_risk():
+    r = check_email(PHISH)
+    assert r["risk"] == "high"
+    assert r["authentication"]["dmarc"] == "fail"
+    assert any("replies go to" in f for f in r["flags"])
+
+
+def test_genuine_bank_email_is_low_risk():
+    r = check_email(GENUINE)
+    assert r["risk"] == "low" and r["flags"] == []
+
+
+def test_brand_name_from_free_mail_is_high_risk():
+    raw = "From: Singpass Support <singpass.help@gmail.com>\nSubject: hi\n\nx"
+    r = check_email(raw)
+    assert r["risk"] == "high" and "free email account" in r["flags"][0]
