@@ -23,8 +23,9 @@ from .tracing import Trace
 
 
 class ScamLens:
-    def __init__(self, cfg: AgentConfig | None = None, llm=None):
+    def __init__(self, cfg: AgentConfig | None = None, llm=None, on_event=None):
         self.cfg = cfg or AgentConfig()
+        self.on_event = on_event
         self.llm = llm or LLM(self.cfg)
         self.tools = ToolClient(self.cfg.mcp_command, self.cfg.tool_timeout_s)
 
@@ -40,7 +41,7 @@ class ScamLens:
 
     async def investigate(self, message: dict, run_id: str | None = None) -> RunResult:
         run_id = run_id or _new_run_id(message)
-        trace = Trace(run_id, self.cfg.trace_dir)
+        trace = Trace(run_id, self.cfg.trace_dir, on_event=self.on_event)
         try:
             return await self._investigate(message, run_id, trace)
         except Exception as e:
@@ -101,19 +102,25 @@ def _new_run_id(message: dict) -> str:
     return f"{message.get('id', 'msg')}-{uuid.uuid4().hex[:8]}"
 
 
-def run_scamlens(message: dict, cfg: AgentConfig | None = None, run_id: str | None = None, llm=None) -> RunResult:
+def run_scamlens(message: dict, cfg: AgentConfig | None = None, run_id: str | None = None, llm=None,
+                 on_event=None) -> RunResult:
     async def _go():
-        async with ScamLens(cfg, llm) as lens:
+        async with ScamLens(cfg, llm, on_event) as lens:
             return await lens.investigate(message, run_id)
     return asyncio.run(_go())
 
 
-def run_batch(messages: list[dict], cfg: AgentConfig | None = None, tag: str = "r1", llm=None) -> list[RunResult]:
-    """Run ids are '<message id>-<tag>', e.g. 'm042-r1', so repeat runs line up across systems."""
+def run_batch(messages: list[dict], cfg: AgentConfig | None = None, tag: str = "r1", llm=None,
+              on_event=None, on_result=None) -> list[RunResult]:
+    """Run ids are '<message id>-<tag>', e.g. 'm042-r1', so repeat runs line up across systems.
+    on_result(i, message, result) is called after each message, e.g. to print progress."""
     async def _go():
-        async with ScamLens(cfg, llm) as lens:
+        async with ScamLens(cfg, llm, on_event) as lens:
             results = []
             for i, m in enumerate(messages):
-                results.append(await lens.safe_investigate(m, run_id=f"{m.get('id', i)}-{tag}"))
+                result = await lens.safe_investigate(m, run_id=f"{m.get('id', i)}-{tag}")
+                results.append(result)
+                if on_result:
+                    on_result(i, m, result)
             return results
     return asyncio.run(_go())

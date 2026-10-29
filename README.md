@@ -25,6 +25,7 @@ message ─► guardrails ─► investigator loop ⇄ MCP tools ─► reviewer
 | `app/streamlit_app.py` | Demo UI |
 | `cluster/serve_llm.sbatch` | Runs the LLM on the SMU GPU cluster |
 | `scripts/check_llm.py`, `scripts/smoke_test.py` | "Is the LLM up?" and "does the agent work?" checks |
+| `scripts/show_trace.py`, `agent/console.py` | Replay a saved trace / live printing of each step |
 | `tests/` | 35 tests; they run without a GPU using a scripted fake LLM |
 
 ## Setup (your laptop)
@@ -65,9 +66,12 @@ python scripts/check_llm.py                   # all 3 checks must pass
 ## Using it
 
 ```bash
-python -m agent "DBS: Your account is locked. Verify at dbs-secure.co within 24h." --sender DBS
-python -m agent "..." --system S3            # bare agent, for comparison
-python scripts/smoke_test.py                  # 10 sample messages in data/sample_messages.jsonl
+python -m agent "DBS: Your account is locked. Verify at dbs-secure.co within 24h." --sender DBS   # watch it live
+python -m agent --sample s03                  # a message from data/sample_messages.jsonl
+python -m agent --sample s03 --system S3      # bare agent, for comparison
+python scripts/smoke_test.py                  # all 10 samples, one progress line each
+python scripts/smoke_test.py -v --only s01,g01   # with every step live
+python scripts/show_trace.py --latest         # replay the most recent trace
 streamlit run app/streamlit_app.py            # demo
 ```
 

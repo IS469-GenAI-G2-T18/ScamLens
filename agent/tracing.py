@@ -10,8 +10,9 @@ from pathlib import Path
 
 
 class Trace:
-    def __init__(self, run_id: str, trace_dir: str):
+    def __init__(self, run_id: str, trace_dir: str, on_event=None):
         self.run_id = run_id
+        self.on_event = on_event  # optional callback, e.g. live printing in the terminal
         self.path = Path(trace_dir) / f"{run_id}.jsonl"
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text("")
@@ -26,6 +27,8 @@ class Trace:
         self.events.append(event)
         with self.path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(event, ensure_ascii=False, default=str) + "\n")
+        if self.on_event:
+            self.on_event(json.loads(json.dumps(event, default=str)))
         return event
 
     def add_usage(self, usage) -> None:
