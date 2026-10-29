@@ -8,6 +8,7 @@ Not the real evaluation (that's Member 4's runner); just a quick "is it working?
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,11 +22,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--file", default=str(ROOT / "data" / "sample_messages.jsonl"))
     ap.add_argument("--system", default="S4", choices=["S3", "S4"])
-    ap.add_argument("--tag", default="smoke")
+    ap.add_argument("--tag", default=None, help="run-id tag; default smoke-<HHMMSS> so runs never share a trace file")
     ap.add_argument("--only", help="comma-separated message ids")
     ap.add_argument("-v", "--verbose", action="store_true", help="print every agent step live")
     args = ap.parse_args()
 
+    args.tag = args.tag or time.strftime("smoke-%H%M%S")
     messages = [json.loads(line) for line in open(args.file, encoding="utf-8") if line.strip()]
     if args.only:
         wanted = set(args.only.split(","))

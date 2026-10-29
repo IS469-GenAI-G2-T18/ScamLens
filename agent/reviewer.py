@@ -25,8 +25,21 @@ def check_citations(verdict: Verdict, evidence: dict[str, dict]) -> list[str]:
 
 
 def _parse_issues(text: str) -> list[str] | None:
-    issues = (extract_json(text) or {}).get("issues")
-    return [str(i) for i in issues] if isinstance(issues, list) else None
+    """Reads the reviewer's per-finding judgements and turns the failures into issue strings.
+    Asking for a judgement per finding (instead of "list the issues") stops the model inventing
+    issues for findings that are fine, which it did in testing."""
+    data = extract_json(text)
+    if not data:
+        return None
+    if isinstance(data.get("issues"), list):   # older/simpler format
+        return [str(i) for i in data["issues"]]
+    if not isinstance(data.get("findings"), list):
+        return None
+    issues = [f"Finding {f.get('finding', '?')}: {f.get('reason', 'not supported by its evidence')}"
+              for f in data["findings"] if isinstance(f, dict) and f.get("supported") is False]
+    if data.get("risk_ok") is False:
+        issues.append(f"Overall risk: {data.get('risk_reason', 'not justified by the evidence')}")
+    return issues
 
 
 async def review(verdict: Verdict, evidence: dict[str, dict], llm, cfg: AgentConfig, trace: Trace) -> dict:
