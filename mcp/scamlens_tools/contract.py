@@ -14,6 +14,7 @@ from .email_checker import FREE_MAIL, check_email
 from .link_checker import SHORTENERS, check_url, lookalike_of, registered_domain
 from .reference import brands, find_brands_in_text, official_contact, official_domains
 from .sender_checker import check_sender as _check_phone_or_id
+from .quick_score import quick_score
 
 
 def _official_owner(domain: str) -> str | None:
@@ -168,4 +169,4 @@ def email_headers(headers: str) -> dict:
     }
 
 
-__all__ = ["link", "sender", "email_headers", "link_checker"]
+__all__ = ["link", "sender", "email_headers", "quick_score", "link_checker"]

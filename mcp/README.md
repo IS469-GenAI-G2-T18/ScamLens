@@ -11,7 +11,8 @@ and a `risk` (`high`, `medium`, `low`, or `unknown` when a lookup failed or ther
 | `check_email_headers` | `headers` | SPF/DKIM/DMARC, From / Reply-To / Return-Path domains, brand claims from the wrong domain |
 | `check_conversation` (extra) | `text` (a chat, one message per line) | Warning signs in the order they first appear (easy-money offer, move to Telegram, request for money, OTP or app install, pressure, secrecy), each with its line and a quote, and the scam pattern they match (job, investment, police impersonation, romance, phishing, malware, prize) |
 | `check_qr` (extra) | `image` (path or base64) | Reads QR codes; links go through the link check, SGQR/PayNow codes show who the money goes to |
-| `search_advisories`, `quick_score` | as in the contract | **Still the mock versions** (Member 3). Replace them in `server.py` when the real ones are ready |
+| `quick_score` | `text` | Fast first-opinion wording classifier (`scam_prob` in `[0, 1]`, `model`, `risk`, plain-English `signals`). Supports a fine-tuned HuggingFace transformer (`mcp/data/quick_score/hf_model/`), a portable TF-IDF + L2 Logistic Regression model (`mcp/data/quick_score/linear_model.json`), or the built-in calibrated linear classifier |
+| `search_advisories` | as in the contract | **Still the mock version** (Member 3). Replace it in `server.py` when the real one is ready |
 
 Two extra fields help the agent go beyond a "scam / not scam" lookup:
 

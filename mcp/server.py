@@ -111,14 +111,20 @@ def check_conversation(text: str) -> dict:
     return _safe("check_conversation", run, text)
 
 
-# Member 3's tools: served from the mock until the real ones are added here.
+@mcp.tool()
+def quick_score(text: str) -> dict:
+    """Fast first opinion from a small trained classifier: probability (0 to 1) that the text is a scam.
+    It only reads wording; it cannot check links or senders."""
+    return _safe("quick_score", contract.quick_score, text)
+
+
+# Member 3's search_advisories tool: served from the mock until the real one is added here.
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))  # appended, so the installed `mcp` package still wins over this folder
 try:
-    from mock_tools.server import quick_score as _mock_quick_score
     from mock_tools.server import search_advisories as _mock_search_advisories
 except ImportError:
-    _mock_quick_score = _mock_search_advisories = None
+    _mock_search_advisories = None
 
 if _mock_search_advisories:
     @mcp.tool()
@@ -126,13 +132,6 @@ if _mock_search_advisories:
         """Search official Singapore scam advisories. Returns the best matches with a relevance score from 0 to 1.
         If the best score is low, try again with more specific words (e.g. the scam type and organisation)."""
         return _safe("search_advisories", _mock_search_advisories, query, k)
-
-if _mock_quick_score:
-    @mcp.tool()
-    def quick_score(text: str) -> dict:
-        """Fast first opinion from a small trained classifier: probability (0 to 1) that the text is a scam.
-        It only reads wording; it cannot check links or senders."""
-        return _safe("quick_score", _mock_quick_score, text)
 
 
 if __name__ == "__main__":
