@@ -3,5 +3,9 @@ openai>=1.40
 mcp>=1.12,<2
 pydantic>=2.7
 python-dotenv>=1.0
-streamlit>=1.35
+# Web app (python -m web). uvicorn and sse-starlette also come with mcp, but the app uses them directly.
+fastapi>=0.115
+uvicorn>=0.30
+sse-starlette>=2.1
+paramiko>=3.4   # Cluster page: SSH to the GPU cluster
 pytest>=8.0

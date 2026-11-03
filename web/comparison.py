@@ -1,0 +1,257 @@
+"""Scores models: the quick classification from the GPU job, and full agent comparisons through run_batch.
+
+Scoring follows CONTRACTS.md: unsure counts as not scam for the scam metrics.
+A run that crashed has no verdict, so it is left out of the scores and counted separately.
+A message without a label is still compared across models, but only labelled messages are scored.
+"""
+import json
+import math
+import os
+import time
+import uuid
+from collections import Counter
+from pathlib import Path
+
+from agent import run_batch
+from agent.config import ROOT
+from agent.present import snapshot_exists, tool_mode
+from cluster.dataset import count_overlap
+
+from .state import AppState, Job, JobCancelled
+
+RESULTS_DIR = Path(os.getenv("SCAMLENS_RESULTS_DIR") or ROOT / "results" / "comparisons")
+MIN_TEST_SET = 30
+RISKS = ("likely_scam", "unsure", "likely_genuine")
+
+
+def wilson(rate: float, n: float, z: float = 1.96) -> tuple[float, float] | None:
+    """95% interval for a rate measured on n items. Stays sensible for small n and rates near 0 or 1."""
+    if n <= 0:
+        return None
+    denominator = 1 + z * z / n
+    centre = (rate + z * z / (2 * n)) / denominator
+    margin = z * math.sqrt(rate * (1 - rate) / n + z * z / (4 * n * n)) / denominator
+    return max(0.0, centre - margin), min(1.0, centre + margin)
+
+
+def _rate(hits: int, total: int, repeats: int = 1) -> dict:
+    """Repeats of one message aren't new evidence, so the interval uses the number of distinct items."""
+    if total == 0:
+        return {"value": None, "low": None, "high": None, "n": 0}
+    n = total / repeats
+    low, high = wilson(hits / total, n)
+    return {"value": hits / total, "low": low, "high": high, "n": n}
+
+
+def scam_metrics(pairs: list[tuple[str, str | None]], repeats: int = 1) -> dict:
+    """pairs are (truth "scam" or "genuine", answer). Only likely_scam counts as saying scam.
+
+    An unreadable answer (None) from the quick classification counts as not scam, like unsure, but is never correct.
+    """
+    n = len(pairs)
+    tp = sum(1 for truth, said in pairs if truth == "scam" and said == "likely_scam")
+    fp = sum(1 for truth, said in pairs if truth == "genuine" and said == "likely_scam")
+    fn = sum(1 for truth, said in pairs if truth == "scam" and said != "likely_scam")
+    unreadable = sum(1 for _, said in pairs if said is None)
+    correct = tp + sum(1 for truth, said in pairs if truth == "genuine" and said not in ("likely_scam", None))
+    denominator = 2 * tp + fp + fn
+    return {"n": n, "accuracy": _rate(correct, n, repeats), "precision": _rate(tp, tp + fp, repeats),
+            "recall": _rate(tp, tp + fn, repeats), "f1": 2 * tp / denominator if denominator else None,
+            "unreadable": unreadable, "confusion": {
+                truth: {str(said) if said else "unreadable": count for (t, said), count in Counter(pairs).items()
+                        if t == truth} for truth in ("scam", "genuine")}}
+
+
+def quick_classification_metrics(result: dict) -> dict:
+    """Turn the answers in eval.json into the page's numbers."""
+    if result.get("status") != "ok":
+        return result
+    rows = result["rows"]
+    truth = {"likely_scam": "scam", "likely_genuine": "genuine"}
+    warnings = []
+    if len(rows) < MIN_TEST_SET:
+        warnings.append(f"Only {len(rows)} rows were scored, so the intervals are wide. Use {MIN_TEST_SET} or more.")
+    if result.get("total_rows", len(rows)) > len(rows):
+        warnings.append(f"Scored {len(rows)} of {result['total_rows']} rows to keep the GPU job short.")
+    return {**result, "warnings": warnings, "models": {
+        name: scam_metrics([(truth[r["label"]], r[name]) for r in rows]) for name in ("base", "adapter")}}
+
+
+# ---- agent comparison --------------------------------------------------------------
+
+def _mean(values: list[float]) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+def cell_metrics(runs: list[dict], labels: dict[str, str | None], repeats: int) -> dict:
+    """Every number for one model and system. Cost and behaviour use every finished run; scores need a label."""
+    finished = [r for r in runs if not r["error"]]
+    scored = [r for r in finished if labels.get(r["message_id"])]
+    approvals = [r["review_approved"] for r in finished if r["review_approved"] is not None]
+    per_repeat = []
+    for k in sorted({r["repeat"] for r in scored}):
+        pairs = [(labels[r["message_id"]], r["risk"]) for r in scored if r["repeat"] == k]
+        per_repeat.append(scam_metrics(pairs)["accuracy"]["value"])
+    return {
+        "runs": len(runs), "errors": len(runs) - len(finished), "finished": len(finished),
+        **scam_metrics([(labels[r["message_id"]], r["risk"]) for r in scored], repeats),
+        "accuracy_per_repeat": per_repeat,
+        "tool_calls": _mean([r["tool_calls"] for r in finished]),
+        "tokens": _mean([r["prompt_tokens"] + r["completion_tokens"] for r in finished]),
+        "latency_s": _mean([r["latency_s"] for r in finished]),
+        "verdict_via": Counter(r["verdict_via"] or "none" for r in finished),
+        "tools_used": Counter(name for r in finished for name in r["tools_used"]),
+        "review_approval": _rate(sum(approvals), len(approvals), repeats),
+    }
+
+
+def with_metrics(doc: dict) -> dict:
+    """A saved comparison plus everything worked out from its runs, so a partial or cancelled one still reads well."""
+    labels = {m["id"]: m.get("label") for m in doc["messages"]}
+    repeats = doc["config"]["repeats"]
+    cells, examples = {}, []
+    for model in doc["config"]["models"]:
+        for system in doc["config"]["systems"]:
+            runs = [r for r in doc["runs"] if r["model"] == model and r["system"] == system]
+            done_repeats = max(1, len({r["repeat"] for r in runs}))
+            cells[f"{model} · {system}"] = {"model": model, "system": system,
+                                            **cell_metrics(runs, labels, min(repeats, done_repeats))}
+    for message in doc["messages"]:
+        runs = [r for r in doc["runs"] if r["message_id"] == message["id"]]
+        answers = {r["risk"] for r in runs if not r["error"]}
+        examples.append({
+            **message, "disagree": len(answers) > 1, "has_error": any(r["error"] for r in runs),
+            "runs": [{k: r[k] for k in ("model", "system", "repeat", "risk", "error", "run_id", "verdict_via")}
+                     for r in runs]})
+    return {**doc, "cells": cells, "examples": examples}
+
+
+def test_set_warnings(messages: list[dict], mode: str) -> list[str]:
+    warnings = []
+    labelled = [m for m in messages if m.get("label")]
+    if not labelled:
+        warnings.append("No message has a label, so the models' verdicts are shown side by side but not scored.")
+    else:
+        if len(labelled) < len(messages):
+            missing = len(messages) - len(labelled)
+            warnings.append(f"{missing} of {len(messages)} messages {'has' if missing == 1 else 'have'} no label. "
+                            f"{'It is' if missing == 1 else 'They are'} compared across models but left out of the scores.")
+        if len(labelled) < MIN_TEST_SET:
+            warnings.append(f"Only {len(labelled)} labelled message{'s' if len(labelled) != 1 else ''}, so the error bars "
+                            "will be wide. "
+                            f"Use {MIN_TEST_SET} or more before drawing conclusions.")
+        if len({m["label"] for m in labelled}) < 2:
+            warnings.append("Every labelled message has the same label, so precision and recall won't mean much.")
+    if mode == "mock":
+        warnings.append("Tools are the mock server, so results only test the agent loop, not real checks.")
+    elif mode == "replay":
+        if not snapshot_exists():
+            warnings.append("Replay mode is on, but mcp/data/lookup_snapshot.json is missing, so lookups have no data.")
+    else:
+        warnings.append(f"Tools are in {mode} mode, and live lookups can change between runs. "
+                        "Use replay mode for numbers you will compare later.")
+    return warnings
+
+
+def training_overlap_warnings(state: AppState, messages: list[dict], models: list[dict]) -> list[str]:
+    """A fine-tuned model has seen its training data, so testing on that data flatters it."""
+    fine_tuned = [m["id"] for m in models if m["parent"]]
+    if not fine_tuned:
+        return []
+    if state.cluster is None:
+        return [f"Not connected to the cluster, so {', '.join(fine_tuned)} could not be checked for overlap with "
+                "the training data."]
+    warnings, texts = [], [m["text"] for m in messages]
+    for name in fine_tuned:
+        try:
+            lines = state.cluster.run_dataset(name).decode(errors="replace").splitlines()
+            examples = [json.loads(line) for line in lines if line.strip()]
+        except Exception as e:
+            warnings.append(f"Could not check {name} for overlap with its training data: {e}")
+            continue
+        if overlap := count_overlap(texts, examples):
+            warnings.append(f"{overlap} of {len(texts)} test messages are in {name}'s training data, so its score "
+                            "will look better than it really is.")
+    return warnings
+
+
+def _save(doc: dict) -> None:
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    temporary = RESULTS_DIR / f".{doc['id']}.tmp"
+    temporary.write_text(json.dumps(doc, ensure_ascii=False, indent=1))
+    temporary.rename(RESULTS_DIR / f"{doc['id']}.json")
+
+
+def new_comparison_id() -> str:
+    return f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
+
+
+def run_comparison(job: Job, state: AppState, doc: dict, disabled_tools: list[str]) -> dict:
+    """Runs every model, system and repeat. Saved after each message, so a crash or cancel keeps what finished."""
+    config = doc["config"]
+    total = len(doc["messages"]) * len(config["models"]) * len(config["systems"]) * config["repeats"]
+    done = 0
+    _save(doc)
+    try:
+        cell = 0
+        for model in config["models"]:
+            for system in config["systems"]:
+                cell += 1
+                cfg = state.config(system, model=model, disabled_tools=disabled_tools)
+                for repeat in range(1, config["repeats"] + 1):
+                    def on_result(_i, message, result, model=model, system=system, repeat=repeat):
+                        nonlocal done
+                        done += 1
+                        doc["runs"].append({
+                            "message_id": message["id"], "model": model, "system": system, "repeat": repeat,
+                            "risk": result.verdict.risk, "error": result.error, "run_id": result.run_id,
+                            "findings": len(result.verdict.findings), **result.model_dump(include={
+                                "tool_calls", "tools_used", "llm_calls", "prompt_tokens", "completion_tokens",
+                                "latency_s", "review_rounds", "review_approved", "injection_detected", "verdict_via"})})
+                        _save(doc)
+                        job.emit("progress", {"done": done, "total": total, "model": model, "system": system,
+                                              "repeat": repeat, "message_id": message["id"], "risk": result.verdict.risk,
+                                              "error": result.error})
+                        if job.cancel.is_set():
+                            raise JobCancelled
+
+                    run_batch(doc["messages"], cfg, tag=f"{doc['id']}-c{cell}-r{repeat}", on_result=on_result)
+    except JobCancelled:
+        doc["status"] = "cancelled"
+        _save(doc)
+        raise
+    except Exception as e:
+        doc["status"], doc["error"] = "failed", str(e) or repr(e)
+        _save(doc)
+        raise
+    doc["status"] = "done"
+    _save(doc)
+    return {"id": doc["id"]}
+
+
+def new_document(comparison_id: str, test_set: dict, models: list[str], systems: list[str], repeats: int,
+                 disabled_tools: list[str], mode: str, warnings: list[str]) -> dict:
+    return {
+        "id": comparison_id, "status": "running", "created": time.strftime("%Y-%m-%d %H:%M:%S"), "error": None,
+        "test_set": {"name": test_set["name"], "messages": len(test_set["messages"])},
+        "config": {"models": models, "systems": systems, "repeats": repeats, "disabled_tools": disabled_tools,
+                   "tool_mode": mode},
+        "warnings": warnings, "messages": test_set["messages"], "runs": [],
+    }
+
+
+def load_comparison(comparison_id: str) -> dict | None:
+    path = RESULTS_DIR / f"{Path(comparison_id).name}.json"
+    return json.loads(path.read_text()) if path.is_file() else None
+
+
+def list_comparisons() -> list[dict]:
+    out = []
+    for path in sorted(RESULTS_DIR.glob("*.json"), reverse=True) if RESULTS_DIR.is_dir() else []:
+        try:
+            doc = json.loads(path.read_text())
+        except ValueError:
+            continue
+        out.append({"id": doc["id"], "status": doc["status"], "created": doc["created"], "test_set": doc["test_set"],
+                    "config": doc["config"], "runs": len(doc["runs"])})
+    return out

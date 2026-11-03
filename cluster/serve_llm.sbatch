@@ -45,9 +45,19 @@ MODEL="${MODEL:-Qwen/Qwen2.5-14B-Instruct}"
 echo "Node: $(hostname)  Model: $MODEL"
 echo "Tunnel from your laptop:  ssh -N -L 8000:$(hostname):8000 <you>@<login-node>"
 
+# Optional fine-tuned adapters, served next to the base model: LORA_MODULES="name=/path/to/adapter name2=/path/2".
+# Requests pick one by sending its name as the model. Adapters must be trained on $MODEL.
+LORA_ARGS=()
+if [ -n "${LORA_MODULES:-}" ]; then
+  read -r -a modules <<< "$LORA_MODULES"
+  LORA_ARGS=(--enable-lora --max-lora-rank 64 --lora-modules "${modules[@]}")
+  echo "Adapters: ${modules[*]}"
+fi
+
 vllm serve "$MODEL" \
   --host 0.0.0.0 --port 8000 \
   --api-key "$VLLM_API_KEY" \
   --max-model-len 16384 \
   --enable-auto-tool-choice --tool-call-parser hermes \
-  --generation-config vllm
+  --generation-config vllm \
+  ${LORA_ARGS[@]+"${LORA_ARGS[@]}"}

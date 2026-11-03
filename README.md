@@ -14,17 +14,21 @@ For integration contracts and inter-member schemas, see [CONTRACTS.md](CONTRACTS
 
 ## Table of Contents
 
-- [How to Run ScamLens](#how-to-run-scamlens)
-  - [Step 1: One-Time Setup (Your Laptop)](#step-1-one-time-setup-your-laptop)
-  - [Step 2: Verify Code & Tests (No LLM Required)](#step-2-verify-code--tests-no-llm-required)
-  - [Step 3: Start an LLM Backend (Choose Option A OR Option B)](#step-3-start-an-llm-backend-choose-option-a-or-option-b)
+- [Quick Start](#quick-start)
+- [Reference](#reference)
+  - [Running Commands](#running-commands)
+  - [Tests](#tests)
+  - [Model Backends](#model-backends)
     - [Option A: Local LLM via Ollama (Laptop Only)](#option-a-local-llm-via-ollama-laptop-only)
     - [Option B: Remote LLM on SMU GPU Cluster (origami + A40)](#option-b-remote-llm-on-smu-gpu-cluster-origami--a40)
+      - [From the Web App (Recommended)](#from-the-web-app-recommended)
+      - [By Hand (Phases B.1 to B.5)](#by-hand-phases-b1-to-b5)
     - [Verification: Test LLM Connectivity & Tool Calling](#verification-test-llm-connectivity--tool-calling)
-  - [Step 4: Choose Tool Configuration (Mock vs. Real MCP)](#step-4-choose-tool-configuration-mock-vs-real-mcp)
-  - [Step 5: Launch the Web Demo (Streamlit)](#step-5-launch-the-web-demo-streamlit)
-  - [Step 6: Run Investigations](#step-6-run-investigations)
-  - [Step 7: Teardown & Resource Cleanup](#step-7-teardown--resource-cleanup)
+  - [Tool Server: Mock or Real](#tool-server-mock-or-real)
+  - [Web App](#web-app)
+  - [Command-Line Tools](#command-line-tools)
+  - [Stopping and Cleanup](#stopping-and-cleanup)
+- [Starting the App: Common Problems](#starting-the-app-common-problems)
 - [Cluster Troubleshooting](#cluster-troubleshooting)
 - [Teammate Integration Guide](#teammate-integration-guide)
 - [Repository Structure (What's Where)](#repository-structure-whats-where)
@@ -34,64 +38,80 @@ For integration contracts and inter-member schemas, see [CONTRACTS.md](CONTRACTS
 
 ---
 
-## How to Run ScamLens
+## Quick Start
 
-> **Terminal Note:** All commands run from the root `ScamLens` directory on your local laptop, **unless explicitly marked as `[CLUSTER]`**.
+The shortest way to get the app running. The sections below explain each step in more detail.
 
----
+**You need:** Python 3.10 to 3.12. For the GPU cluster, you also need an SMU Origami account and to be on campus or on the SMU VPN. To run a model on your laptop instead, you need [Ollama](https://ollama.com).
 
-### Step 1: One-Time Setup (Your Laptop)
-
-Set up a clean virtual environment and install the required dependencies for both the agent framework and the MCP forensic tool server.
-
+**1. Install (first time only):**
 ```bash
-# 1. Navigate to the project directory
 cd ScamLens
-
-# 2. Create a Python 3.10-3.12 virtual environment
 python3 -m venv .venv
-
-# 3. Activate the virtual environment
-# Windows (PowerShell / CMD):
-.venv\Scripts\activate
-# macOS / Linux:
-source .venv/bin/activate
-# Note: Your terminal prompt will now be prefixed with (.venv)
-
-# 4. Install agent dependencies and MCP tool server dependencies
-pip install -r requirements.txt        # Agent, guardrails, reviewer, and CLI
-pip install -r mcp/requirements.txt    # Real MCP tool server & forensics libraries
-
-# 5. Initialize environment variables from the template
+.venv/bin/python -m pip install -r requirements.txt -r mcp/requirements.txt   # the app, and the real tool server
 cp .env.example .env
-# Windows CMD alternative: copy .env.example .env
 ```
+On Windows, use `.venv\Scripts\python` wherever this README says `.venv/bin/python`, and `copy` instead of `cp`. Always run Python commands this way rather than activating the venv ([why](#running-commands)).
 
-> [!TIP]
-> Whenever you open a new terminal window for this project, remember to run:
-> ```bash
-> cd ScamLens && source .venv/bin/activate   # (or .venv\Scripts\activate on Windows)
-> ```
+**2. Start the app:**
+```bash
+.venv/bin/python -m web
+```
+Open **http://127.0.0.1:8600** in your browser. Leave the terminal open while you use the app.
+
+**3. Connect a model.** Choose one:
+- **GPU cluster:** on the **Cluster** page, log in with your Origami username and password (or SSH key). Click **Run setup** the first time (about 20 minutes or more), then **Start server**. When the page says *Serving*, pick the model in the header. See [From the Web App](#from-the-web-app-recommended).
+- **Your laptop:** run `ollama pull qwen2.5:7b` once, then keep `ollama serve` running in another terminal. `.env` is already set up for this. See [Option A](#option-a-local-llm-via-ollama-laptop-only).
+
+**4. Investigate:** on the **Investigate** page, paste a message or load an example, and click **Investigate**.
+
+**5. Stop:** if you started a cluster server, click **Stop server** on the Cluster page first, because the GPU job keeps running after the app closes. Then press `Ctrl+C` in the app's terminal.
+
+The header shows whether the cluster is connected, whether the server is ready, and which model is selected. If something doesn't start, see [Starting the App: Common Problems](#starting-the-app-common-problems).
 
 ---
 
-### Step 2: Verify Code & Tests (No LLM Required)
+## Reference
 
-Verify that your Python environment and packages are working properly before starting an LLM. The agent tests use a scripted fake LLM (`tests/fake_llm.py`), and the tool tests use a recorded lookup snapshot and a fake network, so no GPU or internet is needed.
+Start with the [Quick Start](#quick-start). These sections explain each part in more detail, and cover what the Quick Start leaves out.
+
+> **Terminal Note:** All commands run from the root `ScamLens` directory on your laptop, **unless explicitly marked as `[CLUSTER]`**.
+
+---
+
+### Running Commands
+
+Run every Python command on your laptop through `.venv/bin/python`, as this README does:
 
 ```bash
-# Run agent, guardrail, and reviewer unit tests (38 tests)
-pytest -v
-
-# Run MCP tool tests, including search_advisories and quick_score (76 tests)
-cd mcp && python -m pytest && cd ..
+.venv/bin/python -m web                 # the web app
+.venv/bin/python -m pytest              # the tests
+.venv/bin/python -m agent --sample s01  # the command-line agent
 ```
 
-All tests should pass (`114 passed` in total). Run this suite after making any code modifications.
+This keeps working if the project folder is moved or renamed. `source .venv/bin/activate` and the scripts in `.venv/bin` (such as `pytest`) store the folder's old location, so after a move they quietly run a different Python, or fail with `bad interpreter`. On Windows, use `.venv\Scripts\python` instead.
+
+`requirements.txt` installs the agent, the web app and the cluster client. `mcp/requirements.txt` installs the real tool server. The Quick Start installs both.
 
 ---
 
-### Step 3: Start an LLM Backend (Choose Option A OR Option B)
+### Tests
+
+The agent tests use a scripted fake LLM (`tests/fake_llm.py`), and the tool tests use a recorded lookup snapshot and a fake network, so no GPU or internet is needed.
+
+```bash
+# Agent, guardrail, reviewer, cluster and web app tests (124 tests)
+.venv/bin/python -m pytest -v
+
+# MCP tool tests, including search_advisories and quick_score (76 tests)
+cd mcp && ../.venv/bin/python -m pytest && cd ..
+```
+
+All tests should pass (200 in total). Run them after making any code change.
+
+---
+
+### Model Backends
 
 ScamLens requires an OpenAI-compatible LLM endpoint that supports structured tool calling (function calling).
 
@@ -151,6 +171,27 @@ ScamLens requires an OpenAI-compatible LLM endpoint that supports structured too
 #### Option B: Remote LLM on SMU GPU Cluster (origami + A40)
 
 *Use this option for official evaluations and benchmark scoring using `Qwen/Qwen2.5-14B-Instruct`.*
+
+You can run the cluster server from the web app (recommended) or by hand. You only need one of the two.
+
+##### From the Web App (Recommended)
+The web app does Phases B.1 to B.5 for you over SSH, and can also fine-tune the base model. Start it first ([Quick Start](#quick-start), step 2), then use its **Cluster** page. You don't need to edit `.env` or open a tunnel yourself.
+
+1. **Connect:** enter the login node address, your username, and your password or SSH key. Passwords are only used to log in and are not saved. The first time, the app shows the cluster's key fingerprint; trust it only if it matches the one your cluster admin publishes.
+2. **Set up (first time only):** click **Run setup**. It installs vLLM and the training packages into `~/venvs`, downloads the base model, and creates `~/.vllm_key`. It takes 20 minutes or more and keeps going if you close the page.
+3. **Serve:** click **Start server**. The job waits for a GPU, then takes a few minutes to load the model. The app opens the tunnel itself, so stop any manual tunnel on the same local port. Use **Test tool calling** to check the model before relying on it.
+4. **Switch:** pick the model in the header. Each investigation uses the selected model, and the trace records which one.
+5. **Fine-tune (optional):** on the **Fine-tune** page, upload a `.jsonl` or `.csv` file, pick a preset or adjust the settings, and start training. Results go to `~/scratch/scamlens`. To serve a finished model, tick it on the Cluster page and click **Restart server with this list**.
+
+Dataset formats, one example per line:
+```json
+{"messages": [{"role": "user", "content": "..."}, {"role": "assistant", "content": "...", "tool_calls": [...]}], "tools": [...]}
+{"text": "Your account is locked...", "label": "scam"}
+```
+Labelled rows only teach scam-or-genuine classification, not how to investigate with tools, so use **Test tool calling** on the Cluster page before relying on a fine-tuned model in the agent. For the S1 to S4 comparison, every system must use the same model.
+
+##### By Hand (Phases B.1 to B.5)
+Use this if you want to manage the job yourself, for example to use the [command-line tools](#command-line-tools) without the web app. If the web app is running, restart it after editing `.env` in Phase B.5.
 
 ##### Phase B.1: One-Time Setup `[CLUSTER]`
 Log in to the SMU origami cluster (`ssh <you>@<origami address>`) and execute:
@@ -225,7 +266,7 @@ LLM_TIMEOUT_S=120
 Regardless of whether you chose **Option A** or **Option B**, run this connectivity check on your laptop:
 
 ```bash
-python scripts/check_llm.py
+.venv/bin/python scripts/check_llm.py
 ```
 
 This script verifies three essential capabilities:
@@ -235,18 +276,21 @@ This script verifies three essential capabilities:
 
 All 3 checks must pass before proceeding to investigations.
 
+If you serve the model from the web app, `check_llm.py` doesn't apply, because it reads `.env` and the app keeps its tunnel to itself. Use **Test tool calling** on the Cluster page instead.
+
 ---
 
-### Step 4: Choose Tool Configuration (Mock vs. Real MCP)
+### Tool Server: Mock or Real
 
 By default, the agent uses internal **mock tools** (`mock_tools/`). These return simulated forensic data instantly without requiring an internet connection.
 
-To connect the real MCP tool server, update `.env`:
+To connect the real MCP tool server, update `.env` and restart the web app:
 
 ```env
 # Point agent to the real MCP tool server
 MCP_SERVER_CMD=python mcp/server.py
 ```
+Leave `python` as it is: the agent replaces it with the Python that is running ScamLens, so the server gets the `.venv` packages.
 
 The real server offers 7 tools:
 
@@ -276,39 +320,48 @@ The real server offers 7 tools:
 
 ---
 
-### Step 5: Launch the Web Demo (Streamlit)
+### Web App
 
-For an interactive browser-based experience with live progress indicators, system toggles, ablation controls, and visual trace inspectors:
+Start it as in the [Quick Start](#quick-start). It needs only Python, because the built frontend is committed in `web/frontend/dist`. If port 8600 is taken, run `.venv/bin/python -m web --port 8700`. The app only answers at `127.0.0.1` or `localhost`, and reads `.env` once at start-up, so restart it after changing that file.
 
-```bash
-# Launch interactive graphical user interface in your browser
-streamlit run app/streamlit_app.py
-```
+| Page | What it does |
+| :--- | :--- |
+| **Investigate** | Paste a message or load an example, choose S3 or S4, the reviewer, guardrails, model and disabled tools. Each check appears live, followed by the verdict with its cited evidence. |
+| **Cluster** | Log in, run the one-time setup, start and stop the LLM server, choose adapters, and test tool calling. |
+| **Fine-tune** | Check a dataset, set every training, LoRA and run parameter (or start from a preset), and watch loss, learning rate and gradient norm update live. Tick runs to overlay their curves and compare their settings. |
+| **Evaluate** | Score a fine-tuned model: quick classification with the adapter on and off, and full agent comparisons across models and systems. |
 
-Once running, navigate to `http://localhost:8501` in your browser. The web UI allows you to:
-- Paste arbitrary suspicious messages or pick from preset case studies.
-- Toggle between System S4 (full pipeline) and System S3 (bare baseline) or selectively ablate individual tools.
-- View structured verdicts, evidence citations (`T1`, `H1`), and full step-by-step reasoning traces.
+The header always shows the cluster connection, server state and selected model. The cluster login and tunnel survive a browser reload, and end when the server stops.
 
-The app reads `.env` once at start-up, so restart Streamlit after changing it.
+**Security:** the server holds a live cluster login and has no user accounts. It only binds to `127.0.0.1` and refuses requests with an unexpected Host or Origin, so other machines and other websites in your browser can't call it. Don't put it behind a proxy or expose its port. Passwords are used once to log in and are never stored, logged or returned.
+
+**Reading the evaluation:**
+- Every chart shows its sample size, and rates show 95% Wilson intervals. Overlapping intervals mean a difference may be chance. Repeating a message shows run-to-run variation, but doesn't narrow the interval.
+- The app warns when a test set has under 30 messages (`data/sample_messages.jsonl` has 10) or overlaps the model's training data. Use a larger test set that the model hasn't seen before quoting numbers.
+- Unsure counts as not scam for scam metrics (`CONTRACTS.md`). A run that crashed has no verdict, so it is counted separately and left out of the scores.
+- Quick classification tests classification only, and is not available for chat-format data, which has no labels to score. An unreadable reply counts as not scam and is never correct. It scores up to 200 rows.
+- Each comparison shows its tool mode. Live lookups can change between runs, so use replay mode (it needs `mcp/data/lookup_snapshot.json`) for numbers you will compare later.
+- Comparisons are saved in `results/comparisons/` after each message, so a cancelled or interrupted one keeps what finished.
+
+**Changing the frontend:** this needs Node. Run `npm ci` and then `npm run dev` in `web/frontend`, with the Python server running, and open the address it prints. Run `npm run build` and commit `web/frontend/dist` when you finish.
 
 ---
 
-### Step 6: Run Investigations
+### Command-Line Tools
 
-Run investigations through the CLI, test against pre-packaged benchmark samples, run batch smoke tests, or inspect execution traces.
+Everything the web app does for a single message also works from the terminal, with the model and tools set in `.env`. These tools also run batch smoke tests and replay traces.
 
 #### 1. Investigate Custom Messages via CLI
 
 ```bash
 # Investigate an SMS message with a custom sender tag
-python -m agent "DBS: Your account is locked. Verify at dbs-secure.co" --sender DBS
+.venv/bin/python -m agent "DBS: Your account is locked. Verify at dbs-secure.co" --sender DBS
 
 # Investigate a phishing email with full sender address
-python -m agent "Confirm your login at https://bit.ly/x" --channel email --sender "DBS <a@dbs-alerts.test>"
+.venv/bin/python -m agent "Confirm your login at https://bit.ly/x" --channel email --sender "DBS <a@dbs-alerts.test>"
 
 # Show full untruncated model thoughts and tool payloads
-python -m agent "DBS: Your account is locked. Verify at dbs-secure.co" --sender DBS --full
+.venv/bin/python -m agent "DBS: Your account is locked. Verify at dbs-secure.co" --sender DBS --full
 ```
 
 #### 2. Investigate Pre-Packaged Benchmark Samples
@@ -316,20 +369,20 @@ Built-in samples are defined in `data/sample_messages.jsonl` (`s01`–`s05` are 
 
 ```bash
 # Run investigation on sample scam message s03 (default: System S4 full pipeline)
-python -m agent --sample s03
+.venv/bin/python -m agent --sample s03
 
 # Run ablation: System S3 (bare agent without guardrails or reviewer self-correction)
-python -m agent --sample s03 --system S3
+.venv/bin/python -m agent --sample s03 --system S3
 ```
 
 #### 3. Run Batch Smoke Tests
 
 ```bash
 # Run all 10 sample messages, displaying a one-line summary per message
-python scripts/smoke_test.py
+.venv/bin/python scripts/smoke_test.py
 
 # Run specific samples with verbose live step-by-step trace output
-python scripts/smoke_test.py -v --only s01,g05
+.venv/bin/python scripts/smoke_test.py -v --only s01,g05
 ```
 
 #### 4. Replay and Inspect Traces
@@ -338,33 +391,33 @@ Every investigation generates a structured audit log in `traces/<run_id>.jsonl`.
 
 ```bash
 # Replay the most recent investigation trace in your terminal
-python scripts/show_trace.py --latest
+.venv/bin/python scripts/show_trace.py --latest
 
 # Replay a specific trace file with full untruncated content
 # (smoke-test traces are named <message id>-<system>-smoke-<HHMMSS>.jsonl)
-python scripts/show_trace.py traces/s01-S4-smoke-143012.jsonl --full
+.venv/bin/python scripts/show_trace.py traces/s01-S4-smoke-143012.jsonl --full
 ```
 
 #### 5. Evaluate the Advisory Search and Retrain the Classifier
 
 ```bash
 # Hit@1, hit@3 and MRR for search_advisories on mcp/data/advisory_eval.csv
-cd mcp && python eval_advisories.py && cd ..
+cd mcp && ../.venv/bin/python eval_advisories.py && cd ..
 
 # Retrain quick_score on mcp/data/training/ (overwrites linear_model.json; add --output <path> to save elsewhere)
-python scripts/train_quick_score.py
+.venv/bin/python scripts/train_quick_score.py
 ```
 
 ---
 
-### Step 7: Teardown & Resource Cleanup
+### Stopping and Cleanup
 
-To free resources when you are finished working:
+**If you used the web app:** see [Quick Start](#quick-start), step 5. Stopping the app ends the cluster login and tunnel, but a server or training job keeps running, and using GPU quota, until you stop it on the Cluster or Fine-tune page.
 
 #### If you used Option A (Ollama):
 - Press `Ctrl+C` in the `ollama serve` terminal window, or quit the Ollama desktop app.
 
-#### If you used Option B (Cluster):
+#### If you used Option B by hand:
 ```bash
 # 1. On your laptop:
 # Stop the SSH tunnel by pressing Ctrl+C in its terminal window.
@@ -375,6 +428,22 @@ squeue -u $USER            # Find your active <JOBID>
 scancel <JOBID>            # Stop the SLURM job
 exit                       # Disconnect from cluster
 ```
+
+---
+
+## Starting the App: Common Problems
+
+| Problem | Cause | Fix |
+| :--- | :--- | :--- |
+| `ModuleNotFoundError: No module named 'fastapi'` | The packages weren't installed into this `.venv`. | Run `.venv/bin/python -m pip install -r requirements.txt`. |
+| `bad interpreter` or `No such file or directory` when running a `.venv/bin` script | The project folder moved after the venv was created. | Use `.venv/bin/python -m web` (and `.venv/bin/python -m pytest`), or recreate the venv. |
+| `address already in use` | Another program, or another copy of the app, is using port 8600. | Stop the other copy, or run `.venv/bin/python -m web --port 8700`. |
+| The page says *The frontend has not been built* | `web/frontend/dist` is missing from your checkout. | Pull again, or build it: `cd web/frontend && npm ci && npm run build` (needs Node). |
+| *Unexpected Host header* or *Requests from other websites are not allowed* | The page was opened through another address, such as the laptop's network IP. | Open `http://127.0.0.1:8600` on the same laptop. |
+| Red dot next to **Model** in the header, or *Could not reach the LLM server* | No model server is running, or `.env` points at the wrong address. | Start the server on the Cluster page, or start Ollama. If you changed `.env`, restart the app. |
+| *Could not reach* the cluster | You're off campus, or the address is wrong. | Turn on the SMU VPN and check the login node address. |
+| *Login refused* | The cluster rejected the username or password. | Check that `ssh <you>@<login node>` works in a terminal with the same details. Avoid many retries in a row, as clusters can lock an account. |
+| *Local port 8000 is busy* | A manual SSH tunnel or another program uses that port. | Stop the manual tunnel, or choose another **Local port** on the Cluster page. |
 
 ---
 
@@ -451,15 +520,22 @@ When you open the project in Claude Code (VS Code or terminal), approve the serv
 | `mcp/data/` | Reference & Model Data | Official brand domains and contacts, `advisories.csv` (14 advisories), `advisory_eval.csv`, training data, `quick_score/linear_model.json` |
 | `mcp/eval_advisories.py` | Evaluation Utility | Measures advisory search hit@1, hit@3, MRR and false strong matches for each search method |
 | `mcp/tests/` | Tool Tests | 76 offline tests for the tools, advisory search, classifier, and contract compatibility with the mock |
-| `app/streamlit_app.py` | Web UI | Streamlit demo with a live step-by-step view, timer, and S3/S4 and ablation settings |
-| `cluster/serve_llm.sbatch` | Cluster Job Script | SLURM batch script for running vLLM on an A40 GPU on SMU Origami |
+| `web/` | Web App Backend | FastAPI server (`.venv/bin/python -m web`): investigations, cluster control, fine-tuning streams and comparisons, on localhost only |
+| `web/comparison.py` | Evaluation | Comparison runner, scam metrics and Wilson intervals |
+| `web/frontend/` | Web App Frontend | React + Vite + Recharts source; the built files in `dist/` are committed |
+| `agent/present.py` | Shared Display Code | Examples, readable tool results and the tool-calling test, used by the web app |
+| `cluster/serve_llm.sbatch` | Cluster Job Script | SLURM batch script for running vLLM on an A40 GPU on SMU Origami, optionally with fine-tuned LoRA adapters |
+| `cluster/client.py` | Cluster Client | SSH logins, uploads, Slurm jobs, and the tunnel to the LLM server |
+| `cluster/dataset.py` | Dataset Check | Validates uploaded training data and converts it to chat format |
+| `cluster/finetune.py`, `cluster/finetune.sbatch` | Fine-Tuning Job | QLoRA training that produces a LoRA adapter and writes `metrics.jsonl` and `eval.json`; resumes after pre-emption |
+| `cluster/setup_finetune.sh` | Cluster Setup | One-time install and model download on the login node |
 | `docs/model_choice.pdf` | Documentation | Empirical benchmark and rationale for choosing Qwen2.5-14B-Instruct |
 | `docs/diagrams/` | Documentation | Architecture diagrams (simple and detailed), as Mermaid/PlantUML sources and PNGs |
 | `scripts/check_llm.py` | Diagnostic Utility | Pre-flight verification script for LLM connectivity and tool calling capability |
 | `scripts/smoke_test.py` | Diagnostic Utility | Fast verification test across 10 benchmark messages with live console metrics |
 | `scripts/show_trace.py` | Trace Inspector | CLI utility to replay and inspect detailed execution traces |
 | `scripts/train_quick_score.py` | Training Script | Trains and evaluates the `quick_score` classifier (TF-IDF + logistic regression, or optional DistilBERT fine-tuning) |
-| `tests/` | Unit Tests | 38 automated test cases covering guardrails, investigator loop, reviewer logic, and fallbacks |
+| `tests/` | Unit Tests | 124 automated test cases covering guardrails, investigator loop, reviewer logic, fallbacks, cluster client, fine-tuning helpers and the web API |
 
 ---
 
@@ -493,7 +569,7 @@ When you open the project in Claude Code (VS Code or terminal), approve the serv
 
 - **Advisory Coverage:** The advisory index has 14 advisories. A scam type outside them gets `match: "none"`, which is reported as "not covered", not as safe. In `eval_advisories.py`, 3 of 8 genuine messages still get a strong match in hybrid mode.
 - **Classifier Training Data:** `quick_score` is trained on 5,624 messages, of which 5,574 are the UCI SMS Spam Collection and only 50 are Singapore scam or genuine messages (weighted 25× in training). Some of its hand-written protective patterns are close to the genuine sample messages, so it should be judged on held-out data.
-- **Planned (Member 3):** QLoRA fine-tuning and an adversary jailbreak suite for red-teaming the guardrails are planned but not in this repository yet.
+- **Planned (Member 3):** An adversary jailbreak suite for red-teaming the guardrails is planned but not in this repository yet. The QLoRA pipeline for the base LLM exists (see the Cluster page), but no fine-tuned model has been trained or evaluated yet.
 - **Cost-Aware Cascade:** `train_quick_score.py` reports how many messages the classifier could decide without the LLM, but the agent does not implement a cascade yet; `quick_score` is one tool the LLM may call.
 - **Homoglyph Confusables Map:** The current confusables substitution table in `guardrails.py` covers standard Cyrillic/Greek variants; ongoing expansion is planned against evolving character sets.
 - **Prompt Injection Defense:** Current detection utilizes regex pattern matching and structural markdown fencing. Secondary heuristic classification may be added to complement prompt boundaries.
@@ -505,7 +581,7 @@ When you open the project in Claude Code (VS Code or terminal), approve the serv
 
 | Member | Role | Primary Responsibilities | Key Modules Owned |
 | :--- | :--- | :--- | :--- |
-| **Member 1** | Agent Lead | Agent loop, reviewer self-correction, guardrails, demo UI, trace logging | `agent/`, `mock_tools/`, `app/streamlit_app.py` |
+| **Member 1** | Agent Lead | Agent loop, reviewer self-correction, guardrails, demo UI, trace logging | `agent/`, `mock_tools/`, `web/` |
 | **Member 2** | Tools Lead | MCP server architecture, URL forensics, WHOIS lookup, SPF/DKIM parser | `mcp/server.py`, `mcp/scamlens_tools/` |
-| **Member 3** | Models & Red-Team Lead | Advisory search (RAG), `quick_score` classifier and training, S1/S2 baselines. Planned: QLoRA fine-tuning, adversary jailbreak suite | `mcp/scamlens_tools/advisories.py`, `mcp/scamlens_tools/quick_score.py`, `scripts/train_quick_score.py`, `mcp/eval_advisories.py` |
+| **Member 3** | Models & Red-Team Lead | Advisory search (RAG), `quick_score` classifier and training, S1/S2 baselines, QLoRA fine-tuning. Planned: adversary jailbreak suite | `mcp/scamlens_tools/advisories.py`, `mcp/scamlens_tools/quick_score.py`, `scripts/train_quick_score.py`, `mcp/eval_advisories.py` |
 | **Member 4** | Evaluation Lead | Benchmark curation, evaluation harness, automated LLM judge, metrics | Not in this repository yet |
