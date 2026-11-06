@@ -1,0 +1,529 @@
+"""Talks to the SMU cluster from the laptop over SSH: uploads, Slurm jobs and the tunnel to the LLM server.
+
+The password or key passphrase is only used to log in; it is never stored.
+All cluster work lives in ~/scratch/scamlens. Only jobs named scamlens-* are ever listed or cancelled.
+"""
+import hashlib
+import json
+import re
+import select
+import shlex
+import socketserver
+import threading
+from dataclasses import asdict, dataclass, fields
+from pathlib import Path, PurePosixPath
+
+import paramiko
+
+KNOWN_HOSTS = Path.home() / ".ssh" / "known_hosts"
+SCRIPTS = ("finetune.py", "finetune.sbatch", "serve_llm.sbatch", "setup_finetune.sh")
+SERVE_JOB = "scamlens-llm"
+FINETUNE_JOB = "scamlens-finetune"
+SERVER_PORT = 8000
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}$")  # becomes a folder, a job setting and a model name
+MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
+GPU_RE = re.compile(r"^[a-z0-9_]+$")
+GPUS = ("a40", "l40s")  # see cluster/serve_llm.sbatch
+SCHEDULERS = ("linear", "cosine", "constant", "constant_with_warmup")
+MAX_LORA_RANK = 64      # must match --max-lora-rank in serve_llm.sbatch, or vLLM refuses the adapter
+# field -> (lowest, highest). The API sends this table to the form, so both check the same limits.
+PARAM_LIMITS = {
+    "epochs": (0.1, 20), "lr": (1e-6, 1e-2), "batch_size": (1, 32), "grad_accum": (1, 32),
+    "max_length": (128, 8192), "warmup_ratio": (0, 0.5), "weight_decay": (0, 1),
+    "lora_r": (1, MAX_LORA_RANK), "lora_alpha": (1, 256), "lora_dropout": (0, 0.5),
+    "val_ratio": (0, 0.5), "seed": (0, 2**31 - 1), "hours": (1, 24),
+}
+
+
+class ClusterError(Exception):
+    """Something the user should read, such as a failed command or login."""
+
+
+class UnknownHostKey(ClusterError):
+    """First connection to this host. The user must confirm the fingerprint, as ssh would ask."""
+
+    def __init__(self, fingerprint: str):
+        super().__init__(f"Unknown host key {fingerprint}")
+        self.fingerprint = fingerprint
+
+
+@dataclass
+class FinetuneParams:
+    """Every setting of one training run. Creating one checks it. Uploaded as runs/<name>/params.json."""
+    epochs: float = 3
+    lr: float = 2e-4
+    batch_size: int = 4
+    grad_accum: int = 1
+    max_length: int = 1024
+    warmup_ratio: float = 0.05
+    weight_decay: float = 0.0
+    scheduler: str = "linear"
+    lora_r: int = 16
+    lora_alpha: int = 32
+    lora_dropout: float = 0.05
+    val_ratio: float = 0.1
+    seed: int = 42
+    gpu: str = "a40"
+    hours: int = 8
+
+    def __post_init__(self):
+        for f in fields(self):
+            value = getattr(self, f.name)
+            if f.name in PARAM_LIMITS:
+                low, high = PARAM_LIMITS[f.name]
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    raise ClusterError(f"{f.name} must be a number, not {value!r}.")
+                if not low <= value <= high:  # also refuses NaN
+                    raise ClusterError(f"{f.name} must be between {low} and {high}, not {value}.")
+                if f.type is int:
+                    if value != int(value):
+                        raise ClusterError(f"{f.name} must be a whole number, not {value}.")
+                    setattr(self, f.name, int(value))
+        if self.scheduler not in SCHEDULERS:
+            raise ClusterError(f"scheduler must be one of {', '.join(SCHEDULERS)}, not {self.scheduler!r}.")
+        if not isinstance(self.gpu, str) or not GPU_RE.match(self.gpu):
+            raise ClusterError(f"Not a valid GPU type: {self.gpu!r}")
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "FinetuneParams":
+        unknown = set(data) - {f.name for f in fields(cls)}
+        if unknown:
+            raise ClusterError(f"Unknown settings: {', '.join(sorted(unknown))}")
+        return cls(**data)
+
+
+@dataclass
+class Job:
+    id: str
+    name: str
+    state: str      # RUNNING, PENDING, ...
+    elapsed: str
+    limit: str
+    node: str       # empty until it runs
+    reason: str
+
+
+def parse_jobs(squeue_output: str) -> list[Job]:
+    """Keep only ScamLens jobs. Login scripts may print extra lines, so anything not matching the format is ignored."""
+    jobs = []
+    for line in squeue_output.splitlines():
+        parts = line.strip().split("|")
+        if len(parts) == 7 and parts[1].startswith("scamlens-"):
+            jobs.append(Job(*parts))
+    return jobs
+
+
+def node_for_tunnel(node_list: str) -> str:
+    """Single-GPU jobs get one node, e.g. 'avenue'; take the first if Slurm ever lists several."""
+    return node_list.split(",")[0].strip()
+
+
+def parse_metrics(data: bytes) -> tuple[list[dict], int]:
+    """Rows from new metrics.jsonl bytes, and how many bytes they used. A half-written last line waits for the next read."""
+    end = data.rfind(b"\n") + 1
+    rows = []
+    for line in data[:end].splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and isinstance(row.get("step"), int):
+            rows.append(row)
+    return rows, end
+
+
+def merge_metrics(rows: list[dict]) -> list[dict]:
+    """A resumed job logs the same steps again, so the latest training and validation entry for each step wins."""
+    latest = {(row["step"], "val_loss" in row): row for row in rows}
+    return [latest[key] for key in sorted(latest)]
+
+
+def _check_name(name: str) -> str:
+    if not NAME_RE.match(name):
+        raise ClusterError("Use lowercase letters, numbers, - and _ only (at most 41 characters, no leading symbol).")
+    return name
+
+
+def _check_model(model: str) -> str:
+    if not MODEL_RE.match(model):
+        raise ClusterError(f"Not a valid model name: {model!r}")
+    return model
+
+
+def _load_json(raw: str | None) -> dict | None:
+    try:
+        return json.loads(raw) if raw else None
+    except ValueError:
+        return None
+
+
+class _ConfirmHostKey(paramiko.MissingHostKeyPolicy):
+    """Accept a new host only if the user confirmed this exact fingerprint, then remember it like ssh does."""
+
+    def __init__(self, trusted: str | None):
+        self.trusted = trusted
+
+    def missing_host_key(self, client, hostname, key):
+        fingerprint = key.fingerprint
+        if fingerprint != self.trusted:
+            raise UnknownHostKey(fingerprint)
+        KNOWN_HOSTS.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with KNOWN_HOSTS.open("a") as f:
+            f.write(f"{hostname} {key.get_name()} {key.get_base64()}\n")
+
+
+class Tunnel:
+    """Same as `ssh -N -L port:node:8000`, inside the app. Listens on this laptop only."""
+
+    def __init__(self, transport: paramiko.Transport, node: str, local_port: int):
+        self.node, self.local_port = node, local_port
+
+        class Handler(socketserver.BaseRequestHandler):
+            def handle(self):
+                try:
+                    channel = transport.open_channel("direct-tcpip", (node, SERVER_PORT), self.request.getpeername())
+                except (paramiko.SSHException, OSError):
+                    return  # the LLM server isn't up yet; the HTTP client just sees a closed connection
+                try:
+                    while True:
+                        ready, _, _ = select.select([self.request, channel], [], [])
+                        if self.request in ready:
+                            data = self.request.recv(65536)
+                            if not data:
+                                break
+                            channel.sendall(data)
+                        if channel in ready:
+                            data = channel.recv(65536)
+                            if not data:
+                                break
+                            self.request.sendall(data)
+                except OSError:
+                    pass
+                finally:
+                    channel.close()
+
+        class Server(socketserver.ThreadingTCPServer):
+            allow_reuse_address = True
+            daemon_threads = True
+
+        try:
+            self._server = Server(("127.0.0.1", local_port), Handler)
+        except OSError as e:
+            raise ClusterError(f"Local port {local_port} is busy ({e}). Stop any manual SSH tunnel on that port, "
+                               "or choose another port.") from e
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        self._server.shutdown()
+        self._server.server_close()
+
+
+class Cluster:
+    def __init__(self, host: str, user: str, password: str | None = None, key_path: str | None = None,
+                 passphrase: str | None = None, port: int = 22, trusted_fingerprint: str | None = None):
+        self.host, self.user = host, user
+        self.tunnel: Tunnel | None = None
+        self._client = paramiko.SSHClient()
+        if KNOWN_HOSTS.exists():
+            self._client.load_host_keys(str(KNOWN_HOSTS))
+        self._client.set_missing_host_key_policy(_ConfirmHostKey(trusted_fingerprint))
+        try:
+            self._client.connect(
+                host, port=port, username=user, password=password or None,
+                key_filename=str(Path(key_path).expanduser()) if key_path else None,
+                passphrase=passphrase or None, look_for_keys=False, allow_agent=not password, timeout=15)
+        except UnknownHostKey:
+            raise
+        except paramiko.AuthenticationException as e:
+            if not (password and self._password_by_prompt(user, password)):
+                self._client.close()
+                raise ClusterError(f"Login refused for {user}@{host}: {e}") from e
+        except (paramiko.SSHException, OSError) as e:
+            raise ClusterError(f"Could not reach {host}: {e}. Off campus, check that the SMU VPN is on.") from e
+        self._transport = self._client.get_transport()
+        self._transport.set_keepalive(30)
+        self.home = self.check('printf "%s\\n" "$HOME"').splitlines()[-1].strip()
+        self.workspace = f"{self.home}/scratch/scamlens"
+
+    def _password_by_prompt(self, user: str, password: str) -> bool:
+        """Try the password again as keyboard-interactive, the method `ssh` itself uses.
+
+        Some clusters reject the plain password method even for the right password, and only accept it at a prompt.
+        Only hidden prompts get the password, so it is never typed into something like a visible menu.
+        """
+        transport = self._client.get_transport()
+        if transport is None or not transport.is_active():
+            return False
+
+        def answer(_title, _instructions, prompts):
+            return [password if not shown else "" for _prompt, shown in prompts]
+
+        try:
+            transport.auth_interactive(user, answer)
+        except paramiko.SSHException:  # includes a refusal, and servers without keyboard-interactive
+            return False
+        return transport.is_authenticated()
+
+    # ---- basics ------------------------------------------------------------------------
+
+    @property
+    def alive(self) -> bool:
+        return self._transport.is_active()
+
+    def run(self, command: str, timeout: float = 60) -> tuple[int, str, str]:
+        # A login shell, because `sbatch` and `module` often aren't set up in plain SSH commands.
+        try:
+            _, stdout, stderr = self._client.exec_command(f"bash -lc {shlex.quote(command)}", timeout=timeout)
+            out, err = stdout.read().decode(errors="replace"), stderr.read().decode(errors="replace")
+            return stdout.channel.recv_exit_status(), out, err
+        except (paramiko.SSHException, OSError) as e:  # socket.timeout is an OSError
+            raise ClusterError(f"Lost contact with the cluster: {e}") from e
+
+    def check(self, command: str, timeout: float = 60) -> str:
+        code, out, err = self.run(command, timeout)
+        if code != 0:
+            raise ClusterError((err or out).strip()[-800:] or f"Command failed with exit code {code}")
+        return out
+
+    def upload(self, data: bytes, remote_path: str) -> None:
+        self.check(f"mkdir -p {shlex.quote(str(PurePosixPath(remote_path).parent))}")
+        with self._client.open_sftp() as sftp:
+            with sftp.open(remote_path, "wb") as f:
+                f.set_pipelined(True)
+                f.write(data)
+
+    def read_text(self, remote_path: str) -> str | None:
+        with self._client.open_sftp() as sftp:
+            try:
+                with sftp.open(remote_path, "r") as f:
+                    return f.read().decode(errors="replace")
+            except OSError:
+                return None
+
+    def read_from(self, remote_path: str, offset: int = 0, limit: int = 1 << 20) -> bytes:
+        """Up to limit bytes after offset, for following a growing file. Empty if the file isn't there yet."""
+        with self._client.open_sftp() as sftp:
+            try:
+                with sftp.open(remote_path, "rb") as f:
+                    f.seek(offset)
+                    return f.read(limit)
+            except OSError:
+                return b""
+
+    def list_dir(self, remote_path: str) -> list[str]:
+        with self._client.open_sftp() as sftp:
+            try:
+                return sorted(sftp.listdir(remote_path))
+            except OSError:
+                return []
+
+    def tail(self, remote_path: str, lines: int = 60) -> str:
+        return self.run(f"tail -n {int(lines)} {shlex.quote(remote_path)}")[1]
+
+    def close(self) -> None:
+        if self.tunnel:
+            self.tunnel.close()
+            self.tunnel = None
+        self._client.close()
+
+    # ---- setup -------------------------------------------------------------------------
+
+    def upload_scripts(self) -> None:
+        for name in SCRIPTS:
+            self.upload((Path(__file__).parent / name).read_bytes(), f"{self.workspace}/scripts/{name}")
+
+    def start_setup(self, model: str) -> None:
+        self.upload_scripts()
+        q = shlex.quote
+        log = f"{self.workspace}/logs/setup.log"
+        # Only the nohup line goes in the background. Anything else in it would hold the SSH channel open until it ends.
+        self.check(f"mkdir -p {q(self.workspace)}/logs && rm -f {q(self.workspace)}/setup.ok || exit 1\n"
+                   f"SCAMLENS_DIR={q(self.workspace)} MODEL={q(_check_model(model))} "
+                   f"nohup bash {q(self.workspace)}/scripts/setup_finetune.sh > {q(log)} 2>&1 < /dev/null &")
+
+    def setup_state(self) -> str:
+        """'ready', 'running', 'failed' or 'not_started'."""
+        w = shlex.quote(self.workspace)
+        # [s] stops pgrep from matching this very command, whose text would otherwise contain the name.
+        out = self.run(f'if [ -f {w}/setup.ok ]; then echo ready; '
+                       f'elif pgrep -u "$USER" -f "[s]etup_finetune.sh" > /dev/null; then echo running; '
+                       f'elif [ -f {w}/logs/setup.log ]; then echo failed; else echo not_started; fi')[1]
+        state = out.strip().splitlines()[-1] if out.strip() else "not_started"
+        return state if state in ("ready", "running", "failed", "not_started") else "not_started"
+
+    def setup_log(self, lines: int = 40) -> str:
+        return self.tail(f"{self.workspace}/logs/setup.log", lines)
+
+    # ---- jobs --------------------------------------------------------------------------
+
+    def jobs(self) -> list[Job]:
+        return parse_jobs(self.check("squeue -u \"$USER\" -h -o '%i|%j|%T|%M|%l|%N|%R'"))
+
+    def cancel(self, job_id: str) -> None:
+        if job_id not in {j.id for j in self.jobs()}:
+            raise ClusterError(f"Job {job_id} is not a running ScamLens job of yours.")
+        self.check(f"scancel {shlex.quote(job_id)}")
+
+    def _submit(self, assignments: dict[str, str], options: list[str], script: str) -> str:
+        q = shlex.quote
+        env = " ".join(f"{k}={q(v)}" for k, v in assignments.items())
+        flags = " ".join(q(o) for o in options)
+        out = self.check(f"cd {q(self.workspace)} && env {env} sbatch --parsable {flags} {q(script)}")
+        return out.strip().splitlines()[-1].split(";")[0]
+
+    def start_finetune(self, name: str, dataset: bytes, model: str, params: FinetuneParams,
+                       test_dataset: bytes | None = None) -> str:
+        """Upload the dataset and settings, and submit the training job. Returns the job id."""
+        _check_name(name)
+        _check_model(model)
+        run_dir = f"{self.workspace}/runs/{name}"
+        adapter_dir = f"{self.workspace}/adapters/{name}"
+        if self.read_text(f"{adapter_dir}/adapter_config.json") is not None:
+            raise ClusterError(f"An adapter named {name!r} already exists. Choose another name.")
+        job_name = f"{FINETUNE_JOB}-{name}"
+        if any(j.name == job_name for j in self.jobs()):
+            raise ClusterError(f"A job named {name!r} is already queued or running.")
+        config = {"model": model, **asdict(params), "dataset_sha256": hashlib.sha256(dataset).hexdigest(),
+                  "test_sha256": hashlib.sha256(test_dataset).hexdigest() if test_dataset else None}
+        # The same name resumes from its checkpoint, which only makes sense with the same data and settings.
+        if (previous := self.run_params(name)) is not None:
+            changed = {k for k in config.keys() | previous.keys()
+                       if k not in ("gpu", "hours") and config.get(k) != previous.get(k)}
+            if changed:
+                raise ClusterError(f"A stopped run named {name!r} used different settings or data "
+                                   f"({', '.join(sorted(changed))}). Choose another name.")
+        self.upload_scripts()
+        self.upload(dataset, f"{run_dir}/dataset.jsonl")
+        if test_dataset:
+            self.upload(test_dataset, f"{run_dir}/test.jsonl")
+        self.upload(json.dumps(config, indent=2).encode(), f"{run_dir}/params.json")
+        self.check(f"mkdir -p {shlex.quote(run_dir)}")
+        return self._submit(
+            {"SCAMLENS_DIR": self.workspace, "MODEL": model, "DATASET": f"{run_dir}/dataset.jsonl",
+             "RUN_DIR": run_dir, "ADAPTER_DIR": adapter_dir},
+            [f"--job-name={job_name}", f"--output={run_dir}/slurm-%j.log", f"--time={params.hours:02d}:00:00",
+             f"--gres=gpu:{params.gpu}:1"],
+            f"{self.workspace}/scripts/finetune.sbatch")
+
+    def runs(self) -> list[dict]:
+        """Every fine-tuning run: state, log path and, once finished, metrics. Newest job state wins."""
+        active = {j.name.removeprefix(f"{FINETUNE_JOB}-"): j for j in self.jobs() if j.name.startswith(FINETUNE_JOB)}
+        finished = self.adapters()
+        out = []
+        for name in sorted(set(self.list_dir(f"{self.workspace}/runs")) | set(finished) | set(active)):
+            job = active.get(name)
+            state = job.state if job else "FINISHED" if name in finished else "STOPPED"
+            out.append({"name": name, "state": state, "job": job, "metrics": finished.get(name)})
+        return out
+
+    def run_log(self, name: str, lines: int = 60) -> str:
+        run_dir = f"{self.workspace}/runs/{_check_name(name)}"
+        logs = [f for f in self.list_dir(run_dir) if f.startswith("slurm-")]
+        if not logs:
+            return ""
+        latest = max(logs, key=lambda f: int(re.sub(r"\D", "", f) or 0))
+        return self.tail(f"{run_dir}/{latest}", lines)
+
+    def run_params(self, name: str) -> dict | None:
+        return _load_json(self.read_text(f"{self.workspace}/runs/{_check_name(name)}/params.json"))
+
+    def run_metrics(self, name: str, offset: int = 0) -> tuple[list[dict], int]:
+        """New metrics.jsonl rows after this offset, and the offset to continue from."""
+        data = self.read_from(f"{self.workspace}/runs/{_check_name(name)}/metrics.jsonl", offset)
+        rows, used = parse_metrics(data)
+        return rows, offset + used
+
+    def run_eval(self, name: str) -> dict | None:
+        """The quick classification result, once the job has written it."""
+        return _load_json(self.read_text(f"{self.workspace}/adapters/{_check_name(name)}/eval.json"))
+
+    def run_dataset(self, name: str) -> bytes:
+        """The training data, to warn when a test set overlaps it."""
+        path, out = f"{self.workspace}/runs/{_check_name(name)}/dataset.jsonl", b""
+        while chunk := self.read_from(path, len(out)):
+            out += chunk
+        return out
+
+    def adapters(self) -> dict[str, dict]:
+        """Finished adapters: name -> metrics (which include base_model)."""
+        out = {}
+        for name in self.list_dir(f"{self.workspace}/adapters"):
+            raw = self.read_text(f"{self.workspace}/adapters/{name}/metrics.json")
+            if raw is not None:
+                try:
+                    out[name] = json.loads(raw)
+                except ValueError:
+                    out[name] = {}
+        return out
+
+    # ---- serving -----------------------------------------------------------------------
+
+    def serve_job(self) -> Job | None:
+        return next((j for j in self.jobs() if j.name == SERVE_JOB), None)
+
+    def start_server(self, model: str, adapters: list[str], hours: int, gpu: str) -> str:
+        """Start the vLLM job with the base model and these adapters, replacing a running one.
+
+        vLLM reads its adapter list at start-up, so a different list needs a new job.
+        """
+        _check_model(model)
+        if not GPU_RE.match(gpu):
+            raise ClusterError(f"Not a valid GPU type: {gpu!r}")
+        known = self.adapters()
+        for name in adapters:
+            if name not in known:
+                raise ClusterError(f"No finished adapter named {name!r}.")
+            trained_on = known[name].get("base_model")
+            if trained_on and trained_on != model:
+                raise ClusterError(f"Adapter {name!r} was trained on {trained_on}, so it can't run on {model}.")
+        self.upload_scripts()
+        self.check(f"mkdir -p {shlex.quote(self.workspace)}/logs")
+        current = self.serve_job()
+        if current:
+            self.cancel(current.id)
+        q = shlex.quote
+        modules = " ".join(f"{n}={self.workspace}/adapters/{n}" for n in adapters)
+        env = f"MODEL={q(model)} LORA_MODULES={q(modules)}"
+        flags = " ".join(q(o) for o in [f"--job-name={SERVE_JOB}", f"--output={self.workspace}/logs/serve-%j.log",
+                                        f"--time={int(hours):02d}:00:00", f"--gres=gpu:{gpu}:1"])
+        script = q(f"{self.workspace}/scripts/serve_llm.sbatch")
+        # The key travels in the environment, so it never appears in a process list or a log.
+        out = self.check(f'export VLLM_API_KEY="$(cat ~/.vllm_key)" && [ -n "$VLLM_API_KEY" ] && '
+                         f"cd {q(self.workspace)} && env {env} sbatch --parsable {flags} {script}")
+        return out.strip().splitlines()[-1].split(";")[0]
+
+    def serve_log(self, job_id: str, lines: int = 40) -> str:
+        return self.tail(f"{self.workspace}/logs/serve-{re.sub(r'[^0-9_]', '', job_id)}.log", lines)
+
+    def api_key(self) -> str:
+        """The key the vLLM job was started with, for this app's requests. Kept in memory only."""
+        key = (self.read_text(f"{self.home}/.vllm_key") or "").strip()
+        if not key:
+            raise ClusterError("~/.vllm_key is missing on the cluster. Run the setup step.")
+        return key
+
+    def open_tunnel(self, node: str, local_port: int = SERVER_PORT) -> Tunnel:
+        """Point the tunnel at this node. A requeued job can move, so an older tunnel is replaced."""
+        if self.tunnel:
+            if self.tunnel.node == node and self.tunnel.local_port == local_port:
+                return self.tunnel
+            self.tunnel.close()
+            self.tunnel = None
+        self.tunnel = Tunnel(self._transport, node, local_port)
+        return self.tunnel
+
+
+# Logging in again must not leave an old login holding the tunnel's port.
+_current: Cluster | None = None
+_current_lock = threading.Lock()
+
+
+def connect(**kwargs) -> Cluster:
+    """Log in, replacing the previous connection from this app."""
+    global _current
+    with _current_lock:
+        if _current:
+            _current.close()
+            _current = None
+        _current = Cluster(**kwargs)
+        return _current

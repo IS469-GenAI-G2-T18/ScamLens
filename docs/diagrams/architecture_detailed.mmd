@@ -1,7 +1,7 @@
 graph TD
   %% ScamLens system architecture
   subgraph CT["Client Tier"]
-    UI["Streamlit demo app<br/>app/streamlit_app.py"]
+    UI["ScamLens web app<br/>web/ (FastAPI + React)"]
     CLI["CLI / batch runner<br/>python -m agent, run_batch()"]
     CC["Claude Code (optional)<br/>.mcp.json"]
   end

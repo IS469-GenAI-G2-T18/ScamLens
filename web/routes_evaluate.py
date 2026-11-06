@@ -1,0 +1,134 @@
+"""Agent comparisons: choose a test set, start, cancel, and load saved results."""
+import re
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, Field
+
+from agent.config import ROOT
+from agent.present import tool_mode
+from cluster.dataset import prepare_test_set
+
+from . import comparison
+from .state import AppState, Job, get_state
+
+router = APIRouter(prefix="/api/evaluate")
+SAMPLE = ROOT / "data" / "sample_messages.jsonl"
+ID_RE = re.compile(r"^[0-9A-Za-z-]+$")
+MAX_TEST_SET_BYTES = 64 * 1024 * 1024
+MAX_CELLS = 8  # the charts have 8 distinct series colors
+MAX_TYPED = 50
+
+
+class TypedMessage(BaseModel):
+    text: str = Field(min_length=1, max_length=20_000)
+    channel: Literal["sms", "email", "chat"] = "sms"
+    sender: str | None = Field(default=None, max_length=500)
+    headers: str | None = Field(default=None, max_length=20_000)
+    label: Literal["scam", "genuine"] | None = None  # None: compared, but not scored
+
+
+class TypedTestSet(BaseModel):
+    messages: list[TypedMessage] = Field(min_length=1, max_length=MAX_TYPED)
+
+
+class Start(BaseModel):
+    test_set_id: str
+    models: list[str] = Field(min_length=1, max_length=6)
+    systems: list[Literal["S3", "S4"]] = Field(min_length=1)
+    repeats: int = Field(default=1, ge=1, le=10)
+    disabled_tools: list[str] = []
+
+
+def _describe(state: AppState, upload_id: str, test_set: dict, skipped: list[str]) -> dict:
+    messages = test_set["messages"]
+    return {"id": upload_id, "name": test_set["name"], "messages": len(messages),
+            "scam": sum(1 for m in messages if m.get("label") == "scam"),
+            "genuine": sum(1 for m in messages if m.get("label") == "genuine"),
+            "unlabelled": sum(1 for m in messages if not m.get("label")),
+            "skipped": skipped[:100], "skipped_total": len(skipped),
+            "warnings": comparison.test_set_warnings(messages, tool_mode(state.config()))}
+
+
+@router.get("/test-sets/sample")
+def sample_test_set(state: AppState = Depends(get_state)):
+    messages, skipped = prepare_test_set(SAMPLE.name, SAMPLE.read_bytes())
+    test_set = {"name": "Sample messages (data/sample_messages.jsonl)", "messages": messages}
+    return _describe(state, state.remember_upload(test_set), test_set, skipped)
+
+
+@router.post("/test-sets/typed")
+def typed_test_set(body: TypedTestSet, state: AppState = Depends(get_state)):
+    """Messages typed into the page. Ids are made here, because they become trace file names."""
+    messages = [{"id": f"t{i}", "text": m.text, "channel": m.channel, "sender": (m.sender or "").strip() or None,
+                 "headers": (m.headers or "").strip() or None if m.channel == "email" else None, "label": m.label}
+                for i, m in enumerate(body.messages, 1)]
+    count = len(messages)
+    test_set = {"name": f"{count} typed message{'s' if count != 1 else ''}", "messages": messages}
+    return _describe(state, state.remember_upload(test_set), test_set, [])
+
+
+@router.post("/test-sets")
+async def upload_test_set(request: Request, filename: str, state: AppState = Depends(get_state)):
+    if int(request.headers.get("content-length") or 0) > MAX_TEST_SET_BYTES:
+        raise HTTPException(413, "The file is too large (limit 64 MB).")
+    data = await request.body()
+    try:
+        messages, skipped = await run_in_threadpool(prepare_test_set, filename, data)
+    except Exception as e:
+        raise HTTPException(400, f"Can't use this file: {e}") from e
+    if not messages:
+        raise HTTPException(400, "No usable rows. First problem: " + (skipped[0] if skipped else "the file is empty"))
+    test_set = {"name": filename, "messages": messages}
+    return _describe(state, state.remember_upload(test_set), test_set, skipped)
+
+
+@router.post("/comparisons")
+def start(body: Start, state: AppState = Depends(get_state)):
+    if state.running("comparison"):
+        raise HTTPException(409, "A comparison is already running. Cancel it or wait for it to finish.")
+    if len(set(body.models)) * len(set(body.systems)) > MAX_CELLS:
+        raise HTTPException(400, f"Choose at most {MAX_CELLS} model and system combinations.")
+    test_set = state.upload(body.test_set_id)
+    if "messages" not in test_set:
+        raise HTTPException(400, "That upload is not a test set.")
+    served = state.models()
+    known = {m["id"]: m for m in served["models"]}
+    chosen = [known.get(name, {"id": name, "parent": None}) for name in body.models]
+    cfg = state.config()
+    mode = tool_mode(cfg)
+    warnings = (comparison.test_set_warnings(test_set["messages"], mode)
+                + comparison.training_overlap_warnings(state, test_set["messages"], chosen))
+    comparison_id = comparison.new_comparison_id()
+    doc = comparison.new_document(comparison_id, test_set, list(dict.fromkeys(body.models)),
+                                  list(dict.fromkeys(body.systems)), body.repeats,
+                                  body.disabled_tools, mode, warnings)
+
+    def work(job: Job):
+        return comparison.run_comparison(job, state, doc, body.disabled_tools)
+
+    return state.start_job("comparison", f"{len(body.models)} model(s) on {test_set['name']}", work,
+                           job_id=comparison_id).summary()
+
+
+def _interrupted(doc: dict, state: AppState) -> dict:
+    """A file still marked running, with no job behind it, was cut off by a server restart."""
+    if doc["status"] == "running" and doc["id"] not in {j.id for j in state.running("comparison")}:
+        return {**doc, "status": "interrupted"}
+    return doc
+
+
+@router.get("/comparisons")
+def saved(state: AppState = Depends(get_state)):
+    return [_interrupted(doc, state) for doc in comparison.list_comparisons()]
+
+
+@router.get("/comparisons/{comparison_id}")
+def load(comparison_id: str, state: AppState = Depends(get_state)):
+    if not ID_RE.match(comparison_id):
+        raise HTTPException(400, "Not a valid comparison id.")
+    doc = comparison.load_comparison(comparison_id)
+    if doc is None:
+        raise HTTPException(404, "No saved comparison with that id.")
+    return comparison.with_metrics(_interrupted(doc, state))

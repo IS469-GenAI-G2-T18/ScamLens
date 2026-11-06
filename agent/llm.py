@@ -3,9 +3,15 @@
 Share this with Member 3 so S1 and S2 call the exact same model with the same settings.
 Tests swap it for tests/fake_llm.py, which has the same chat() method.
 """
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, OpenAI
 
 from .config import AgentConfig
+
+
+def list_models(base_url: str, api_key: str, timeout_s: float = 3) -> list[dict]:
+    """What the server offers: [{"id", "parent"}]. vLLM sets parent on fine-tuned adapters; base models have None."""
+    client = OpenAI(base_url=base_url, api_key=api_key, timeout=timeout_s, max_retries=0)
+    return [{"id": m.id, "parent": getattr(m, "parent", None)} for m in client.models.list().data]
 
 
 class LLM:

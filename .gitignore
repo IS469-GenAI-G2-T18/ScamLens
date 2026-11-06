@@ -6,3 +6,5 @@ __pycache__/
 traces/
 data/private/
 .DS_Store
+results/
+web/frontend/node_modules/
