@@ -33,7 +33,8 @@ def main():
         wanted = set(args.only.split(","))
         messages = [m for m in messages if m["id"] in wanted]
     total = len(messages)
-    print(f"Running {args.system} on {total} messages. Traces → traces/   (Ctrl+C to stop)\n")
+    group = f"smoke/{args.system}-{args.tag}"
+    print(f"Running {args.system} on {total} messages. Traces → traces/{group}/   (Ctrl+C to stop)\n")
     print(f"{'':7} {'id':<5} {'label':<8} {'verdict':<15} {'tools':<42} {'tok':>6} {'sec':>6}  review")
 
     score = {"correct": 0}
@@ -51,10 +52,10 @@ def main():
         if args.verbose:
             print(f"{DIM}{'─' * 100}{RESET}")
 
-    run_batch(messages, preset(args.system), tag=f"{args.system}-{args.tag}",
+    run_batch(messages, preset(args.system, trace_group=group), tag=f"{args.system}-{args.tag}",
               on_event=print_event if args.verbose else None, on_result=on_result)
     print(f"\n{BOLD}{score['correct']}/{total} correct{RESET} (unsure counts as 'not scam'). "
-          f"Replay one with: python scripts/show_trace.py traces/<id>-{args.system}-{args.tag}.jsonl")
+          f"Replay one with: python scripts/show_trace.py traces/{group}/<id>-{args.system}-{args.tag}.jsonl")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 """Replay a saved trace in the terminal.
 
-    python scripts/show_trace.py traces/s01-S4-smoke.jsonl
-    python scripts/show_trace.py traces/s01-S4-smoke.jsonl --full
+    python scripts/show_trace.py traces/smoke/S4-smoke/s01-S4-smoke.jsonl
+    python scripts/show_trace.py traces/smoke/S4-smoke/s01-S4-smoke.jsonl --full
     python scripts/show_trace.py --latest                # the most recent trace
 """
 import argparse
@@ -23,7 +23,7 @@ def main():
     args = ap.parse_args()
 
     if args.latest:
-        traces = sorted((ROOT / "traces").glob("*.jsonl"), key=lambda p: p.stat().st_mtime)
+        traces = sorted((ROOT / "traces").rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)
         if not traces:
             sys.exit("No traces yet. Run something first.")
         path = traces[-1]

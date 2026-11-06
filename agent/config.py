@@ -51,6 +51,7 @@ class AgentConfig(BaseModel):
     # Tools and output
     mcp_command: list[str] = Field(default_factory=_default_mcp_command)
     trace_dir: str = Field(default_factory=lambda: os.getenv("SCAMLENS_TRACE_DIR") or str(ROOT / "traces"))
+    trace_group: str = "investigate"  # subfolder of trace_dir: investigate, compare/<id> or smoke/<tag>
 
 
 def preset(name: str, **overrides) -> AgentConfig:

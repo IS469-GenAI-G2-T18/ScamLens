@@ -5,7 +5,7 @@ An AI-powered anti-phishing investigation system that analyzes suspicious messag
 ```
 Incoming Message ──► Guardrails ──► Investigator Loop ⇄ MCP Forensic Tools ──► Reviewer ──► Final Verdict
                          │                   │                                     │
-                         └───────────────────┴─── Recorded at every step ──────────┴─► traces/<run_id>.jsonl
+                         └───────────────────┴─── Recorded at every step ──────────┴─► traces/<group>/<run_id>.jsonl
 ```
 
 For integration contracts and inter-member schemas, see [CONTRACTS.md](CONTRACTS.md).
@@ -100,14 +100,14 @@ This keeps working if the project folder is moved or renamed. `source .venv/bin/
 The agent tests use a scripted fake LLM (`tests/fake_llm.py`), and the tool tests use a recorded lookup snapshot and a fake network, so no GPU or internet is needed.
 
 ```bash
-# Agent, guardrail, reviewer, cluster and web app tests (124 tests)
+# Agent, guardrail, reviewer, cluster and web app tests (128 tests)
 .venv/bin/python -m pytest -v
 
 # MCP tool tests, including search_advisories and quick_score (76 tests)
 cd mcp && ../.venv/bin/python -m pytest && cd ..
 ```
 
-All tests should pass (200 in total). Run them after making any code change.
+All tests should pass (204 in total). Run them after making any code change.
 
 ---
 
@@ -387,7 +387,7 @@ Built-in samples are defined in `data/sample_messages.jsonl` (`s01`–`s05` are 
 
 #### 4. Replay and Inspect Traces
 
-Every investigation generates a structured audit log in `traces/<run_id>.jsonl`.
+Every investigation generates a structured audit log in `traces/<group>/<run_id>.jsonl`. The group is `investigate/` for single runs, `compare/<comparison id>/` for the Compare page and `smoke/<system>-<tag>/` for smoke tests.
 
 ```bash
 # Replay the most recent investigation trace in your terminal
@@ -395,7 +395,11 @@ Every investigation generates a structured audit log in `traces/<run_id>.jsonl`.
 
 # Replay a specific trace file with full untruncated content
 # (smoke-test traces are named <message id>-<system>-smoke-<HHMMSS>.jsonl)
-.venv/bin/python scripts/show_trace.py traces/s01-S4-smoke-143012.jsonl --full
+.venv/bin/python scripts/show_trace.py traces/smoke/S4-smoke-143012/s01-S4-smoke-143012.jsonl --full
+
+# Delete investigate/ and smoke/ traces older than 14 days (--dry-run lists them first).
+# Comparison traces in compare/ are never deleted, because the Compare page opens them.
+.venv/bin/python scripts/prune_traces.py --dry-run
 ```
 
 #### 5. Evaluate the Advisory Search and Retrain the Classifier
@@ -534,8 +538,9 @@ When you open the project in Claude Code (VS Code or terminal), approve the serv
 | `scripts/check_llm.py` | Diagnostic Utility | Pre-flight verification script for LLM connectivity and tool calling capability |
 | `scripts/smoke_test.py` | Diagnostic Utility | Fast verification test across 10 benchmark messages with live console metrics |
 | `scripts/show_trace.py` | Trace Inspector | CLI utility to replay and inspect detailed execution traces |
+| `scripts/prune_traces.py` | Trace Cleanup | Deletes old single-run and smoke-test traces; never touches comparison traces |
 | `scripts/train_quick_score.py` | Training Script | Trains and evaluates the `quick_score` classifier (TF-IDF + logistic regression, or optional DistilBERT fine-tuning) |
-| `tests/` | Unit Tests | 124 automated test cases covering guardrails, investigator loop, reviewer logic, fallbacks, cluster client, fine-tuning helpers and the web API |
+| `tests/` | Unit Tests | 128 automated test cases covering guardrails, investigator loop, reviewer logic, fallbacks, cluster client, fine-tuning helpers and the web API |
 
 ---
 

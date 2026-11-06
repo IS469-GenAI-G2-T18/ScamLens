@@ -2,7 +2,7 @@
 import json
 
 from agent import preset, run_batch, run_scamlens
-from agent.tracing import load_trace
+from agent.tracing import find_trace, load_trace, prune_traces
 from tests.fake_llm import ScriptedLLM, call, calls, submit, text
 
 DBS_SMS = {"id": "m001", "text": "DBS: Your account is locked. Verify at dbs-secure.co within 24h.",
@@ -166,3 +166,31 @@ def test_repeated_identical_call_is_free_and_reuses_evidence_id(tmp_path):
     assert r.tool_calls == 1
     tool_msgs = [json.loads(m["content"]) for m in llm.requests[-1]["messages"] if m["role"] == "tool"]
     assert [t["evidence_id"] for t in tool_msgs] == ["T1", "T1"]
+
+
+def test_trace_goes_in_its_group_folder_and_is_found_by_run_id(tmp_path):
+    single = run_scamlens(DBS_SMS, cfg(tmp_path, "S3"), run_id="m001-a", llm=ScriptedLLM([submit("unsure")]))
+    batch = run_batch([DBS_SMS], cfg(tmp_path, "S3", trace_group="compare/c1"), tag="r1",
+                      llm=ScriptedLLM([submit("unsure")]))[0]
+    assert single.trace_path == str(tmp_path / "investigate" / "m001-a.jsonl")
+    assert batch.trace_path == str(tmp_path / "compare" / "c1" / "m001-r1.jsonl")
+    assert find_trace(str(tmp_path), "m001-r1") == tmp_path / "compare" / "c1" / "m001-r1.jsonl"
+    assert find_trace(str(tmp_path), "missing") is None
+
+
+def test_prune_deletes_old_investigate_and_smoke_traces_but_never_compare(tmp_path):
+    import os
+    paths = {name: tmp_path / name for name in
+             ("investigate/old.jsonl", "investigate/new.jsonl", "smoke/S4-x/old.jsonl", "compare/c1/old.jsonl")}
+    for name, path in paths.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}\n")
+        if "old" in name:
+            os.utime(path, (0, 0))
+    assert set(prune_traces(str(tmp_path), days=14, dry_run=True)) == {paths["investigate/old.jsonl"],
+                                                                         paths["smoke/S4-x/old.jsonl"]}
+    assert all(p.exists() for p in paths.values())  # a dry run deletes nothing
+    prune_traces(str(tmp_path), days=14)
+    assert sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*.jsonl")) == [
+        "compare/c1/old.jsonl", "investigate/new.jsonl"]
+    assert not (tmp_path / "smoke" / "S4-x").exists()  # the emptied smoke folder goes too

@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from agent import run_scamlens
 from agent.present import EXAMPLES, summarise, tool_mode
 from agent.tools_client import ToolClient
-from agent.tracing import load_trace
+from agent.tracing import find_trace, load_trace
 
 from .state import AppState, Job, get_state
 
@@ -102,8 +102,11 @@ def trace(run_id: str, state: AppState = Depends(get_state)):
     """One saved run, for the links in the comparison's example table."""
     if not RUN_ID_RE.match(run_id) or ".." in run_id:
         raise HTTPException(400, "Not a valid run id.")
+    path = find_trace(state.config().trace_dir, run_id)
     try:
-        events = load_trace(f"{state.config().trace_dir}/{run_id}.jsonl")
+        if path is None:
+            raise FileNotFoundError(run_id)
+        events = load_trace(str(path))
     except OSError:
         raise HTTPException(404, "That trace file is gone.") from None
     return [with_summary(e) for e in events]
