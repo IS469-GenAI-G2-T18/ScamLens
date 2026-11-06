@@ -358,6 +358,7 @@ def test_comparison_runs_saves_and_reports(client, monkeypatch, tmp_path):
     assert cell["review_approval"]["value"] == 1.0 and doc["cells"]["m1 · S3"]["review_approval"]["n"] == 0
     assert any("10 labelled messages" in w for w in doc["warnings"]) and any("mock" in w for w in doc["warnings"])
     assert [c["id"] for c in client.get("/api/evaluate/comparisons").json()] == [job["id"]]
+    assert len(list((tmp_path / "compare" / job["id"]).glob("*.jsonl"))) == 40  # one folder per comparison
 
 
 def test_comparison_can_be_cancelled_and_keeps_what_finished(client, monkeypatch, tmp_path, state):

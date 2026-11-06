@@ -1,4 +1,7 @@
-"""Writes every step of a run to traces/<run_id>.jsonl (contract with Member 4).
+"""Writes every step of a run to traces/<group>/<run_id>.jsonl (contract with Member 4).
+
+The group keeps the folder readable: investigate/ for single runs, compare/<comparison id>/ for the
+Compare page, smoke/<tag>/ for smoke tests. Run ids stay unique, so find_trace() needs only the id.
 
 One JSON object per line: {"run_id", "t", "type", "data"}.
 Types: run_start, guardrail, llm_call, tool_call, review, final, error.
@@ -7,6 +10,8 @@ Each line is flushed immediately, so a crashed run still leaves a partial trace.
 import json
 import time
 from pathlib import Path
+
+PRUNABLE_GROUPS = ("investigate", "smoke")  # never compare/: saved comparisons open their traces by run id
 
 
 class Trace:
@@ -45,3 +50,21 @@ class Trace:
 def load_trace(path: str) -> list[dict]:
     with open(path, encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
+
+
+def find_trace(trace_dir: str, run_id: str) -> Path | None:
+    """The trace for a run id, in whichever group folder it is (or at the top level, for older traces)."""
+    return next(Path(trace_dir).glob(f"**/{run_id}.jsonl"), None)
+
+
+def prune_traces(trace_dir: str, days: float, dry_run: bool = False) -> list[Path]:
+    """Delete investigate/ and smoke/ traces older than `days`. Returns what was (or would be) deleted."""
+    root, cutoff = Path(trace_dir), time.time() - days * 86400
+    old = [p for group in PRUNABLE_GROUPS for p in sorted((root / group).rglob("*.jsonl")) if p.stat().st_mtime < cutoff]
+    if not dry_run:
+        for path in old:
+            path.unlink()
+        for folder in (root / "smoke").glob("*"):
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+    return old

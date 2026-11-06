@@ -28,6 +28,7 @@ class ScamLens:
         self.on_event = on_event
         self.llm = llm or LLM(self.cfg)
         self.tools = ToolClient(self.cfg.mcp_command, self.cfg.tool_timeout_s)
+        self.trace_dir = str(Path(self.cfg.trace_dir) / self.cfg.trace_group)
 
     async def __aenter__(self):
         await self.tools.__aenter__()
@@ -41,7 +42,7 @@ class ScamLens:
 
     async def investigate(self, message: dict, run_id: str | None = None) -> RunResult:
         run_id = run_id or _new_run_id(message)
-        trace = Trace(run_id, self.cfg.trace_dir, on_event=self.on_event)
+        trace = Trace(run_id, self.trace_dir, on_event=self.on_event)
         try:
             return await self._investigate(message, run_id, trace)
         except Exception as e:
@@ -94,7 +95,7 @@ class ScamLens:
                 verdict=Verdict(risk="unsure", could_not_check=["ScamLens hit an internal error."]),
                 tool_calls=0, tools_used=[], llm_calls=0, prompt_tokens=0, completion_tokens=0,
                 latency_s=0.0, review_rounds=0, review_approved=None, injection_detected=False,
-                trace_path=str(Path(self.cfg.trace_dir) / f"{run_id}.jsonl"), error=repr(e),
+                trace_path=str(Path(self.trace_dir) / f"{run_id}.jsonl"), error=repr(e),
             )
 
 

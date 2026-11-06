@@ -93,7 +93,7 @@ The tool budget (6) stays on in every system, so cost comparisons are fair.
 
 ## 5. Trace format (agent → Member 4)
 
-One file per run: `traces/<run_id>.jsonl`, one JSON object per line:
+One file per run: `traces/<group>/<run_id>.jsonl` (group `investigate`, `compare/<comparison id>` or `smoke/<system>-<tag>`, set by `trace_group` in the config), one JSON object per line:
 `{"run_id": "m042-r1", "t": 1.90, "type": "...", "data": {...}}`. `t` is seconds since the run started.
 
 | `type` | Key `data` fields |

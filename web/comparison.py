@@ -197,7 +197,8 @@ def run_comparison(job: Job, state: AppState, doc: dict, disabled_tools: list[st
         for model in config["models"]:
             for system in config["systems"]:
                 cell += 1
-                cfg = state.config(system, model=model, disabled_tools=disabled_tools)
+                cfg = state.config(system, model=model, disabled_tools=disabled_tools,
+                                   trace_group=f"compare/{doc['id']}")
                 for repeat in range(1, config["repeats"] + 1):
                     def on_result(_i, message, result, model=model, system=system, repeat=repeat):
                         nonlocal done
