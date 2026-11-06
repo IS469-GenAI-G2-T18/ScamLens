@@ -8,3 +8,5 @@ data/private/
 .DS_Store
 results/
 web/frontend/node_modules/
+mcp/data/chroma_db/
+*.sqlite3
