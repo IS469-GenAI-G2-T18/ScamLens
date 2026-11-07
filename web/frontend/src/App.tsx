@@ -10,11 +10,11 @@ import InvestigatePage from "./pages/Investigate";
 const PAGES = ["Investigate", "Cluster", "Fine-tune", "Evaluate"] as const;
 type Page = (typeof PAGES)[number];
 
-const PAGE_INFO: Record<Page, { icon: Icon; description: string }> = {
-  Investigate: { icon: MagnifyingGlass, description: "Paste a suspicious message. The agent checks it with its tools and shows the evidence for its verdict." },
-  Cluster: { icon: HardDrives, description: "Set up SMU's GPU cluster and serve models. Pick which model to use in the header." },
-  "Fine-tune": { icon: SlidersHorizontal, description: "Train a LoRA adapter on the cluster and watch it learn. Jobs keep running if you close this page." },
-  Evaluate: { icon: ChartBar, description: "Judge a fine-tuned model. Training charts are on the Fine-tune page." },
+const PAGE_INFO: Record<Page, { icon: Icon }> = {
+  Investigate: { icon: MagnifyingGlass },
+  Cluster: { icon: HardDrives },
+  "Fine-tune": { icon: SlidersHorizontal },
+  Evaluate: { icon: ChartBar },
 };
 
 const pageFromHash = (): Page => PAGES.find((p) => `#${p.toLowerCase()}` === window.location.hash) ?? "Investigate";
@@ -65,7 +65,6 @@ function PageHead({ page }: { page: Page }) {
   return (
     <div className="page-head">
       <h1 id={`page-${page.toLowerCase()}`} tabIndex={-1}>{page}</h1>
-      <p className="page-desc">{PAGE_INFO[page].description}</p>
     </div>
   );
 }

@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/evaluate")
 SAMPLE = ROOT / "data" / "sample_messages.jsonl"
 ID_RE = re.compile(r"^[0-9A-Za-z-]+$")
 MAX_TEST_SET_BYTES = 64 * 1024 * 1024
-MAX_CELLS = 8  # the charts have 8 distinct series colors
+MAX_CELLS = comparison.MAX_CELLS
 MAX_TYPED = 50
 
 
@@ -126,6 +126,23 @@ def _interrupted(doc: dict, state: AppState) -> dict:
 @router.get("/comparisons")
 def saved(state: AppState = Depends(get_state)):
     return [_interrupted(doc, state) for doc in comparison.list_comparisons()]
+
+
+@router.get("/comparisons/combined")
+def combined(ids: str, state: AppState = Depends(get_state)):
+    """Several saved comparisons on the same test set, as one comparison with a cell for each model and system."""
+    chosen = list(dict.fromkeys(i.strip() for i in ids.split(",") if i.strip()))
+    if not 2 <= len(chosen) <= MAX_CELLS:
+        raise HTTPException(400, f"Choose 2 to {MAX_CELLS} saved comparisons.")
+    if not all(ID_RE.match(i) for i in chosen):
+        raise HTTPException(400, "Not a valid comparison id.")
+    docs = [comparison.load_comparison(i) for i in chosen]
+    if any(doc is None for doc in docs):
+        raise HTTPException(404, "One of those comparisons is no longer saved.")
+    try:
+        return comparison.merge_comparisons([_interrupted(doc, state) for doc in docs])
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @router.get("/comparisons/{comparison_id}")

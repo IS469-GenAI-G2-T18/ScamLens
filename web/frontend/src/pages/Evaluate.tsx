@@ -52,7 +52,6 @@ function QuickClassification({ runs, active }: { runs: Run[]; active: boolean })
     <div className="stack">
       <div className="card stack-sm">
         <h2>Quick classification</h2>
-        <p className="small muted">The GPU job scores held-out labelled rows with the adapter on and off, so both models see identical rows. It tests classification only, not investigating with tools.</p>
         {finished.length === 0 ? <p className="small muted">No finished runs yet. Connect on the Cluster page if you expected some.</p> : (
           <label className="field field-narrow">Training run
             <select value={chosen} onChange={(e) => setName(e.target.value)}>{finished.map((r) => <option key={r.name}>{r.name}</option>)}</select>
@@ -240,10 +239,7 @@ function StartComparison({ models, tools, running, onStarted }: { models: Models
 
   return (
     <div className="card stack">
-      <div className="stack-xs">
-        <h2>Full agent comparison</h2>
-        <p className="small muted">Runs messages through the real agent with each model you choose, so you can compare how they investigate, not only how they classify. The LLM server must be running.</p>
-      </div>
+      <h2>Full agent comparison</h2>
       <div className="stack-sm">
         <div className="row">
           <span className="small muted">Messages to compare</span>
@@ -338,7 +334,7 @@ function ExampleTable({ examples, cellKeys, onTrace }: { examples: Example[]; ce
                 {cellKeys.map((k) => (
                   <td key={k}>
                     <div className="stack-xs">
-                      {e.runs.filter((r) => `${r.model} · ${r.system}` === k).map((r) => (
+                      {e.runs.filter((r) => r.cell === k).map((r) => (
                         <button key={r.run_id} className="chip-button" title="Open the investigation trace" aria-label={`Open trace ${r.run_id}`} onClick={() => onTrace(r.run_id)}>
                           <RiskChip risk={r.risk} error={r.error} />
                         </button>
@@ -409,7 +405,7 @@ function ComparisonView({ doc }: { doc: Comparison }) {
           <div className="row">
             <span className="badge">{doc.status}</span>
             <span className={`badge ${doc.config.tool_mode === "replay" ? "good" : "warning"}`}>tools: {doc.config.tool_mode}</span>
-            <span className="tiny">{doc.created}</span>
+            <span className="tiny">{doc.sources ? `${doc.sources} comparisons, latest ${doc.created}` : doc.created}</span>
           </div>
         </div>
         {doc.error && <Note kind="critical">{doc.error}</Note>}
@@ -491,6 +487,7 @@ export default function EvaluatePage({ active, status, models }: { active: boole
   const [saved, setSaved] = useState<{ id: string; status: string; created: string; test_set: { name: string; messages: number }; config: { models: string[]; systems: string[] } }[]>([]);
   const [current, setCurrent] = useState<string | null>(null);
   const [doc, setDoc] = useState<Comparison | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number; model: string; system: string; message_id: string } | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const stop = useRef<() => void>(() => {});
@@ -538,6 +535,14 @@ export default function EvaluatePage({ active, status, models }: { active: boole
     setCurrent(id);
     loadDoc(id);
   };
+  // Saved comparisons in table order, so the chart colors follow the rows.
+  const pickedInOrder = saved.filter((s) => picked.includes(s.id)).map((s) => s.id);
+  const togglePick = (id: string, on: boolean) => setPicked((p) => (on ? [...p, id] : p.filter((x) => x !== id)));
+  const showCombined = () => run(async () => {
+    const combined = await get<Comparison>(`/api/evaluate/comparisons/combined?ids=${pickedInOrder.map(encodeURIComponent).join(",")}`);
+    setCurrent(combined.id);
+    setDoc(combined);
+  });
 
   const ready = useMemo(() => doc && doc.id === current && Object.values(doc.cells).some((c) => c.runs > 0), [doc, current]);
   const cancel = () => run(async () => { if (jobId) await post(`/api/jobs/${jobId}/cancel`); });
@@ -564,13 +569,24 @@ export default function EvaluatePage({ active, status, models }: { active: boole
       )}
       {saved.length > 0 && (
         <div className="card stack-sm">
-          <h2>Saved comparisons</h2>
+          <div className="row spread">
+            <h2>Saved comparisons</h2>
+            <div className="row">
+              {pickedInOrder.length > 0 && <button className="btn small" onClick={() => setPicked([])}>Clear</button>}
+              <button className="btn small primary" disabled={pickedInOrder.length < 2} onClick={showCombined}>
+                Show side by side{pickedInOrder.length ? ` (${pickedInOrder.length})` : ""}
+              </button>
+            </div>
+          </div>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><th>When</th><th>Test set</th><th>Models</th><th>Systems</th><th>Status</th></tr></thead>
+              <thead><tr><th aria-label="Pick" /><th>When</th><th>Test set</th><th>Models</th><th>Systems</th><th>Status</th></tr></thead>
               <tbody>
                 {saved.map((s) => (
                   <tr key={s.id} className={`clickable ${s.id === current ? "selected" : ""}`} onClick={() => open(s.id)}>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" aria-label={`Pick the comparison from ${s.created}`} checked={picked.includes(s.id)} onChange={(e) => togglePick(s.id, e.target.checked)} />
+                    </td>
                     <td className="nowrap"><button className="link" onClick={() => open(s.id)}>{s.created}</button></td>
                     <td>{s.test_set.name} ({s.test_set.messages})</td>
                     <td className="mono">{s.config.models.join(", ")}</td>

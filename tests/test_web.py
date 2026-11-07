@@ -11,7 +11,8 @@ from cluster.client import FinetuneParams, UnknownHostKey
 from tests.fake_llm import ScriptedLLM, call, submit, text
 from tests.test_cluster import QWEN, CacheCluster, FakeCluster
 from web import comparison, routes_cluster, routes_investigate
-from web.comparison import cell_metrics, quick_classification_metrics, scam_metrics, wilson, with_metrics
+from web.comparison import (cell_metrics, merge_comparisons, quick_classification_metrics, scam_metrics, wilson,
+                            with_metrics)
 from web.server import HOST, create_app
 from web.state import AppState
 
@@ -349,6 +350,60 @@ def test_cells_carry_the_agent_scorecard_from_each_runs_trace(tmp_path):
     assert sc["tool_call_accuracy"]["tool_call_success_rate"]["denominator"] == 1
     assert sc["step_efficiency"]["goal_convergence_rate"]["rate"] == 1.0 and sc["step_efficiency"]["avg_steps"] == 2
     assert "estimated_cost_usd" not in sc["cost_and_latency"]
+
+
+def _saved(cid, model, runs, messages=None, created="2026-11-07 20:00:00", mode="replay"):
+    return {"id": cid, "status": "done", "created": created, "error": None,
+            "test_set": {"name": "t.jsonl", "messages": 2},
+            "config": {"models": [model], "systems": ["S4"], "repeats": 1, "disabled_tools": [], "tool_mode": mode},
+            "warnings": [], "runs": runs,
+            "messages": messages or [{"id": "a", "label": "scam", "text": "x"}, {"id": "b", "label": "genuine", "text": "y"}]}
+
+
+def test_example_runs_name_their_cell():
+    doc = _saved("c1", "m1", [_run("a", "likely_scam")])
+    assert with_metrics(doc)["examples"][0]["runs"][0]["cell"] == "m1 · S4"
+
+
+def test_merged_comparisons_put_each_model_side_by_side():
+    one = _saved("c1", "m1", [_run("a", "likely_scam"), _run("b", "likely_genuine")])
+    two = _saved("c2", "m2", [_run("a", "unsure", model="m2"), _run("b", "likely_genuine", model="m2")],
+                 created="2026-11-07 21:00:00", mode="live")
+    out = merge_comparisons([one, two])
+    assert list(out["cells"]) == ["m1 · S4", "m2 · S4"] and out["sources"] == 2
+    assert out["cells"]["m1 · S4"]["accuracy"]["value"] == 1.0 and out["cells"]["m2 · S4"]["accuracy"]["value"] == 0.5
+    a, b = out["examples"]
+    assert a["disagree"] and not b["disagree"] and {r["cell"] for r in a["runs"]} == {"m1 · S4", "m2 · S4"}
+    assert out["config"]["tool_mode"] == "mixed" and any("Tool mode differs" in w for w in out["warnings"])
+
+
+def test_the_same_model_twice_gets_the_run_time_in_its_name():
+    one = _saved("c1", "m1", [_run("a", "likely_scam")])
+    two = _saved("c2", "m1", [_run("a", "unsure")], created="2026-11-07 23:01:17")
+    assert list(merge_comparisons([one, two])["cells"]) == ["m1 · S4", "m1 · S4 · 11-07 23:01"]
+
+
+def test_merging_refuses_different_test_sets_and_too_many_cells():
+    one = _saved("c1", "m1", [])
+    other = _saved("c2", "m2", [], messages=[{"id": "a", "label": "scam", "text": "different"}])
+    with pytest.raises(ValueError, match="different test sets"):
+        merge_comparisons([one, other])
+    with pytest.raises(ValueError, match="at most 8"):
+        merge_comparisons([_saved(f"c{i}", f"m{i}", []) for i in range(9)])
+
+
+def test_combined_route(client):
+    for doc in (_saved("20260101-000000-aaaaaa", "m1", [_run("a", "likely_scam")]),
+                _saved("20260101-000001-bbbbbb", "m2", [_run("a", "unsure", model="m2")]),
+                _saved("20260101-000002-cccccc", "m3", [], messages=[{"id": "z", "label": "scam", "text": "q"}])):
+        comparison._save(doc)
+    ok = client.get("/api/evaluate/comparisons/combined?ids=20260101-000000-aaaaaa,20260101-000001-bbbbbb")
+    assert ok.status_code == 200 and list(ok.json()["cells"]) == ["m1 · S4", "m2 · S4"]
+    bad = client.get("/api/evaluate/comparisons/combined?ids=20260101-000000-aaaaaa,20260101-000002-cccccc")
+    assert bad.status_code == 400 and "different test sets" in bad.json()["detail"]
+    assert client.get("/api/evaluate/comparisons/combined?ids=20260101-000000-aaaaaa").status_code == 400
+    assert client.get("/api/evaluate/comparisons/combined?ids=20260101-000000-aaaaaa,../x").status_code == 400
+    assert client.get("/api/evaluate/comparisons/combined?ids=20260101-000000-aaaaaa,20260101-000009-ffffff").status_code == 404
 
 
 def test_a_cell_without_runs_has_no_scorecard():
