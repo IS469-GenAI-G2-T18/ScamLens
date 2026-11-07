@@ -30,7 +30,7 @@ from agent.scorecard import calculate_scorecard, format_scorecard_markdown
 def main():
     parser = argparse.ArgumentParser(description="Run ScamLens Agent Evaluation Scorecard")
     parser.add_argument("--file", default=str(ROOT / "data" / "sample_messages.jsonl"), help="Path to test set jsonl")
-    parser.add_argument("--system", default="S4", choices=["S3", "S4"], help="System preset: S3 (bare) or S4 (full)")
+    parser.add_argument("--system", default="S4", choices=["S1", "S2", "S3", "S4"], help="System preset: S1 (zero-shot), S2 (sequential), S3 (bare agent), or S4 (full)")
     parser.add_argument("--repeats", type=int, default=1, help="Number of evaluation repeats per message")
     parser.add_argument("--disabled-tools", default="", help="Comma-separated disabled tools (ablation)")
     parser.add_argument("--only", default=None, help="Comma-separated message ids (e.g. s01,g01)")

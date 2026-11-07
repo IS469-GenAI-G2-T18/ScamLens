@@ -31,14 +31,16 @@ class ScamLens:
         self.trace_dir = str(Path(self.cfg.trace_dir) / self.cfg.trace_group)
 
     async def __aenter__(self):
-        await self.tools.__aenter__()
-        unknown = set(self.cfg.disabled_tools) - set(self.tools.names)
-        if unknown:
-            raise ValueError(f"disabled_tools {sorted(unknown)} are not on the tool server {self.tools.names}")
+        if self.cfg.system != "S1":
+            await self.tools.__aenter__()
+            unknown = set(self.cfg.disabled_tools) - set(self.tools.names)
+            if unknown:
+                raise ValueError(f"disabled_tools {sorted(unknown)} are not on the tool server {self.tools.names}")
         return self
 
     async def __aexit__(self, *exc):
-        await self.tools.__aexit__(*exc)
+        if self.cfg.system != "S1":
+            await self.tools.__aexit__(*exc)
 
     async def investigate(self, message: dict, run_id: str | None = None) -> RunResult:
         run_id = run_id or _new_run_id(message)
@@ -53,6 +55,20 @@ class ScamLens:
         cfg = self.cfg
         trace.log("run_start", message_id=message.get("id"), channel=message.get("channel"),
                   config=cfg.model_dump(exclude={"api_key"}))
+
+        if cfg.system == "S1":
+            from .baselines import System1ZeroShot
+            runner = System1ZeroShot(self.llm, cfg, trace)
+            out = await runner.investigate(message, run_id)
+            trace.log("final", **out.model_dump(exclude={"trace_path"}))
+            return out
+
+        if cfg.system == "S2":
+            from .baselines import System2Sequential
+            runner = System2Sequential(self.llm, self.tools, cfg, trace)
+            out = await runner.investigate(message, run_id)
+            trace.log("final", **out.model_dump(exclude={"trace_path"}))
+            return out
 
         prepared = prepare(message, use_guardrails=cfg.use_guardrails)
         trace.log("guardrail", enabled=cfg.use_guardrails, **prepared.summary())

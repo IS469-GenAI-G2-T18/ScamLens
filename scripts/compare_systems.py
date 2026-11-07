@@ -28,6 +28,8 @@ from agent.scorecard import AgentScorecard, calculate_scorecard
 CONFIG_PRESETS = {
     "S4": lambda g: preset("S4", trace_group=g),
     "S3": lambda g: preset("S3", trace_group=g),
+    "S2": lambda g: preset("S2", trace_group=g),
+    "S1": lambda g: preset("S1", trace_group=g),
     "S4_no_reviewer": lambda g: preset("S4", use_reviewer=False, trace_group=g),
     "S4_no_guardrails": lambda g: preset("S4", use_guardrails=False, trace_group=g),
     "S4_no_rag": lambda g: preset("S4", disabled_tools=["search_advisories"], trace_group=g),

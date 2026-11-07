@@ -45,8 +45,9 @@ class AgentConfig(BaseModel):
     # Live lookups (redirects, domain registration, DNS) can take 15+ s for an unknown domain.
     tool_timeout_s: float = Field(default_factory=lambda: float(os.getenv("TOOL_TIMEOUT_S", "45")))
 
-    # S3 vs S4, and ablations
-    use_reviewer: bool = True      # False -> S3 (bare agent)
+    # Systems and ablations: S1 (Zero-Shot), S2 (Sequential), S3 (Bare Agent), S4 (Full Pipeline)
+    system: str = "S4"
+    use_reviewer: bool = True      # False -> S3 / S2 / S1
     use_llm_reviewer: bool = True  # False -> reviewer only does the free citation check
     max_review_rounds: int = 1     # proposal: the draft goes back to the agent once
     use_guardrails: bool = True    # input cleaning, masking, injection fence and detector
@@ -59,10 +60,17 @@ class AgentConfig(BaseModel):
 
 
 def preset(name: str, **overrides) -> AgentConfig:
-    """The systems in the proposal. S1 and S2 are Member 3's baselines and live elsewhere."""
+    """The four systems in the project proposal and evaluation framework:
+    S1: Zero-shot LLM (no tools, no guardrails, no reviewer).
+    S2: Fixed sequential pipeline calling all tools + single-turn LLM synthesis.
+    S3: Bare agent ReAct loop (no guardrails, no reviewer).
+    S4: Full pipeline with guardrails, dynamic ReAct loop, and self-correcting reviewer.
+    """
     systems = {
-        "S3": dict(use_reviewer=False, use_guardrails=False),
-        "S4": dict(),
+        "S1": dict(system="S1", use_reviewer=False, use_guardrails=False, tool_budget=0),
+        "S2": dict(system="S2", use_reviewer=False, use_guardrails=False),
+        "S3": dict(system="S3", use_reviewer=False, use_guardrails=False),
+        "S4": dict(system="S4"),
     }
     if name not in systems:
         raise ValueError(f"Unknown system {name!r}; choose from {list(systems)}")

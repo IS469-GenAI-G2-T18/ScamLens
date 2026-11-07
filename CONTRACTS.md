@@ -80,8 +80,10 @@ rs = run_batch(messages, preset("S4", disabled_tools=["check_link"]), tag="r1")
 
 | Run | Config |
 |---|---|
-| S3 (bare agent) | `preset("S3")`, i.e. reviewer off and guardrails off |
-| S4 (full) | `preset("S4")` |
+| S1 (zero-shot) | `preset("S1")`, zero-shot direct LLM inference with no tools |
+| S2 (sequential) | `preset("S2")`, fixed sequential tool execution pipeline + 1 synthesis turn |
+| S3 (bare agent) | `preset("S3")`, dynamic ReAct loop without reviewer or guardrails |
+| S4 (full) | `preset("S4")`, full pipeline with guardrails, dynamic ReAct loop, and reviewer |
 | No link checker | `preset("S4", disabled_tools=["check_link"])` |
 | No sender checker | `preset("S4", disabled_tools=["check_sender"])` |
 | No RAG | `preset("S4", disabled_tools=["search_advisories"])` |

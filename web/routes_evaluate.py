@@ -36,7 +36,7 @@ class TypedTestSet(BaseModel):
 class Start(BaseModel):
     test_set_id: str
     models: list[str] = Field(min_length=1, max_length=6)
-    systems: list[Literal["S3", "S4"]] = Field(min_length=1)
+    systems: list[Literal["S1", "S2", "S3", "S4"]] = Field(min_length=1)
     repeats: int = Field(default=1, ge=1, le=10)
     disabled_tools: list[str] = []
 

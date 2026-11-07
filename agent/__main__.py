@@ -21,7 +21,7 @@ def main():
     ap.add_argument("--channel", default="sms", choices=["sms", "email", "chat"])
     ap.add_argument("--sender")
     ap.add_argument("--headers", help="raw email headers")
-    ap.add_argument("--system", default="S4", choices=["S3", "S4"])
+    ap.add_argument("--system", default="S4", choices=["S1", "S2", "S3", "S4"])
     ap.add_argument("--full", action="store_true", help="don't shorten tool results and thoughts")
     args = ap.parse_args()
 
