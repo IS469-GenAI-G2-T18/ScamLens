@@ -30,7 +30,7 @@ class AgentConfig(BaseModel):
     # LLM (same model and settings for S1-S4, so share this with Member 3)
     base_url: str = Field(default_factory=lambda: os.getenv("LLM_BASE_URL", "http://localhost:8000/v1"))
     api_key: str = Field(default_factory=lambda: os.getenv("LLM_API_KEY", "EMPTY"))
-    model: str = Field(default_factory=lambda: os.getenv("LLM_MODEL", "Qwen/Qwen2.5-14B-Instruct"))
+    model: str = Field(default_factory=lambda: os.getenv("LLM_MODEL", "Qwen/Qwen3-14B"))
     temperature: float = 0.2
     seed: int | None = None
     llm_timeout_s: float = Field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT_S", "120")))
