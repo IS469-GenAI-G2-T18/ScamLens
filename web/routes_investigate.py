@@ -22,7 +22,7 @@ class Investigation(BaseModel):
     channel: Literal["sms", "email", "chat"] = "sms"
     sender: str | None = None
     headers: str | None = None
-    system: Literal["S3", "S4"] = "S4"
+    system: Literal["S1", "S2", "S3", "S4"] = "S4"
     use_reviewer: bool = True
     use_guardrails: bool = True
     model: str | None = None

@@ -38,6 +38,12 @@ def print_event(event: dict, full: bool = False) -> None:
             print(f"{stamp} 🧠 model wrote text instead of calling submit_verdict → asked for JSON: {ok}")
         elif role == "reviewer":
             print(f"{stamp} 🧐 reviewer LLM replied {DIM}{_short(d.get('raw'), n)}{RESET}")
+        elif role in ("baseline_s1", "baseline_s2"):
+            ok = f"{GREEN}parsed{RESET}" if d.get("parsed") else f"{YELLOW}unparsed{RESET}"
+            print(f"{stamp} 🧠 {role} verdict synthesis: {ok}")
+        elif role in ("baseline_s1_json_fallback", "baseline_s2_json_fallback"):
+            ok = f"{GREEN}parsed{RESET}" if d.get("parsed") else f"{RED}could not parse{RESET}"
+            print(f"{stamp} 🧠 {role} fallback JSON: {ok}")
     elif kind == "tool_call":
         label = d["id"] or "--"
         cached = f" {DIM}(cached, free){RESET}" if d.get("cached") else ""

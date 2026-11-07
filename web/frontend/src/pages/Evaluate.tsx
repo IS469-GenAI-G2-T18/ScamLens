@@ -285,7 +285,7 @@ function StartComparison({ models, tools, running, onStarted }: { models: Models
         </fieldset>
         <fieldset className="plain-fieldset stack-sm">
           <legend className="small muted">Systems</legend>
-          {["S4", "S3"].map((s) => (
+          {["S4", "S3", "S2", "S1"].map((s) => (
             <label className="check" key={s}><input type="checkbox" checked={systems.includes(s)} onChange={(e) => setSystems((c) => toggle(c, s, e.target.checked))} /> {s}</label>
           ))}
           <label className="field">Repeats per message

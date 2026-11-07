@@ -17,7 +17,7 @@ interface Result {
 }
 
 const CHANNELS = ["sms", "email", "chat"] as const;
-const SYSTEMS = ["S4", "S3"] as const;
+const SYSTEMS = ["S4", "S3", "S2", "S1"] as const;
 const calls = (n: number) => `${n} tool call${n === 1 ? "" : "s"}`;
 
 function VerdictCard({ result, events }: { result: Result; events: JobEvent[] }) {
@@ -193,7 +193,7 @@ export default function InvestigatePage({ models }: { models: Models | null }) {
             <span className="small muted">System</span>
             <Segmented label="System" value={system} options={SYSTEMS} onChange={chooseSystem} />
           </div>
-          <p className="tiny">S4 = agent + reviewer + guardrails. S3 = bare agent.</p>
+          <p className="tiny">S4 = full agent + reviewer. S3 = bare agent. S2 = sequential pipeline. S1 = zero-shot LLM.</p>
           <div className="row">
             <label className="check"><input type="checkbox" checked={reviewer} onChange={(e) => setReviewer(e.target.checked)} /> Reviewer</label>
             <label className="check"><input type="checkbox" checked={guardrails} onChange={(e) => setGuardrails(e.target.checked)} /> Guardrails</label>
