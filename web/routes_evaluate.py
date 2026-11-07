@@ -95,6 +95,10 @@ def start(body: Start, state: AppState = Depends(get_state)):
         raise HTTPException(400, "That upload is not a test set.")
     served = state.models()
     known = {m["id"]: m for m in served["models"]}
+    missing = [name for name in dict.fromkeys(body.models) if name not in known]
+    if served["reachable"] and missing:
+        raise HTTPException(400, f"Not served right now: {', '.join(missing)}. The server offers "
+                                 f"{', '.join(known) or 'no models'}. Serve the model on the Cluster page first.")
     chosen = [known.get(name, {"id": name, "parent": None}) for name in body.models]
     cfg = state.config()
     mode = tool_mode(cfg)

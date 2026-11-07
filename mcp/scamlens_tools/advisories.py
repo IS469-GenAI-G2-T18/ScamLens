@@ -39,6 +39,9 @@ from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
+from .query_rewriter import analyze_and_rewrite_query, should_trigger_rewrite
+from .vector_store import AdvisoryVectorStore
+
 DATA = Path(__file__).resolve().parent.parent / "data" / "advisories.csv"
 DEFAULT_MODEL = "all-MiniLM-L6-v2"
 SNIPPET_CHARS = 400
@@ -193,7 +196,20 @@ MEANING = {
 }
 
 
-def search_advisories(query: str, k: int = 3) -> dict:
+_store_lock = threading.Lock()
+_vector_store: AdvisoryVectorStore | None = None
+
+
+def _get_vector_store() -> AdvisoryVectorStore:
+    global _vector_store
+    with _store_lock:
+        if _vector_store is None:
+            _vector_store = AdvisoryVectorStore(csv_path=_path())
+            _vector_store.build_from_csv()
+        return _vector_store
+
+
+def _single_search(query: str, k: int = 3) -> dict:
     if not query or not query.strip():
         return {"ok": False, "error": "No search query given"}
     path = _path()
@@ -207,6 +223,35 @@ def search_advisories(query: str, k: int = 3) -> dict:
 
     method = os.getenv("SCAMLENS_ADVISORY_SEARCH", "hybrid").lower()
     note = None
+
+    if method in ("chroma", "vector"):
+        try:
+            store = _get_vector_store()
+            hits = store.query(query, n_results=15)
+            advs, closest_gen = store.aggregate_advisories(hits, k=k)
+            if not advs:
+                return {"ok": True, "query": query, "method": method, "match": "none",
+                        "what_the_match_means": MEANING["none"], "results": []}
+            top_score = advs[0]["score"]
+            match = _match(top_score, "embedding")
+            if "closer_to_genuine" in advs[0] and match == "strong":
+                match = "weak"
+            out = {
+                "ok": True,
+                "query": query,
+                "method": method,
+                "match": match,
+                "what_the_match_means": MEANING[match],
+                "results": advs,
+            }
+            if "closer_to_genuine" in advs[0] and match != "none":
+                out["warning"] = ("The message is closer to a genuine message of this kind than to the scam "
+                                  "examples. Rely on the link and sender checks before calling it a scam.")
+            return out
+        except Exception as e:
+            note = f"chromadb search unavailable ({type(e).__name__}); falling back to hybrid"
+            method = "hybrid"
+
     emb_raw = None
     if method in ("hybrid", "embedding"):
         try:
@@ -263,3 +308,37 @@ def search_advisories(query: str, k: int = 3) -> dict:
     if note:
         out["note"] = note
     return out
+
+
+def search_advisories(query: str, k: int = 3, allow_rewrite: bool = True) -> dict:
+    """Agentic search for Singapore scam advisories with query rewriting on low confidence."""
+    res = _single_search(query, k=k)
+    if not res.get("ok") or not res.get("results"):
+        return res
+
+    top_score = res["results"][0]["score"]
+    match = res.get("match", "none")
+
+    if allow_rewrite and should_trigger_rewrite(top_score, match):
+        rw = analyze_and_rewrite_query(query)
+        if rw.was_rewritten:
+            res_rw = _single_search(rw.rewritten_query, k=k)
+            if res_rw.get("ok") and res_rw.get("results"):
+                rw_top = res_rw["results"][0]["score"]
+                rw_match = res_rw.get("match", "none")
+                # Adopt rewrite if score improves or match confidence improves
+                if rw_top > top_score or (rw_match == "strong" and match != "strong"):
+                    res_rw["was_rewritten"] = True
+                    res_rw["original_query"] = query
+                    res_rw["rewritten_query"] = rw.rewritten_query
+                    res_rw["rewrite_theme"] = rw.matched_theme
+                    if rw.suggested_followup:
+                        res_rw["suggested_query_rewrite"] = rw.suggested_followup
+                    return res_rw
+        res["was_rewritten"] = False
+        if rw.suggested_followup:
+            res["suggested_query_rewrite"] = rw.suggested_followup
+    else:
+        res["was_rewritten"] = False
+
+    return res

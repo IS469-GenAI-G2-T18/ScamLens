@@ -196,7 +196,17 @@ function StartComparison({ models, tools, running, onStarted }: { models: Models
   const [disabled, setDisabled] = useState<string[]>([]);
   const { busy, error, setError, run } = useAction();
 
-  useEffect(() => { if (models?.selected && !chosen.length) setChosen([models.selected]); }, [models?.selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Keep only models the server offers now. A model that stopped being served would stay ticked but hidden,
+  // and every investigation with it would fail.
+  const servedIds = (models?.models ?? []).map((m) => m.id).join("\n");
+  useEffect(() => {
+    if (!models) return;
+    const served = new Set(models.models.map((m) => m.id));
+    setChosen((c) => {
+      const kept = c.filter((id) => served.has(id));
+      return kept.length ? kept : models.selected ? [models.selected] : [];
+    });
+  }, [servedIds, models?.selected]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const typed = source === "Type messages";
   const toggle = (list: string[], value: string, on: boolean) => (on ? [...list, value] : list.filter((x) => x !== value));

@@ -12,7 +12,7 @@ from fastapi import HTTPException, Request
 from agent import preset
 from agent.config import AgentConfig
 from agent.llm import list_models
-from cluster.client import SERVER_PORT, Cluster, ClusterError, node_for_tunnel
+from cluster.client import SERVER_PORT, Cluster, ClusterError, node_for_tunnel, serve_profile
 
 STATUS_TTL_S = 8     # the header polls this, and each check runs squeue over SSH
 KEEP_FINISHED_JOBS = 30
@@ -44,7 +44,8 @@ class Job:
 class AppState:
     def __init__(self):
         self.cluster: Cluster | None = None
-        self.llm_overrides: dict = {}   # base_url and api_key while the cluster's server is up
+        self.llm_overrides: dict = {}   # base_url, api_key and chat_template_kwargs while the cluster's server is up
+        self._served: tuple[str, str] | None = None  # (job id, base model), read once from the job's log
         self.selected_model: str | None = None
         self.local_port = SERVER_PORT
         self.connection_dropped = False
@@ -121,7 +122,13 @@ class AppState:
                 return {**info, "state": "queued", "reason": job.reason, "job_state": job.state}
             tunnel = cluster.open_tunnel(node_for_tunnel(job.node), self.local_port)
             base_url = f"http://localhost:{tunnel.local_port}/v1"
-            self.llm_overrides = {"base_url": base_url, "api_key": cluster.api_key()}
+            served = self._served_model(cluster, job)
+            profile = serve_profile(served) if served else None
+            self.llm_overrides = {"base_url": base_url, "api_key": cluster.api_key(),
+                                  "chat_template_kwargs": profile.chat_template_kwargs if profile else {}}
+            if profile:
+                info |= {"model": served, "tool_parser": profile.tool_parser,
+                         "thinking_off": profile.chat_template_kwargs.get("enable_thinking") is False}
         except ClusterError as e:
             return {"state": "error", "error": str(e)}
         try:
@@ -129,6 +136,15 @@ class AppState:
         except Exception:
             return {**info, "state": "loading", "base_url": base_url}
         return {**info, "state": "ready", "base_url": base_url, "models": models}
+
+    def _served_model(self, cluster: Cluster, job) -> str | None:
+        """The job's base model, which sets per-model request options. A job never changes model, so it's cached."""
+        if self._served and self._served[0] == job.id:
+            return self._served[1]
+        served = cluster.served_model(job)
+        if served:  # the log may not be written yet, so try again next time
+            self._served = (job.id, served)
+        return served
 
     def status(self) -> dict:
         server = self.server_status()

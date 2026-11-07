@@ -10,7 +10,7 @@ import select
 import shlex
 import socketserver
 import threading
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path, PurePosixPath
 
 import paramiko
@@ -138,6 +138,33 @@ def merge_metrics(rows: list[dict]) -> list[dict]:
     """A resumed job logs the same steps again, so the latest training and validation entry for each step wins."""
     latest = {(row["step"], "val_loss" in row): row for row in rows}
     return [latest[key] for key in sorted(latest)]
+
+
+@dataclass
+class ServeProfile:
+    """vLLM settings that depend on the model family."""
+    tool_parser: str = "hermes"
+    vllm_args: tuple[str, ...] = ()
+    # Sent with every chat request by the agent. vLLM passes them to the model's chat template.
+    chat_template_kwargs: dict = field(default_factory=dict)
+
+
+# Hybrid Qwen3 models (Qwen/Qwen3-14B, Qwen/Qwen3-30B-A3B, and their FP8 or AWQ copies) think by default.
+# The 2507 Instruct models have no thinking mode, so they don't match.
+QWEN3_HYBRID_RE = re.compile(r"qwen/qwen3-[\d.]+b(-a[\d.]+b)?(-fp8|-awq)?")
+
+
+def serve_profile(model: str) -> ServeProfile:
+    """Settings for one base model. Check a new family's model card for its vLLM command before adding it here."""
+    name = model.lower()
+    if name.startswith("mistralai/"):
+        # Mistral's own tokenizer, config and weight files, as its model cards recommend for vLLM.
+        return ServeProfile("mistral", ("--tokenizer-mode", "mistral", "--config-format", "mistral",
+                                        "--load-format", "mistral"))
+    if QWEN3_HYBRID_RE.fullmatch(name):
+        # Off, so speed and token counts compare fairly with models that answer directly.
+        return ServeProfile(chat_template_kwargs={"enable_thinking": False})
+    return ServeProfile()
 
 
 def model_folder(model: str) -> str:
@@ -383,7 +410,7 @@ class Cluster:
         """Base models in the cluster's Hugging Face cache, with their size, adapters trained on them, and if served."""
         sizes, adapters = self._model_sizes(), self.adapters()
         job = self.serve_job()
-        serving = self._served_model(job) if job else None
+        serving = self.served_model(job) if job else None
         return [{"id": model, "size_bytes": size, "serving": model == serving,
                  "adapters": sorted(n for n, meta in adapters.items() if meta.get("base_model") == model)}
                 for model, size in sorted(sizes.items(), key=lambda item: item[0].lower())]
@@ -399,7 +426,7 @@ class Cluster:
             raise ClusterError("Setup is running and may be downloading this model. Wait until it finishes.")
         for job in self.jobs():
             if job.name == SERVE_JOB:
-                served = self._served_model(job)
+                served = self.served_model(job)
                 if served is None or served == model:
                     raise ClusterError(f"The LLM server (job {job.id}) {'uses' if served else 'may use'} {model}. "
                                        "Stop the server first.")
@@ -545,7 +572,9 @@ class Cluster:
             self.cancel(current.id)
         q = shlex.quote
         modules = " ".join(f"{n}={self.workspace}/adapters/{n}" for n in adapters)
-        env = f"MODEL={q(model)} LORA_MODULES={q(modules)}"
+        profile = serve_profile(model)
+        env = (f"MODEL={q(model)} LORA_MODULES={q(modules)} TOOL_PARSER={q(profile.tool_parser)} "
+               f"VLLM_EXTRA_ARGS={q(' '.join(profile.vllm_args))}")
         flags = " ".join(q(o) for o in [f"--job-name={SERVE_JOB}", f"--output={self.workspace}/logs/serve-%j.log",
                                         f"--time={int(hours):02d}:00:00", f"--gres=gpu:{gpu}:1"])
         script = q(f"{self.workspace}/scripts/serve_llm.sbatch")
@@ -560,7 +589,7 @@ class Cluster:
     def serve_log(self, job_id: str, lines: int = 40) -> str:
         return self.tail(self._serve_log_path(job_id), lines)
 
-    def _served_model(self, job: Job) -> str | None:
+    def served_model(self, job: Job) -> str | None:
         """The base model this server job runs, from the first lines of its log. None until the job has started."""
         head = self.run(f"head -n 20 {shlex.quote(self._serve_log_path(job.id))}")[1]
         found = re.search(r"\bModel: (\S+)", head)  # printed by serve_llm.sbatch

@@ -42,7 +42,12 @@ export VLLM_USE_FLASHINFER_SAMPLER=0
 # On a 3090 (24 GB) use Qwen/Qwen2.5-14B-Instruct-AWQ or Qwen/Qwen2.5-7B-Instruct instead.
 MODEL="${MODEL:-Qwen/Qwen2.5-14B-Instruct}"
 
+# Set by the web app per model family (cluster/client.py, serve_profile). Qwen models use hermes.
+TOOL_PARSER="${TOOL_PARSER:-hermes}"
+read -r -a EXTRA_ARGS <<< "${VLLM_EXTRA_ARGS:-}"
+
 echo "Node: $(hostname)  Model: $MODEL"
+echo "Tool parser: $TOOL_PARSER  Extra vLLM settings: ${EXTRA_ARGS[*]:-none}"
 echo "Tunnel from your laptop:  ssh -N -L 8000:$(hostname):8000 <you>@<login-node>"
 
 # Optional fine-tuned adapters, served next to the base model: LORA_MODULES="name=/path/to/adapter name2=/path/2".
@@ -58,6 +63,7 @@ vllm serve "$MODEL" \
   --host 0.0.0.0 --port 8000 \
   --api-key "$VLLM_API_KEY" \
   --max-model-len 16384 \
-  --enable-auto-tool-choice --tool-call-parser hermes \
+  --enable-auto-tool-choice --tool-call-parser "$TOOL_PARSER" \
   --generation-config vllm \
+  ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
   ${LORA_ARGS[@]+"${LORA_ARGS[@]}"}

@@ -179,7 +179,7 @@ The web app does Phases B.1 to B.5 for you over SSH, and can also fine-tune the 
 
 1. **Connect:** enter the login node address, your username, and your password or SSH key. Passwords are only used to log in and are not saved. The first time, the app shows the cluster's key fingerprint; trust it only if it matches the one your cluster admin publishes.
 2. **Set up (first time only):** click **Run setup**. It installs vLLM and the training packages into `~/venvs`, downloads the base model, and creates `~/.vllm_key`. It takes 20 minutes or more and keeps going if you close the page.
-3. **Serve:** click **Start server**. The job waits for a GPU, then takes a few minutes to load the model. The app opens the tunnel itself, so stop any manual tunnel on the same local port. Use **Test tool calling** to check the model before relying on it.
+3. **Serve:** click **Start server**. The tool-call parser and other vLLM settings follow the model family (`serve_profile` in `cluster/client.py`): Qwen uses `hermes`, Mistral uses `mistral` with Mistral's own file format, and hybrid Qwen3 models such as `Qwen/Qwen3-14B` run with thinking off. The job waits for a GPU, then takes a few minutes to load the model. The app opens the tunnel itself, so stop any manual tunnel on the same local port. Use **Test tool calling** to check the model before relying on it.
 4. **Switch:** pick the model in the header. Each investigation uses the selected model, and the trace records which one.
 5. **Fine-tune (optional):** on the **Fine-tune** page, upload a `.jsonl` or `.csv` file, pick a preset or adjust the settings, and start training. Results go to `~/scratch/scamlens`. To serve a finished model, tick it on the Cluster page and click **Restart server with this list**.
 6. **Free disk space (optional):** **Downloaded models** on the Cluster page lists the base models in `~/scratch/hf/hub` with their size. Click **Delete** to remove one you no longer need. Deletion is refused while setup is running or while the server or a training run uses the model. To switch models, delete the old one, then enter the new one in **Set up** and run setup again.
@@ -258,7 +258,10 @@ LLM_BASE_URL=http://localhost:8000/v1
 LLM_API_KEY=<PASTE_VALUE_FROM_~/.vllm_key>
 LLM_MODEL=Qwen/Qwen2.5-14B-Instruct
 LLM_TIMEOUT_S=120
+# Only for hybrid Qwen3 models such as Qwen/Qwen3-14B, to turn thinking off:
+# LLM_CHAT_TEMPLATE_KWARGS={"enable_thinking": false}
 ```
+For a model family other than Qwen, also change `--tool-call-parser hermes` when you start vLLM, for example to `mistral`. The web app picks the parser for you.
 
 ---
 
@@ -369,7 +372,7 @@ Everything the web app does for a single message also works from the terminal, w
 Built-in samples are defined in `data/sample_messages.jsonl` (`s01`–`s05` are scam cases; `g01`–`g05` are genuine cases):
 
 ```bash
-# Run investigation on saple scam message s03 (default: System S4 full pipeline)
+# Run investigation on sample scam message s03 (default: System S4 full pipeline)
 .venv/bin/python -m agent --sample s03
 
 # Run ablation: System S3 (bare agent without guardrails or reviewer self-correction)
@@ -411,13 +414,13 @@ cd mcp && ../.venv/bin/python eval_advisories.py && cd ..
 
 # Retrain quick_score on mcp/data/training/ (overwrites linear_model.json; add --output <path> to save elsewhere)
 .venv/bin/python scripts/train_quick_score.py
-```
+`
 
 #### 6. Run Agent Evaluation Scorecard (Member 4)
 
 Run the full five-dimension Agent Evaluation Scorecard (Task Success, Tool-Call Accuracy, Step Efficiency, Cost & Latency, and Robustness) with 95% Wilson confidence intervals:
 
-```bash
+`ash
 # Evaluate System S4 on the benchmark dataset
 .venv/bin/python scripts/evaluate_agent.py --file data/sample_messages.jsonl --system S4
 

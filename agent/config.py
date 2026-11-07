@@ -2,6 +2,7 @@
 
 Member 4 runs the ablation study by changing these flags, never by changing code.
 """
+import json
 import os
 import shlex
 import sys
@@ -33,6 +34,9 @@ class AgentConfig(BaseModel):
     temperature: float = 0.2
     seed: int | None = None
     llm_timeout_s: float = Field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT_S", "120")))
+    # Chat-template options sent with every request (vLLM only), e.g. {"enable_thinking": false} for Qwen3.
+    # The web app sets this from the served model. With your own tunnel, set LLM_CHAT_TEMPLATE_KWARGS in .env.
+    chat_template_kwargs: dict = Field(default_factory=lambda: json.loads(os.getenv("LLM_CHAT_TEMPLATE_KWARGS") or "{}"))
 
     # Loop limits
     tool_budget: int = 6           # max real tool calls per message (submit_verdict is free)

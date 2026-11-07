@@ -32,20 +32,21 @@ Two extra fields help the agent go beyond a "scam / not scam" lookup:
    messages on the same topic, e.g. a genuine "new payee added" bank alert), `source` link, `scam_type`, `date`.
 2. **Passages.** Each advisory is searchable through its summary *and* each example message. A query that describes the
    scam matches the summary; a query that sounds like the scam message itself matches an example.
-3. **Two ways of matching, combined.**
-   - *Meaning* (embedding): the `all-MiniLM-L6-v2` model turns text into numbers so that similar meanings sit close together,
-     e.g. "parcel stuck, pay to release" matches "redelivery fee". Needs `sentence-transformers`; the model downloads once.
+3. **Matching engines.**
+   - *Vector store* (ChromaDB, `SCAMLENS_ADVISORY_SEARCH=chroma` or default): persistent vector database in `mcp/data/chroma_db/` indexed with `all-MiniLM-L6-v2` embeddings in cosine space.
+   - *Meaning* (embedding): `all-MiniLM-L6-v2` turns text into numbers so that similar meanings sit close together, e.g. "parcel stuck, pay to release" matches "redelivery fee".
    - *Words* (keyword, TF-IDF): shared words count, rare ones like "SingPost" or "APK" count more.
-   - *Hybrid* (default) merges the two rankings with reciprocal rank fusion, so an advisory either method ranks highly comes first.
-4. **How sure.** Each result has a `score` from 0 to 1, and the search returns `match` with `what_the_match_means`:
+   - *Hybrid* (default) merges meaning and keywords with reciprocal rank fusion.
+4. **Agentic query rewriting on low confidence.** If a search yields low confidence (`match` is `weak` or `none`, or score < 0.45), the tool automatically strips conversational noise, expands domain scam terms, and runs a second pass. Results indicate `was_rewritten: true`, `rewritten_query`, and suggest refined search queries if confidence remains weak.
+5. **How sure.** Each result has a `score` from 0 to 1, and the search returns `match` with `what_the_match_means`:
    `strong` (the message follows a known scam pattern: one warning sign, not proof), `weak` (search again with more
    specific words) or `none` (no advisory covers this, which does not mean safe). This is what lets the agent decide
    to retry, the "agentic" part of the RAG.
-5. **Not fooled by genuine look-alikes.** A match measures similarity, not scamminess: a real bank alert is about the
+6. **Not fooled by genuine look-alikes.** A match measures similarity, not scamminess: a real bank alert is about the
    same topic as bank phishing. So the genuine examples are scored too. If the message is closer to a genuine example
    than to the scam passages, `match` is capped at `weak`, the result shows `closer_to_genuine`, and a `warning` tells
    the agent to rely on the link and sender checks.
-6. **Fast and never breaks.** The server loads the model in the background when it starts, so the first search isn't slow.
+7. **Fast and never breaks.** The server loads the model in the background when it starts, so the first search isn't slow.
    Without the model it falls back to keyword search and says so in `note`.
 
 Settings: `SCAMLENS_ADVISORY_SEARCH` = `hybrid` (default), `embedding` or `keyword`; `SCAMLENS_EMBED_MODEL` to try another model.
