@@ -332,6 +332,31 @@ def test_examples_flag_disagreements_and_errors():
     assert set(out["cells"]) == {"m1 · S4", "m2 · S4"} and out["cells"]["m2 · S4"]["errors"] == 1
 
 
+def test_cells_carry_the_agent_scorecard_from_each_runs_trace(tmp_path):
+    trace = tmp_path / "a-x.jsonl"
+    verdict = {"risk": "likely_scam", "findings": [{"claim": "Bad link.", "evidence": ["E1"]}],
+               "could_not_check": [], "next_steps": []}
+    trace.write_text("\n".join(json.dumps({"run_id": "a-x", "t": 0, "type": t, "data": d}) for t, d in [
+        ("llm_call", {}), ("tool_call", {"id": "E1", "name": "check_link", "args": {"url": "http://x.test"},
+                                         "result": {"ok": True}}),
+        ("llm_call", {}), ("final", {"verdict": verdict})]) + "\n")
+    doc = {"config": {"models": ["m1"], "systems": ["S4"], "repeats": 1},
+           "messages": [{"id": "a", "label": "scam", "text": "Pay at http://x.test"}],
+           "runs": [_run("a", "likely_scam", trace_path=str(trace))]}
+    sc = with_metrics(doc)["cells"]["m1 · S4"]["scorecard"]
+    assert sc["task_success"]["citation_grounded_rate"]["numerator"] == sc["task_success"]["citation_grounded_rate"]["denominator"] == 1
+    assert sc["task_success"]["schema_valid_rate"]["rate"] == 1.0
+    assert sc["tool_call_accuracy"]["tool_call_success_rate"]["denominator"] == 1
+    assert sc["step_efficiency"]["goal_convergence_rate"]["rate"] == 1.0 and sc["step_efficiency"]["avg_steps"] == 2
+    assert "estimated_cost_usd" not in sc["cost_and_latency"]
+
+
+def test_a_cell_without_runs_has_no_scorecard():
+    doc = {"config": {"models": ["m1"], "systems": ["S4"], "repeats": 1},
+           "messages": [{"id": "a", "label": "scam", "text": "x"}], "runs": []}
+    assert with_metrics(doc)["cells"]["m1 · S4"]["scorecard"] is None
+
+
 # ---- comparison ------------------------------------------------------------------------
 
 def _scripted_batch(tmp_path):
@@ -368,6 +393,10 @@ def test_comparison_runs_saves_and_reports(client, monkeypatch, tmp_path):
     assert any("10 labelled messages" in w for w in doc["warnings"]) and any("mock" in w for w in doc["warnings"])
     assert [c["id"] for c in client.get("/api/evaluate/comparisons").json()] == [job["id"]]
     assert len(list((tmp_path / "compare" / job["id"]).glob("*.jsonl"))) == 40  # one folder per comparison
+    assert all(r["trace_path"] for r in doc["runs"])
+    sc = cell["scorecard"]
+    assert sc["total_runs"] == 10 and sc["tool_call_accuracy"]["tool_distribution"] == {"quick_score": 10}
+    assert sc["task_success"]["citation_grounded_rate"]["rate"] == 1.0  # read from each run's trace
 
 
 def test_comparison_can_be_cancelled_and_keeps_what_finished(client, monkeypatch, tmp_path, state):

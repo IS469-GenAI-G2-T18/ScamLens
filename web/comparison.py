@@ -13,8 +13,10 @@ from collections import Counter
 from pathlib import Path
 
 from agent import run_batch
-from agent.config import ROOT
+from agent.config import ROOT, AgentConfig
 from agent.present import snapshot_exists, tool_mode
+from agent.scorecard import calculate_scorecard
+from agent.tracing import find_trace, load_trace
 from cluster.dataset import count_overlap
 
 from .state import AppState, Job, JobCancelled
@@ -105,6 +107,46 @@ def cell_metrics(runs: list[dict], labels: dict[str, str | None], repeats: int) 
     }
 
 
+# A run joins the saved comparison only once it has finished, so its trace no longer changes. The page rereads the
+# comparison every few seconds while one runs, so each trace is read once.
+_TRACES: dict[str, list[dict]] = {}
+
+
+def _trace_events(run: dict) -> list[dict]:
+    run_id = run.get("run_id")
+    if not run_id:
+        return []
+    if run_id not in _TRACES:
+        path = run.get("trace_path")
+        path = Path(path) if path and Path(path).is_file() else find_trace(AgentConfig().trace_dir, run_id)
+        try:
+            events = load_trace(str(path)) if path else []
+        except (OSError, ValueError):
+            events = []
+        if not events:
+            return []  # not cached, in case the file turns up later
+        _TRACES[run_id] = events
+    return _TRACES[run_id]
+
+
+def _scorecard_run(run: dict, events: list[dict]) -> dict:
+    """The saved run keeps only the risk, but the scorecard needs the whole verdict. The trace's final event has it."""
+    final = next((e["data"] for e in reversed(events) if e.get("type") == "final"), None)
+    verdict = final.get("verdict") if isinstance(final, dict) else None
+    return {**run, "verdict": verdict if isinstance(verdict, dict) else {"risk": run["risk"]}}
+
+
+def cell_scorecard(runs: list[dict], messages: list[dict], model: str, system: str) -> dict | None:
+    """The agent scorecard from agent/scorecard.py. Leaves out its dollar cost: the models run on our own cluster."""
+    if not runs:
+        return None
+    traces = {r["run_id"]: _trace_events(r) for r in runs if r.get("run_id")}
+    card = calculate_scorecard(runs=[_scorecard_run(r, traces.get(r.get("run_id"), [])) for r in runs],
+                               messages=messages, system_name=system, model_name=model, traces=traces).to_dict()
+    card["cost_and_latency"].pop("estimated_cost_usd", None)
+    return card
+
+
 def with_metrics(doc: dict) -> dict:
     """A saved comparison plus everything worked out from its runs, so a partial or cancelled one still reads well."""
     labels = {m["id"]: m.get("label") for m in doc["messages"]}
@@ -115,7 +157,8 @@ def with_metrics(doc: dict) -> dict:
             runs = [r for r in doc["runs"] if r["model"] == model and r["system"] == system]
             done_repeats = max(1, len({r["repeat"] for r in runs}))
             cells[f"{model} · {system}"] = {"model": model, "system": system,
-                                            **cell_metrics(runs, labels, min(repeats, done_repeats))}
+                                            **cell_metrics(runs, labels, min(repeats, done_repeats)),
+                                            "scorecard": cell_scorecard(runs, doc["messages"], model, system)}
     for message in doc["messages"]:
         runs = [r for r in doc["runs"] if r["message_id"] == message["id"]]
         answers = {r["risk"] for r in runs if not r["error"]}
@@ -123,7 +166,9 @@ def with_metrics(doc: dict) -> dict:
             **message, "disagree": len(answers) > 1, "has_error": any(r["error"] for r in runs),
             "runs": [{k: r[k] for k in ("model", "system", "repeat", "risk", "error", "run_id", "verdict_via")}
                      for r in runs]})
-    return {**doc, "cells": cells, "examples": examples}
+    # Older comparisons saved a live-mode warning; the "tools: live" badge already says so.
+    warnings = [w for w in doc.get("warnings", []) if "live lookups can change between runs" not in w]
+    return {**doc, "warnings": warnings, "cells": cells, "examples": examples}
 
 
 def test_set_warnings(messages: list[dict], mode: str) -> list[str]:
@@ -147,9 +192,6 @@ def test_set_warnings(messages: list[dict], mode: str) -> list[str]:
     elif mode == "replay":
         if not snapshot_exists():
             warnings.append("Replay mode is on, but mcp/data/lookup_snapshot.json is missing, so lookups have no data.")
-    else:
-        warnings.append(f"Tools are in {mode} mode, and live lookups can change between runs. "
-                        "Use replay mode for numbers you will compare later.")
     return warnings
 
 
@@ -208,7 +250,8 @@ def run_comparison(job: Job, state: AppState, doc: dict, disabled_tools: list[st
                             "risk": result.verdict.risk, "error": result.error, "run_id": result.run_id,
                             "findings": len(result.verdict.findings), **result.model_dump(include={
                                 "tool_calls", "tools_used", "llm_calls", "prompt_tokens", "completion_tokens",
-                                "latency_s", "review_rounds", "review_approved", "injection_detected", "verdict_via"})})
+                                "latency_s", "review_rounds", "review_approved", "injection_detected", "verdict_via",
+                                "trace_path"})})
                         _save(doc)
                         job.emit("progress", {"done": done, "total": total, "model": model, "system": system,
                                               "repeat": repeat, "message_id": message["id"], "risk": result.verdict.risk,

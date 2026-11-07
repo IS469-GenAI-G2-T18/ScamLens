@@ -2,6 +2,7 @@ import { Plus, Question, Trash, XCircle } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Comparison, Example, followJob, get, JobEvent, Models, post, postFile, Run, ScamMetrics, Status } from "../api";
 import { Bars, ChartCard, Confusion, MetricsTable, rateFields, seriesColor } from "../components/charts";
+import { Scorecard } from "../components/Scorecard";
 import { RISK, Timeline } from "../components/Timeline";
 import { ErrorNote, Note, percent, Segmented, Thinking, useAction, usePoll, Warnings } from "../components/ui";
 
@@ -413,9 +414,7 @@ function ComparisonView({ doc }: { doc: Comparison }) {
         </div>
         {doc.error && <Note kind="critical">{doc.error}</Note>}
         <Warnings items={doc.warnings} />
-        {errors > 0 && <Note kind="critical">{errors} runs crashed. They are left out of the scores, and are listed in the example table.</Note>}
-        <p className="tiny">Unsure counts as not scam for the scam metrics (CONTRACTS.md). Whiskers are 95% Wilson intervals, using the number of distinct messages.</p>
-      </div>
+        {errors > 0 && <Note kind="critical">{errors} runs crashed. They are left out of the scores, and are listed in the example table.</Note>}      </div>
       {labelled === 0 && <Note>None of these messages has a label, so there are no accuracy scores. Compare each model's verdict below; select a verdict to see how the agent reached it.</Note>}
       {/* With few messages the side-by-side verdicts say more than the charts, so they come first. */}
       {tableFirst && <ExampleTable examples={doc.examples} cellKeys={keys} onTrace={setTrace} />}
@@ -437,6 +436,7 @@ function ComparisonView({ doc }: { doc: Comparison }) {
           </div>
         </div>
       )}
+      <Scorecard keys={keys} cells={doc.cells} repeats={repeats} />
       <div className="grid-3">
         {(["tool_calls", "tokens", "latency_s"] as const).map((field) => (
           <ChartCard key={field} title={{ tool_calls: "Tool calls per message", tokens: "Tokens per message", latency_s: "Seconds per message" }[field]} sub={`Mean. ${usageNote}`}>
