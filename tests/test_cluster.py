@@ -10,9 +10,10 @@ import pytest
 from cluster import client as client_module
 
 from cluster.client import (Cluster, ClusterError, FinetuneParams, merge_metrics, model_folder, node_for_tunnel,
-                            parse_jobs, parse_metrics, parse_model_sizes)
+                            parse_jobs, parse_metrics, parse_model_sizes, serve_profile)
 from cluster.dataset import CLASSIFIER_SYSTEM, count_overlap, prepare_dataset, prepare_test_set
-from cluster.finetune import cadence, encode_example, label_of, metrics_row, parse_args, parse_risk, split, total_steps
+from cluster.finetune import (cadence, encode_example, label_of, metrics_row, parse_args, parse_risk, split,
+                              template_options, total_steps)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -93,6 +94,23 @@ def test_only_assistant_turns_get_labels():
     example = {"messages": [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "A1"},
                             {"role": "user", "content": "more"}, {"role": "assistant", "content": "A2"}]}
     assert labelled_text(encode_example(CharTokenizer(), example, 1000)) == "A1</>A2</>"
+
+
+class ThinkingTokenizer(CharTokenizer):
+    """Like hybrid Qwen3: the template has a thinking switch, and an empty think block when it is off."""
+    chat_template = "{% if enable_thinking is defined and enable_thinking is false %}...{% endif %}"
+
+    def apply_chat_template(self, messages, tools=None, tokenize=False, add_generation_prompt=False, enable_thinking=True):
+        text = super().apply_chat_template(messages, tools, tokenize, add_generation_prompt)
+        return text + ("" if enable_thinking else "<think></think>") if add_generation_prompt else text
+
+
+def test_thinking_is_off_only_for_templates_with_the_switch():
+    assert template_options(CharTokenizer()) == {}
+    assert template_options(ThinkingTokenizer()) == {"enable_thinking": False}
+    example = {"messages": [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "A1"}]}
+    # CharTokenizer takes no enable_thinking argument, so passing one there would raise.
+    assert labelled_text(encode_example(CharTokenizer(), example, 1000)) == "A1</>"
 
 
 def test_truncation_that_removes_the_answer_drops_the_example():
@@ -178,6 +196,32 @@ def test_server_replaces_old_job_and_lists_adapters():
     assert any(cmd == "scancel 7" for cmd in c.commands)
     submit = next(cmd for cmd in c.commands if "sbatch" in cmd)
     assert "v1=/home/me/scratch/scamlens/adapters/v1" in submit
+
+
+@pytest.mark.parametrize("model, parser, thinking_off, mistral_files", [
+    ("Qwen/Qwen2.5-14B-Instruct", "hermes", False, False),
+    ("Qwen/Qwen3-14B", "hermes", True, False),
+    ("qwen/qwen3-14b-awq", "hermes", True, False),
+    ("Qwen/Qwen3-30B-A3B", "hermes", True, False),
+    ("Qwen/Qwen3-30B-A3B-Instruct-2507", "hermes", False, False),  # no thinking mode to turn off
+    ("Qwen/Qwen3-14B-Base", "hermes", False, False),
+    ("mistralai/Ministral-3-14B-Instruct-2512", "mistral", False, True),
+])
+def test_serve_settings_follow_the_model_family(model, parser, thinking_off, mistral_files):
+    profile = serve_profile(model)
+    assert profile.tool_parser == parser
+    assert (profile.chat_template_kwargs == {"enable_thinking": False}) == thinking_off
+    assert ("--tokenizer-mode" in profile.vllm_args) == mistral_files
+
+
+def test_server_job_gets_the_parser_and_extra_settings():
+    c = FakeCluster()
+    c.start_server("mistralai/Ministral-3-14B-Instruct-2512", [], 8, "l40s")
+    submit = next(cmd for cmd in c.commands if "sbatch" in cmd)
+    assert "TOOL_PARSER=mistral" in submit and "VLLM_EXTRA_ARGS='--tokenizer-mode mistral" in submit
+    c = FakeCluster()
+    c.start_server("Qwen/Qwen2.5-14B-Instruct", [], 8, "a40")
+    assert "TOOL_PARSER=hermes VLLM_EXTRA_ARGS=''" in next(cmd for cmd in c.commands if "sbatch" in cmd)
 
 
 def test_server_refuses_adapter_from_another_base_model():

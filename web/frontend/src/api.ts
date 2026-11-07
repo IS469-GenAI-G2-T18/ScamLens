@@ -144,6 +144,9 @@ export interface ServerState {
   error?: string;
   base_url?: string;
   models?: { id: string; parent: string | null }[];
+  model?: string;          // base model, read from the job's log
+  tool_parser?: string;
+  thinking_off?: boolean;
 }
 
 export interface Status {

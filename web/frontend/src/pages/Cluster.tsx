@@ -170,7 +170,9 @@ function Server({ active, defaults, models, refresh }: { active: boolean; defaul
   return (
     <div className="card stack-sm">
       <h2>2. Serve</h2>
-      <label className="field">Base model<input value={model} onChange={(e) => setModel(e.target.value)} /></label>
+      <label className="field">Base model<input value={model} onChange={(e) => setModel(e.target.value)} />
+        <span className="tiny">The tool-call parser and other vLLM settings follow the model family. Qwen3 runs with thinking off.</span>
+      </label>
       <div className="stack-sm">
         <span className="small muted">Fine-tuned models to serve next to it</span>
         {usable.length === 0 && <span className="tiny">None finished yet for this base model.</span>}
@@ -199,7 +201,10 @@ function Server({ active, defaults, models, refresh }: { active: boolean; defaul
       {info?.state === "loading" && <Note>Job {info.job_id} is running on <code>{info.node}</code>. The model takes a few minutes to load.</Note>}
       {info?.state === "ready" && (
         <>
-          <Note kind="good">Serving on <code>{info.node}</code>. Choose the model in the header.</Note>
+          <Note kind="good">
+            Serving {info.model ? <code>{info.model}</code> : "the model"} on <code>{info.node}</code>
+            {info.tool_parser && <> with the <code>{info.tool_parser}</code> tool parser{info.thinking_off ? ", thinking off" : ""}</>}. Choose the model in the header.
+          </Note>
           <div className="table-wrap">
             <table className="data">
               <tbody>

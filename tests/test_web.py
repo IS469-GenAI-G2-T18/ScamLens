@@ -1,4 +1,5 @@
 """The web API: security checks, parameter limits, metric calculations and each flow, without SSH or a GPU."""
+import asyncio
 import json
 import threading
 
@@ -40,6 +41,14 @@ class AliveCluster(FakeCluster):
 
     def close(self):
         self.closed = True
+
+
+@pytest.fixture(autouse=True)
+def no_real_llm_server(monkeypatch):
+    """.env points at localhost:8000, where a real tunnel may be open. Tests that need a server stub this again."""
+    def unreachable(*args, **kwargs):
+        raise ConnectionError("tests never contact a real LLM server")
+    monkeypatch.setattr("web.state.list_models", unreachable)
 
 
 @pytest.fixture
@@ -395,6 +404,17 @@ def test_too_many_combinations_for_the_chart_colors_are_refused(client):
     assert client.post("/api/evaluate/comparisons", json=body).status_code == 400
 
 
+def test_comparison_refuses_a_model_the_server_no_longer_offers(client, state, monkeypatch):
+    """Switching the server to Qwen3 while Qwen2.5 was still ticked sent 30 investigations to a 404."""
+    monkeypatch.setattr("web.state.list_models", lambda *a, **k: [{"id": "Qwen/Qwen3-14B", "parent": None}])
+    sample = client.get("/api/evaluate/test-sets/sample").json()
+    response = client.post("/api/evaluate/comparisons", json={
+        "test_set_id": sample["id"], "models": ["Qwen/Qwen2.5-14B-Instruct", "Qwen/Qwen3-14B"], "systems": ["S4"]})
+    assert response.status_code == 400
+    assert "Not served right now: Qwen/Qwen2.5-14B-Instruct" in response.json()["detail"]
+    assert not state.running("comparison")
+
+
 def test_only_one_comparison_at_a_time(client, state):
     sample = client.get("/api/evaluate/test-sets/sample").json()
     release = threading.Event()
@@ -469,6 +489,62 @@ def test_server_status_follows_the_job(client, state):
     cluster.queue = ""
     state.forget_status()
     assert client.get("/api/status").json()["server"]["state"] == "stopped"
+
+
+class ServingCluster(AliveCluster):
+    """A running server job whose log names its base model, with the tunnel and key stubbed."""
+
+    def __init__(self, model, **kwargs):
+        super().__init__(jobs="7|scamlens-llm|RUNNING|1:00|8:00:00|lucas|lucas\n", **kwargs)
+        self.model, self.heads = model, 0
+
+    def run(self, command, timeout=60):
+        if command.startswith("head "):
+            self.heads += 1
+            return 0, f"Node: lucas  Model: {self.model}\n", ""
+        return super().run(command, timeout)
+
+    def open_tunnel(self, node, local_port=8000):
+        class T:
+            pass
+        t = T()
+        t.local_port, t.node = local_port, node
+        return t
+
+    def api_key(self):
+        return "k"
+
+
+@pytest.mark.parametrize("model, kwargs, parser", [
+    ("Qwen/Qwen3-14B", {"enable_thinking": False}, "hermes"),
+    ("mistralai/Ministral-3-14B-Instruct-2512", {}, "mistral"),
+])
+def test_requests_get_the_served_models_options(client, state, monkeypatch, model, kwargs, parser):
+    monkeypatch.setattr("web.state.list_models", lambda *a, **k: [{"id": model, "parent": None}])
+    state.cluster = ServingCluster(model)
+    state.forget_status()
+    server = client.get("/api/status").json()["server"]
+    assert server["state"] == "ready" and server["model"] == model and server["tool_parser"] == parser
+    assert state.config("S4").chat_template_kwargs == kwargs
+    state.forget_status()
+    client.get("/api/status")
+    assert state.cluster.heads == 1  # the log is read once per job
+
+
+def test_chat_template_options_are_sent_only_when_set(monkeypatch):
+    from agent.config import AgentConfig
+    from agent.llm import LLM
+    sent = []
+
+    async def create(**kwargs):
+        sent.append(kwargs)
+
+    for options in ({"enable_thinking": False}, {}):
+        llm = LLM(AgentConfig(base_url="http://localhost:1/v1", api_key="x", chat_template_kwargs=options))
+        monkeypatch.setattr(llm.client.chat.completions, "create", create)
+        asyncio.run(llm.chat([{"role": "user", "content": "hi"}]))
+    assert sent[0]["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
+    assert "extra_body" not in sent[1]
 
 
 # ---- downloaded models -----------------------------------------------------------------
