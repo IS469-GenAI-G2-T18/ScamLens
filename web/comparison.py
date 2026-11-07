@@ -166,7 +166,9 @@ def with_metrics(doc: dict) -> dict:
             **message, "disagree": len(answers) > 1, "has_error": any(r["error"] for r in runs),
             "runs": [{k: r[k] for k in ("model", "system", "repeat", "risk", "error", "run_id", "verdict_via")}
                      for r in runs]})
-    return {**doc, "cells": cells, "examples": examples}
+    # Older comparisons saved a live-mode warning; the "tools: live" badge already says so.
+    warnings = [w for w in doc.get("warnings", []) if "live lookups can change between runs" not in w]
+    return {**doc, "warnings": warnings, "cells": cells, "examples": examples}
 
 
 def test_set_warnings(messages: list[dict], mode: str) -> list[str]:
@@ -190,9 +192,6 @@ def test_set_warnings(messages: list[dict], mode: str) -> list[str]:
     elif mode == "replay":
         if not snapshot_exists():
             warnings.append("Replay mode is on, but mcp/data/lookup_snapshot.json is missing, so lookups have no data.")
-    else:
-        warnings.append(f"Tools are in {mode} mode, and live lookups can change between runs. "
-                        "Use replay mode for numbers you will compare later.")
     return warnings
 
 

@@ -414,9 +414,7 @@ function ComparisonView({ doc }: { doc: Comparison }) {
         </div>
         {doc.error && <Note kind="critical">{doc.error}</Note>}
         <Warnings items={doc.warnings} />
-        {errors > 0 && <Note kind="critical">{errors} runs crashed. They are left out of the scores, and are listed in the example table.</Note>}
-        <p className="tiny">Unsure counts as not scam for the scam metrics (CONTRACTS.md). Whiskers are 95% Wilson intervals, using the number of distinct messages.</p>
-      </div>
+        {errors > 0 && <Note kind="critical">{errors} runs crashed. They are left out of the scores, and are listed in the example table.</Note>}      </div>
       {labelled === 0 && <Note>None of these messages has a label, so there are no accuracy scores. Compare each model's verdict below; select a verdict to see how the agent reached it.</Note>}
       {/* With few messages the side-by-side verdicts say more than the charts, so they come first. */}
       {tableFirst && <ExampleTable examples={doc.examples} cellKeys={keys} onTrace={setTrace} />}
