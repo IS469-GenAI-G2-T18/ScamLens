@@ -565,6 +565,11 @@ def main():
         default=None,
         help="Paths to training dataset files (default: sg_messages.csv + uci_sms_spam)",
     )
+    parser.add_argument(
+        "--expanded",
+        action="store_true",
+        help="Use expanded Singapore dataset (sg_messages_expanded.csv) instead of seed 50 rows",
+    )
     parser.add_argument("--text-col", type=str, default=None, help="Column/field name for message text")
     parser.add_argument("--label-col", type=str, default=None, help="Column/field name for scam/genuine label")
     parser.add_argument("--sg-weight", type=float, default=25.0, help="Upweight factor for Singapore domain rows")
@@ -576,7 +581,15 @@ def main():
     parser.add_argument("--output", type=Path, default=None, help="Custom output path for trained artifact")
     args = parser.parse_args()
 
-    data_paths = args.data or [p for p in DEFAULT_DATASETS if p.exists()]
+    if args.data:
+        data_paths = args.data
+    elif args.expanded:
+        expanded_path = MCP_DIR / "data" / "training" / "sg_messages_expanded.csv"
+        if not expanded_path.exists():
+            raise SystemExit(f"Expanded dataset not found at {expanded_path}. Run python scripts/fetch_nus_corpus.py --merge-seed first.")
+        data_paths = [expanded_path, MCP_DIR / "data" / "training" / "uci_sms_spam"]
+    else:
+        data_paths = [p for p in DEFAULT_DATASETS if p.exists()]
     if not data_paths:
         raise SystemExit("No training dataset files found.")
 
