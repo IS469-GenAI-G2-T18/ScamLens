@@ -153,6 +153,11 @@ class ServeProfile:
 # Hybrid Qwen3 models (Qwen/Qwen3-14B, Qwen/Qwen3-30B-A3B, and their FP8 or AWQ copies) think by default.
 # The 2507 Instruct models have no thinking mode, so they don't match.
 QWEN3_HYBRID_RE = re.compile(r"qwen/qwen3-[\d.]+b(-a[\d.]+b)?(-fp8|-awq)?")
+# Qwen3.5 (Qwen/Qwen3.5-9B, Qwen/Qwen3.5-35B-A3B, ...) also thinks by default, but writes tool calls as XML.
+# Base models have no chat template for tools, so they don't match.
+QWEN35_RE = re.compile(r"qwen/qwen3\.5-[\d.]+b(-a[\d.]+b)?(-fp8|-awq)?")
+# meta-llama/Llama-3.1-8B-Instruct, meta-llama/Meta-Llama-3.1-70B-Instruct, meta-llama/Llama-3.3-70B-Instruct...
+LLAMA3_RE = re.compile(r"meta-llama/(meta-)?llama-3\.[123]-")
 
 
 def serve_profile(model: str) -> ServeProfile:
@@ -162,6 +167,14 @@ def serve_profile(model: str) -> ServeProfile:
         # Mistral's own tokenizer, config and weight files, as its model cards recommend for vLLM.
         return ServeProfile("mistral", ("--tokenizer-mode", "mistral", "--config-format", "mistral",
                                         "--load-format", "mistral"))
+    if LLAMA3_RE.match(name):
+        # Llama 3.1 to 3.3 write tool calls as bare JSON ({"name": ..., "parameters": ...}), not hermes's <tool_call>
+        # tags. With hermes, vLLM hands those calls back as plain text and the agent never sees one.
+        return ServeProfile("llama3_json")
+    if QWEN35_RE.fullmatch(name):
+        # Tool calls look like <tool_call><function=x><parameter=y>...</parameter></function></tool_call>, which
+        # hermes (JSON inside the tags) can't read. Thinking off for the same reason as hybrid Qwen3 below.
+        return ServeProfile("qwen3_coder", chat_template_kwargs={"enable_thinking": False})
     if QWEN3_HYBRID_RE.fullmatch(name):
         # Off, so speed and token counts compare fairly with models that answer directly.
         return ServeProfile(chat_template_kwargs={"enable_thinking": False})

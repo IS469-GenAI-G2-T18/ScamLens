@@ -206,6 +206,12 @@ def test_server_replaces_old_job_and_lists_adapters():
     ("Qwen/Qwen3-30B-A3B-Instruct-2507", "hermes", False, False),  # no thinking mode to turn off
     ("Qwen/Qwen3-14B-Base", "hermes", False, False),
     ("mistralai/Ministral-3-14B-Instruct-2512", "mistral", False, True),
+    ("Qwen/Qwen3.5-9B", "qwen3_coder", True, False),
+    ("Qwen/Qwen3.5-35B-A3B-FP8", "qwen3_coder", True, False),
+    ("Qwen/Qwen3.5-9B-Base", "hermes", False, False),
+    ("meta-llama/Llama-3.1-8B-Instruct", "llama3_json", False, False),
+    ("meta-llama/Meta-Llama-3.1-8B-Instruct", "llama3_json", False, False),
+    ("meta-llama/Llama-3.3-70B-Instruct", "llama3_json", False, False),
 ])
 def test_serve_settings_follow_the_model_family(model, parser, thinking_off, mistral_files):
     profile = serve_profile(model)
