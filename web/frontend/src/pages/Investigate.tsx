@@ -247,7 +247,6 @@ export default function InvestigatePage({ models }: { models: Models | null }) {
           <div className="card empty-state">
             <Sparkle className="icon" size={28} weight="duotone" aria-hidden />
             <h2>No investigation yet</h2>
-            <p className="muted">Paste a message or load an example, then choose Investigate. Each check appears here as the agent makes it, followed by its verdict.</p>
           </div>
         )}
       </div>

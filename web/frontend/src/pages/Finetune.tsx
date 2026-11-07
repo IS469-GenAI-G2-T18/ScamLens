@@ -350,7 +350,6 @@ function CompareRuns({ runs, chosen }: { runs: Run[]; chosen: string[] }) {
       </div>
       <div className="card">
         <h3>Settings</h3>
-        <p className="chart-sub">Settings that differ are in bold.</p>
         <div className="table-wrap">
           <table className="data">
             <thead><tr><th>Setting</th>{chosen.map((n) => <th key={n}>{n}</th>)}</tr></thead>

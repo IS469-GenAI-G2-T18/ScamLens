@@ -23,6 +23,7 @@ from .state import AppState, Job, JobCancelled
 
 RESULTS_DIR = Path(os.getenv("SCAMLENS_RESULTS_DIR") or ROOT / "results" / "comparisons")
 MIN_TEST_SET = 30
+MAX_CELLS = 8  # the charts have 8 distinct series colors
 RISKS = ("likely_scam", "unsure", "likely_genuine")
 
 
@@ -147,28 +148,86 @@ def cell_scorecard(runs: list[dict], messages: list[dict], model: str, system: s
     return card
 
 
+def _cell(runs: list[dict], messages: list[dict], repeats: int, model: str, system: str) -> dict:
+    labels = {m["id"]: m.get("label") for m in messages}
+    done_repeats = max(1, len({r["repeat"] for r in runs}))
+    return {"model": model, "system": system, **cell_metrics(runs, labels, min(repeats, done_repeats)),
+            "scorecard": cell_scorecard(runs, messages, model, system)}
+
+
+def _examples(messages: list[dict], runs: list[tuple[str, dict]]) -> list[dict]:
+    """Each message with its runs. `runs` pairs each run with the key of the cell it is charted in."""
+    examples = []
+    for message in messages:
+        mine = [(cell, r) for cell, r in runs if r["message_id"] == message["id"]]
+        answers = {r["risk"] for _, r in mine if not r["error"]}
+        examples.append({
+            **message, "disagree": len(answers) > 1, "has_error": any(r["error"] for _, r in mine),
+            "runs": [{"cell": cell, **{k: r[k] for k in ("model", "system", "repeat", "risk", "error", "run_id",
+                                                         "verdict_via")}} for cell, r in mine]})
+    return examples
+
+
+def _warnings(warnings: list[str]) -> list[str]:
+    # Older comparisons saved a live-mode warning; the "tools: live" badge already says so.
+    return [w for w in warnings if "live lookups can change between runs" not in w]
+
+
 def with_metrics(doc: dict) -> dict:
     """A saved comparison plus everything worked out from its runs, so a partial or cancelled one still reads well."""
-    labels = {m["id"]: m.get("label") for m in doc["messages"]}
     repeats = doc["config"]["repeats"]
-    cells, examples = {}, []
+    cells, cell_runs = {}, []
     for model in doc["config"]["models"]:
         for system in doc["config"]["systems"]:
+            key = f"{model} · {system}"
             runs = [r for r in doc["runs"] if r["model"] == model and r["system"] == system]
-            done_repeats = max(1, len({r["repeat"] for r in runs}))
-            cells[f"{model} · {system}"] = {"model": model, "system": system,
-                                            **cell_metrics(runs, labels, min(repeats, done_repeats)),
-                                            "scorecard": cell_scorecard(runs, doc["messages"], model, system)}
-    for message in doc["messages"]:
-        runs = [r for r in doc["runs"] if r["message_id"] == message["id"]]
-        answers = {r["risk"] for r in runs if not r["error"]}
-        examples.append({
-            **message, "disagree": len(answers) > 1, "has_error": any(r["error"] for r in runs),
-            "runs": [{k: r[k] for k in ("model", "system", "repeat", "risk", "error", "run_id", "verdict_via")}
-                     for r in runs]})
-    # Older comparisons saved a live-mode warning; the "tools: live" badge already says so.
-    warnings = [w for w in doc.get("warnings", []) if "live lookups can change between runs" not in w]
-    return {**doc, "warnings": warnings, "cells": cells, "examples": examples}
+            cells[key] = _cell(runs, doc["messages"], repeats, model, system)
+            cell_runs += [(key, r) for r in runs]
+    return {**doc, "warnings": _warnings(doc.get("warnings", [])), "cells": cells,
+            "examples": _examples(doc["messages"], cell_runs)}
+
+
+def _same_messages(a: list[dict], b: list[dict]) -> bool:
+    fields = lambda ms: [(m["id"], m["text"], m.get("label")) for m in ms]  # noqa: E731
+    return fields(a) == fields(b)
+
+
+def merge_comparisons(docs: list[dict]) -> dict:
+    """Saved comparisons on the same test set, shown as one: each model and system of each comparison is a cell.
+    A model and system that appear in more than one comparison get the run time added to their name."""
+    first = docs[0]
+    if any(not _same_messages(d["messages"], first["messages"]) for d in docs[1:]):
+        raise ValueError("These comparisons used different test sets, so their scores can't be compared.")
+    count = sum(len(d["config"]["models"]) * len(d["config"]["systems"]) for d in docs)
+    if count > MAX_CELLS:
+        raise ValueError(f"These comparisons have {count} model and system combinations. Choose at most "
+                         f"{MAX_CELLS}, so each can have its own color in the charts.")
+    repeats = max(d["config"]["repeats"] for d in docs)
+    modes = list(dict.fromkeys(d["config"]["tool_mode"] for d in docs))
+    warnings = list(dict.fromkeys(w for d in docs for w in _warnings(d.get("warnings", []))))
+    if len(modes) > 1:
+        warnings.append(f"Tool mode differs between these comparisons ({', '.join(modes)}), so their lookups may "
+                        "not have returned the same answers.")
+    cells, cell_runs = {}, []
+    for doc in docs:
+        for model in doc["config"]["models"]:
+            for system in doc["config"]["systems"]:
+                key = f"{model} · {system}"
+                if key in cells:
+                    key = f"{key} · {doc['created'][5:16]}"
+                runs = [r for r in doc["runs"] if r["model"] == model and r["system"] == system]
+                cells[key] = _cell(runs, first["messages"], doc["config"]["repeats"], model, system)
+                cell_runs += [(key, r) for r in runs]
+    return {
+        "id": "merged-" + "-".join(d["id"] for d in docs), "status": "combined", "error": None,
+        "created": max(d["created"] for d in docs), "sources": len(docs), "test_set": first["test_set"],
+        "config": {"models": list(dict.fromkeys(m for d in docs for m in d["config"]["models"])),
+                   "systems": list(dict.fromkeys(s for d in docs for s in d["config"]["systems"])),
+                   "repeats": repeats, "disabled_tools": first["config"].get("disabled_tools", []),
+                   "tool_mode": modes[0] if len(modes) == 1 else "mixed"},
+        "warnings": warnings, "messages": first["messages"], "cells": cells,
+        "examples": _examples(first["messages"], cell_runs),
+    }
 
 
 def test_set_warnings(messages: list[dict], mode: str) -> list[str]:

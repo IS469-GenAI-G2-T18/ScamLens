@@ -152,6 +152,7 @@ export interface Comparison {
   warnings: string[];
   cells: Record<string, Cell>;
   examples: Example[];
+  sources?: number; // set on several saved comparisons combined into one
 }
 
 export interface Example {
@@ -162,7 +163,7 @@ export interface Example {
   sender: string | null;
   disagree: boolean;
   has_error: boolean;
-  runs: { model: string; system: string; repeat: number; risk: string; error: string | null; run_id: string; verdict_via: string | null }[];
+  runs: { cell: string; model: string; system: string; repeat: number; risk: string; error: string | null; run_id: string; verdict_via: string | null }[];
 }
 
 export interface MetricRow {
