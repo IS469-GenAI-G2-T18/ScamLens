@@ -98,6 +98,33 @@ def test_reviewer_llm_rejection_twice_drops_bad_findings(tmp_path):
     assert r.review_approved is False and r.verdict.findings == [] and r.verdict.risk == "unsure"
 
 
+def test_stringified_list_arguments_are_decoded_like_llama_sends_them(tmp_path):
+    """Llama 3.1 sends every list as a string, sometimes in Python's quote style. It would resend that forever."""
+    llm = ScriptedLLM([call("check_link", url="dbs-secure.co"),
+                       call("submit_verdict", risk="likely_scam",
+                            findings=json.dumps([{"claim": "Fake DBS domain.", "evidence": ["T1"]}]),
+                            could_not_check="[]", next_steps="['Do not click the link', 'Call DBS']")])
+    r = run_scamlens(DBS_SMS, cfg(tmp_path, "S3"), llm=llm)
+    assert r.verdict_via == "tool" and r.llm_calls == 2
+    assert r.verdict.findings[0].evidence == ["T1"] and r.verdict.next_steps == ["Do not click the link", "Call DBS"]
+
+
+def test_strings_that_should_stay_strings_are_left_alone():
+    from agent.investigator import decode_stringified
+    schema = {"type": "object", "properties": {"query": {"type": "string"}, "tags": {"type": "array"},
+                                               "items": {"type": "array", "items": {"type": "object"}}}}
+    args = {"query": "[urgent] {DBS}", "tags": "not a list", "items": ['{"a": 1}'], "extra": "[1]"}
+    assert decode_stringified(args, schema) == {"query": "[urgent] {DBS}", "tags": "not a list", "items": [{"a": 1}],
+                                                "extra": "[1]"}
+
+
+def test_rejected_verdicts_are_logged_in_the_trace(tmp_path):
+    llm = ScriptedLLM([call("submit_verdict", risk="maybe"), submit("unsure")])
+    r = run_scamlens(DBS_SMS, cfg(tmp_path, "S3"), llm=llm)
+    errors = [e for e in load_trace(r.trace_path) if e["type"] == "error" and e["data"]["where"] == "submit_verdict"]
+    assert len(errors) == 1 and errors[0]["data"]["args"]["risk"] == "maybe"
+
+
 def test_text_reply_gets_nudged(tmp_path):
     llm = ScriptedLLM([text("I think this is a scam."), submit("unsure")])
     r = run_scamlens(DBS_SMS, cfg(tmp_path, "S3"), llm=llm)

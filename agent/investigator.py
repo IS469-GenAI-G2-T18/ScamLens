@@ -8,6 +8,7 @@
 Kept as a class so the reviewer can send the draft back and the SAME conversation
 continues (the agent remembers what it already checked).
 """
+import ast
 import json
 
 from pydantic import ValidationError
@@ -27,11 +28,38 @@ DEFAULT_NEXT_STEPS = [
 ]
 
 
+_JSON_TYPES = {"array": list, "object": dict}
+
+
+def decode_stringified(value, schema: dict | None):
+    """Some models (Llama 3.1 especially) send a list or object argument as a string: "findings": "[{...}]", even
+    Python-style "['a', 'b']". Decode it when the tool's schema says it should be a list or object, and only if
+    it decodes to that type, so real string arguments are never touched. Works on nested items too."""
+    schema = schema or {}
+    expected = _JSON_TYPES.get(schema.get("type"))
+    if expected and isinstance(value, str) and value.strip()[:1] in "[{":
+        for parse in (json.loads, ast.literal_eval):
+            try:
+                decoded = parse(value)
+            except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
+                continue
+            if isinstance(decoded, expected):
+                value = decoded
+                break
+    if isinstance(value, list):
+        return [decode_stringified(v, schema.get("items")) for v in value]
+    if isinstance(value, dict):
+        props = schema.get("properties", {})
+        return {k: decode_stringified(v, props.get(k)) for k, v in value.items()}
+    return value
+
+
 class Investigator:
     def __init__(self, llm, tools: ToolClient, cfg: AgentConfig, trace: Trace, prepared: Prepared):
         self.llm, self.tools, self.cfg, self.trace = llm, tools, cfg, trace
         self.tool_schemas = tools.openai_tools(exclude=cfg.disabled_tools) + [SUBMIT_VERDICT_TOOL]
         self.allowed = {s["function"]["name"] for s in self.tool_schemas}
+        self.parameters = {s["function"]["name"]: s["function"].get("parameters") for s in self.tool_schemas}
         self.calls_used = 0
         self.tools_used: list[str] = []
         self.text_replies = 0
@@ -130,6 +158,7 @@ class Investigator:
             except json.JSONDecodeError as e:
                 self._reply(tc.id, {"ok": False, "error": f"Arguments were not valid JSON ({e}). Try again."})
                 continue
+            args = decode_stringified(args, self.parameters.get(name) or {"type": "object"})
 
             if name == "submit_verdict":
                 if submitted_with_others:
@@ -141,7 +170,10 @@ class Investigator:
                     self.verdict_via = "tool"
                     self._reply(tc.id, {"ok": True, "status": "Verdict received."})
                 except ValidationError as e:
-                    self._reply(tc.id, {"ok": False, "error": f"Invalid verdict, fix and resubmit: {e.errors()[:3]}"})
+                    errors = e.errors(include_url=False)[:3]
+                    # Logged, so a model that keeps resubmitting the same broken verdict is visible in the trace.
+                    self.trace.log("error", where="submit_verdict", error="invalid verdict", details=errors, args=args)
+                    self._reply(tc.id, {"ok": False, "error": f"Invalid verdict, fix and resubmit: {errors}"})
                 continue
 
             cache_key = (name, json.dumps(args, sort_keys=True, ensure_ascii=False))
