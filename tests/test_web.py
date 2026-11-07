@@ -598,3 +598,33 @@ def test_deleting_the_served_model_explains_itself(client, state):
     response = client.post("/api/cluster/models/delete", json={"model": QWEN})
     assert response.status_code == 400 and "Stop the server first" in response.json()["detail"]
     assert not state.cluster.deletes()
+
+
+class SetupCluster(AliveCacheCluster):
+    def __init__(self, setup="failed", log="", **kwargs):
+        super().__init__(setup=setup, **kwargs)
+        self.log = log
+
+    def setup_log(self, lines=40):
+        return self.log
+
+
+def test_a_gated_model_failure_is_named_in_the_setup_status(client, state):
+    log = ("huggingface_hub.errors.GatedRepoError: 401 Client Error.\n\nCannot access gated repo for url "
+           "https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct/resolve/0e9e39f/.gitattributes.\n"
+           "Access to model meta-llama/Llama-3.1-8B-Instruct is restricted. You must have access to it.")
+    state.cluster = SetupCluster(log=log)
+    status = client.get("/api/cluster/setup").json()
+    assert status["gated"] is True and status["gated_model"] == "meta-llama/Llama-3.1-8B-Instruct"
+    state.cluster = SetupCluster(log="GatedRepoError: 401\nCannot access gated repo")  # name cut off the tail
+    status = client.get("/api/cluster/setup").json()
+    assert status["gated"] is True and status["gated_model"] is None
+    state.cluster = SetupCluster(log="pip: No space left on device")
+    assert client.get("/api/cluster/setup").json()["gated"] is False
+
+
+def test_setup_refuses_a_malformed_hf_token(client, state):
+    state.cluster = SetupCluster(setup="not_started")
+    response = client.post("/api/cluster/setup", json={"model": "meta-llama/Llama-3.1-8B-Instruct", "hf_token": "nope"})
+    assert response.status_code == 400 and "Hugging Face token" in response.json()["detail"]
+    assert not state.cluster.uploads

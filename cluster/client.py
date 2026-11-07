@@ -22,6 +22,7 @@ FINETUNE_JOB = "scamlens-finetune"
 SERVER_PORT = 8000
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}$")  # becomes a folder, a job setting and a model name
 MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
+HF_TOKEN_RE = re.compile(r"^hf_[A-Za-z0-9]{20,}$")
 GPU_RE = re.compile(r"^[a-z0-9_]+$")
 GPUS = ("a40", "l40s")  # see cluster/serve_llm.sbatch
 # Where setup_finetune.sh downloads base models. Left for the cluster's shell to fill in, like the scripts do.
@@ -377,13 +378,31 @@ class Cluster:
         for name in SCRIPTS:
             self.upload((Path(__file__).parent / name).read_bytes(), f"{self.workspace}/scripts/{name}")
 
-    def start_setup(self, model: str) -> None:
+    def save_hf_token(self, token: str) -> None:
+        """Saves a Hugging Face token where `hf auth login` would, so downloads of gated models (Llama) work.
+
+        The token goes over SFTP, never in a command: command lines on the shared login node show up in `ps`.
+        The file is created empty with mode 600 first, so the token is never readable by others.
+        """
+        if not HF_TOKEN_RE.match(token):
+            raise ClusterError("That doesn't look like a Hugging Face token. It starts with hf_.")
+        out = self.check('d="${HF_HOME:-$HOME/scratch/hf}"; mkdir -p "$d" && (umask 077 && : > "$d/token") '
+                         '&& echo "$d/token"').strip().splitlines()
+        if not out or not out[-1].endswith("/token"):
+            raise ClusterError("Couldn't create the Hugging Face token file on the cluster.")
+        self.upload(token.encode(), out[-1])
+
+    def start_setup(self, model: str, hf_token: str | None = None) -> None:
+        """Leaving hf_token out keeps whichever token is already saved on the cluster."""
+        model = _check_model(model)
+        if hf_token:
+            self.save_hf_token(hf_token)
         self.upload_scripts()
         q = shlex.quote
         log = f"{self.workspace}/logs/setup.log"
         # Only the nohup line goes in the background. Anything else in it would hold the SSH channel open until it ends.
         self.check(f"mkdir -p {q(self.workspace)}/logs && rm -f {q(self.workspace)}/setup.ok || exit 1\n"
-                   f"SCAMLENS_DIR={q(self.workspace)} MODEL={q(_check_model(model))} "
+                   f"SCAMLENS_DIR={q(self.workspace)} MODEL={q(model)} "
                    f"nohup bash {q(self.workspace)}/scripts/setup_finetune.sh > {q(log)} 2>&1 < /dev/null &")
 
     def setup_state(self) -> str:
