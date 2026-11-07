@@ -179,7 +179,7 @@ def _save(doc: dict) -> None:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     temporary = RESULTS_DIR / f".{doc['id']}.tmp"
     temporary.write_text(json.dumps(doc, ensure_ascii=False, indent=1))
-    temporary.rename(RESULTS_DIR / f"{doc['id']}.json")
+    temporary.replace(RESULTS_DIR / f"{doc['id']}.json")
 
 
 def new_comparison_id() -> str:

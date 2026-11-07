@@ -320,7 +320,7 @@ def test_unsafe_model_names_never_reach_the_shell(model):
 
 @pytest.mark.parametrize("script", ["finetune.sbatch", "serve_llm.sbatch", "setup_finetune.sh"])
 def test_shell_scripts_parse(script):
-    subprocess.run(["bash", "-n", str(ROOT / "cluster" / script)], check=True)
+    subprocess.run(["bash", "-n", script], cwd=ROOT / "cluster", check=True)
 
 
 def test_finetune_params_check_their_limits():
