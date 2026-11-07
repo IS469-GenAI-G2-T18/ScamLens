@@ -4,7 +4,7 @@
 set -euo pipefail
 
 : "${SCAMLENS_DIR:?}"
-MODEL="${MODEL:-Qwen/Qwen2.5-14B-Instruct}"
+MODEL="${MODEL:-Qwen/Qwen3-14B}"
 rm -f "$SCAMLENS_DIR/setup.ok"
 
 module load Python/3.12.8-GCCcore-13.3.0

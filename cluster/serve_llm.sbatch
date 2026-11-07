@@ -31,7 +31,7 @@ module load Python/3.12.8-GCCcore-13.3.0
 source ~/venvs/vllm/bin/activate
 export HF_HOME="${HF_HOME:-$HOME/scratch/hf}"   # model weights are big; keep them off your home quota
 # Download the model once on the login node first, then never go online from the GPU node:
-#   python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen2.5-14B-Instruct')"
+#   python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen3-14B')"
 export HF_HUB_OFFLINE=1
 # GPU nodes have no CUDA compiler (nvcc), so FlashInfer's sampler can't compile at startup
 # ("RuntimeError: Could not find nvcc"). Use PyTorch's sampler instead; no real speed difference here.
@@ -39,8 +39,8 @@ export VLLM_USE_FLASHINFER_SAMPLER=0
 : "${VLLM_API_KEY:?Set VLLM_API_KEY before sbatch, e.g. export VLLM_API_KEY=some-long-random-string}"
 
 # 14B needs ~30 GB of GPU memory, so it fits an L40S/A40 (48 GB) with room left for parallel requests.
-# On a 3090 (24 GB) use Qwen/Qwen2.5-14B-Instruct-AWQ or Qwen/Qwen2.5-7B-Instruct instead.
-MODEL="${MODEL:-Qwen/Qwen2.5-14B-Instruct}"
+# On a 3090 (24 GB) use Qwen/Qwen3-14B-AWQ or Qwen/Qwen3-8B instead.
+MODEL="${MODEL:-Qwen/Qwen3-14B}"
 
 # Set by the web app per model family (cluster/client.py, serve_profile). Qwen models use hermes.
 TOOL_PARSER="${TOOL_PARSER:-hermes}"

@@ -12,7 +12,7 @@ from cluster.client import GPUS, SERVER_PORT, connect
 from .state import AppState, get_state
 
 router = APIRouter(prefix="/api/cluster")
-DEFAULT_MODEL = "Qwen/Qwen2.5-14B-Instruct"
+DEFAULT_MODEL = "Qwen/Qwen3-14B"
 
 
 class Login(BaseModel):

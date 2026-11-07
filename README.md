@@ -121,7 +121,7 @@ ScamLens requires an OpenAI-compatible LLM endpoint that supports structured too
 > | Backend | Where it Runs | Model | Best For | Hardware Needed |
 > | :--- | :--- | :--- | :--- | :--- |
 > | **Option A (Local)** | Local laptop | `Qwen2.5-7B` | Quick development, testing logic, UI trials | Modern laptop (CPU/GPU) |
-> | **Option B (Cluster)** | SMU GPU Cluster | `Qwen2.5-14B-Instruct` | Official evaluation, benchmark scoring, final report | SMU Origami account + NVIDIA A40 |
+> | **Option B (Cluster)** | SMU GPU Cluster | `Qwen3-14B` | Official evaluation, benchmark scoring, final report | SMU Origami account + NVIDIA A40 |
 
 ```
                 ┌────────────────────────────────────────────────────────┐
@@ -170,7 +170,7 @@ ScamLens requires an OpenAI-compatible LLM endpoint that supports structured too
 
 #### Option B: Remote LLM on SMU GPU Cluster (origami + A40)
 
-*Use this option for official evaluations and benchmark scoring using `Qwen/Qwen2.5-14B-Instruct`.*
+*Use this option for official evaluations and benchmark scoring using `Qwen/Qwen3-14B`.*
 
 You can run the cluster server from the web app (recommended) or by hand. You only need one of the two.
 
@@ -209,7 +209,7 @@ pip install --upgrade pip && pip install vllm      # Takes ~10 minutes
 # 3. Pre-download model weights to scratch storage (~30 GB)
 # Note: Cluster compute nodes are offline; weights must be downloaded on login node first.
 export HF_HOME=~/scratch/hf && mkdir -p $HF_HOME
-python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen2.5-14B-Instruct')"
+python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen3-14B')"
 
 # 4. Generate an authentication key to protect your endpoint
 openssl rand -hex 16 > ~/.vllm_key
@@ -256,10 +256,10 @@ In your laptop's `.env` file:
 # Option B: SMU GPU cluster via SSH tunnel
 LLM_BASE_URL=http://localhost:8000/v1
 LLM_API_KEY=<PASTE_VALUE_FROM_~/.vllm_key>
-LLM_MODEL=Qwen/Qwen2.5-14B-Instruct
+LLM_MODEL=Qwen/Qwen3-14B
 LLM_TIMEOUT_S=120
-# Only for hybrid Qwen3 models such as Qwen/Qwen3-14B, to turn thinking off:
-# LLM_CHAT_TEMPLATE_KWARGS={"enable_thinking": false}
+# Qwen3-14B thinks by default; this turns it off. Drop it for non-Qwen3 models:
+LLM_CHAT_TEMPLATE_KWARGS={"enable_thinking": false}
 ```
 For a model family other than Qwen, also change `--tool-call-parser hermes` when you start vLLM, for example to `mistral`. The web app picks the parser for you.
 
