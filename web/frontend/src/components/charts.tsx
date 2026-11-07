@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 import {
-  Bar, BarChart, CartesianGrid, ErrorBar, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, BarChart, CartesianGrid, ErrorBar, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { Rate, ScamMetrics } from "../api";
 import { fixed, percent } from "./ui";
@@ -70,20 +70,30 @@ function Tip({ active, payload, label, format, labelPrefix, details }: {
 
 const axisProps = { tickLine: false, axisLine: { stroke: "var(--grid)" } };
 
+/** A dashed vertical line at x, such as an epoch boundary. A label is optional, and drawn above the plot. */
+export interface Marker { x: number; label?: string }
+
 /** One y-scale per chart. Measures on a different scale get their own chart. */
-export function Lines({ data, x, series, height = 240, format = (v) => fixed(v, 3), xPrefix = "Step ", logScale }: {
+export function Lines({ data, x, series, height = 240, format = (v) => fixed(v, 3), xPrefix = "Step ", logScale, markers = [] }: {
   data: Record<string, unknown>[]; x: string; series: (SeriesDef & { dots?: boolean })[]; height?: number;
-  format?: (v: number) => string; xPrefix?: string; logScale?: boolean;
+  format?: (v: number) => string; xPrefix?: string; logScale?: boolean; markers?: Marker[];
 }) {
+  const labelled = markers.some((m) => m.label);
   return (
     <>
       <Legend series={series} />
       <ResponsiveContainer width="100%" height={height}>
-        <LineChart data={data} margin={{ top: 6, right: 12, bottom: 0, left: 0 }}>
+        <LineChart data={data} margin={{ top: labelled ? 20 : 6, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--grid)" />
           <XAxis dataKey={x} type="number" domain={["dataMin", "dataMax"]} {...axisProps} allowDecimals={false} />
           <YAxis width={56} domain={["auto", "auto"]} scale={logScale ? "log" : "auto"} tickFormatter={format} tickLine={false} axisLine={false} />
           <Tooltip content={<Tip format={format} labelPrefix={xPrefix} />} cursor={{ stroke: "var(--text-3)", strokeWidth: 1 }} />
+          {markers.map((m) => (
+            <ReferenceLine
+              key={m.x} x={m.x} stroke="var(--text-3)" strokeDasharray="4 4" strokeWidth={1} ifOverflow="discard"
+              label={m.label ? { value: m.label, position: "top", fill: "var(--text-3)", fontSize: 11 } : undefined}
+            />
+          ))}
           {series.map((s) => (
             <Line
               key={s.key} dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={2} connectNulls isAnimationActive={false}

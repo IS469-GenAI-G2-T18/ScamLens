@@ -9,7 +9,8 @@ import pytest
 
 from cluster import client as client_module
 
-from cluster.client import Cluster, ClusterError, FinetuneParams, merge_metrics, node_for_tunnel, parse_jobs, parse_metrics
+from cluster.client import (Cluster, ClusterError, FinetuneParams, merge_metrics, model_folder, node_for_tunnel,
+                            parse_jobs, parse_metrics, parse_model_sizes)
 from cluster.dataset import CLASSIFIER_SYSTEM, count_overlap, prepare_dataset, prepare_test_set
 from cluster.finetune import cadence, encode_example, label_of, metrics_row, parse_args, parse_risk, split, total_steps
 
@@ -191,6 +192,86 @@ def test_cancel_only_touches_scamlens_jobs():
     with pytest.raises(ClusterError):
         c.cancel("102")
     assert not any(cmd.startswith("scancel") for cmd in c.commands)
+
+
+QWEN = "Qwen/Qwen2.5-14B-Instruct"
+CACHE = "Welcome to origami!\n29360128\tmodels--Qwen--Qwen2.5-14B-Instruct\n1024\tmodels--gpt2\n"
+
+
+class CacheCluster(FakeCluster):
+    """FakeCluster with a model cache, a setup state, a server log and saved run settings."""
+
+    def __init__(self, cache=CACHE, setup="ready", serve_head="", params=None, **kwargs):
+        super().__init__(**kwargs)
+        self.cache, self.setup, self.serve_head, self.params = cache, setup, serve_head, params or {}
+
+    def run(self, command, timeout=60):
+        if "du -sk" in command:
+            self.commands.append(command)
+            return 0, self.cache, ""
+        if "setup.ok" in command:
+            return 0, self.setup + "\n", ""
+        if command.startswith("head "):
+            return 0, self.serve_head, ""
+        return super().run(command, timeout)
+
+    def run_params(self, name):
+        return self.params.get(name)
+
+    def deletes(self):
+        return [cmd for cmd in self.commands if "rm -rf" in cmd]
+
+
+def test_model_cache_folders_map_to_model_ids():
+    assert parse_model_sizes(CACHE) == {QWEN: 29360128 * 1024, "gpt2": 1024 * 1024}
+    assert model_folder(QWEN) == "models--Qwen--Qwen2.5-14B-Instruct"
+    assert "/" not in model_folder("a/../../etc")
+
+
+def test_downloaded_models_show_size_adapters_and_the_served_one():
+    c = CacheCluster(jobs="7|scamlens-llm|RUNNING|1:00|8:00:00|avenue|avenue\n", serve_head="Node: avenue  Model: gpt2\n",
+                     adapters={"v1": {"base_model": QWEN}, "v2": {"base_model": "other/model"}})
+    models = c.downloaded_models()
+    assert [m["id"] for m in models] == ["gpt2", QWEN]
+    assert models[1]["adapters"] == ["v1"] and not models[1]["serving"] and models[0]["serving"]
+
+
+def test_delete_model_removes_its_cache_folder_and_reports_the_space():
+    c = CacheCluster()
+    assert c.delete_model(QWEN) == 29360128 * 1024
+    assert c.deletes() == ['cd "${HF_HOME:-$HOME/scratch/hf}/hub" && rm -rf -- models--Qwen--Qwen2.5-14B-Instruct '
+                           ".locks/models--Qwen--Qwen2.5-14B-Instruct"]
+
+
+@pytest.mark.parametrize("kwargs, message", [
+    ({"setup": "running"}, "Setup is running"),
+    ({"jobs": "7|scamlens-llm|RUNNING|1:00|8:00:00|avenue|avenue\n", "serve_head": f"Model: {QWEN}\n"}, "uses"),
+    ({"jobs": "7|scamlens-llm|PENDING|0:00|8:00:00||(Priority)\n"}, "may use"),
+    ({"jobs": "9|scamlens-finetune-v1|RUNNING|1:00|8:00:00|avenue|avenue\n", "params": {"v1": {"model": QWEN}}}, "trains on"),
+    ({"jobs": "9|scamlens-finetune-v1|RUNNING|1:00|8:00:00|avenue|avenue\n"}, "may train on"),
+    ({"cache": "1024\tmodels--gpt2\n"}, "not downloaded"),
+])
+def test_delete_model_is_refused_while_it_may_be_in_use(kwargs, message):
+    c = CacheCluster(**kwargs)
+    with pytest.raises(ClusterError, match=message):
+        c.delete_model(QWEN)
+    assert not c.deletes()
+
+
+def test_delete_model_allows_one_the_server_and_runs_dont_use():
+    c = CacheCluster(jobs="7|scamlens-llm|RUNNING|1:00|8:00:00|avenue|avenue\n"
+                          "9|scamlens-finetune-v1|RUNNING|1:00|8:00:00|avenue|avenue\n",
+                     serve_head="Model: gpt2\n", params={"v1": {"model": "gpt2"}})
+    c.delete_model(QWEN)
+    assert len(c.deletes()) == 1
+
+
+@pytest.mark.parametrize("model", ["$(id)", "a b", "x;rm -rf ~", "../evil", ""])
+def test_unsafe_model_names_never_reach_the_shell(model):
+    c = CacheCluster()
+    with pytest.raises(ClusterError):
+        c.delete_model(model)
+    assert not c.commands
 
 
 @pytest.mark.parametrize("script", ["finetune.sbatch", "serve_llm.sbatch", "setup_finetune.sh"])

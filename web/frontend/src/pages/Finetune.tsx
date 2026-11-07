@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { get, MetricRow, post, postFile, Run, Status } from "../api";
-import { ChartCard, Lines, seriesColor } from "../components/charts";
+import { ChartCard, Lines, Marker, seriesColor } from "../components/charts";
 import { ErrorNote, fixed, Log, Note, useAction, usePoll, Warnings } from "../components/ui";
 
 interface Options {
@@ -193,6 +193,24 @@ export function useLiveMetrics(name: string | null, active: boolean) {
   return { rows, ended, problem };
 }
 
+/**
+ * The step where each full epoch ends, up to the latest logged step, so the lines appear as training reaches them.
+ * Steps per epoch come from the trainer's total steps and the run's epochs, or else from a logged epoch fraction.
+ * The end of the last epoch is the end of training, so it gets no line.
+ */
+function epochMarkers(rows: MetricRow[], epochs?: number): Marker[] {
+  const total = Math.max(0, ...rows.map((r) => r.total_steps ?? 0));
+  const latest = [...rows].reverse().find((r) => (r.epoch ?? 0) > 0);
+  const perEpoch = epochs && epochs > 0 && total ? total / epochs : latest ? latest.step / latest.epoch! : 0;
+  const reached = Math.max(0, ...rows.map((r) => r.step));
+  const end = Math.min(reached, total || reached);
+  const out: Marker[] = [];
+  if (perEpoch < 1) return out;
+  for (let k = 1; k * perEpoch < end - 0.5; k++) out.push({ x: Math.round(k * perEpoch), label: `Epoch ${k}` });
+  // Too many labels would overlap, so many epochs get unlabelled lines.
+  return out.length > 8 ? out.map(({ x }) => ({ x })) : out;
+}
+
 const clock = (seconds: number) => {
   if (seconds >= 3600) return `${Math.floor(seconds / 3600)}h ${Math.round((seconds % 3600) / 60)}m`;
   return seconds >= 60 ? `${Math.round(seconds / 60)}m` : `${Math.round(seconds)}s`;
@@ -239,6 +257,8 @@ function RunDetail({ run, active, onCancelled }: { run: Run; active: boolean; on
     return [...byStep.values()].sort((a, b) => a.step - b.step);
   }, [rows]);
   const live = run.job && !ended;
+  const epochs = Number(run.params?.epochs) || undefined;
+  const markers = useMemo(() => epochMarkers(rows, epochs), [rows, epochs]);
 
   return (
     <div className="stack">
@@ -262,7 +282,7 @@ function RunDetail({ run, active, onCancelled }: { run: Run; active: boolean; on
       {rows.length > 0 && (
         <>
           <ChartCard
-            title="Loss" sub={`${training.length} training points, ${rows.length - training.length} validation points. Validation loss rising while training loss falls means overfitting.`}
+            title="Loss" sub={`${training.length} training points, ${rows.length - training.length} validation points. Validation loss rising while training loss falls means overfitting.${markers.length ? " Dashed lines mark the end of each epoch." : ""}`}
             table={
               <table className="data">
                 <thead><tr><th className="num">Step</th><th className="num">Training loss</th><th className="num">Validation loss</th></tr></thead>
@@ -273,14 +293,14 @@ function RunDetail({ run, active, onCancelled }: { run: Run; active: boolean; on
             <Lines data={lossRows} x="step" height={280} series={[
               { key: "loss", label: "Training loss", color: seriesColor(0) },
               { key: "val_loss", label: "Validation loss", color: seriesColor(1), dots: true },
-            ]} />
+            ]} markers={markers} />
           </ChartCard>
           <div className="grid-2">
             <ChartCard title="Learning rate" sub="Follows the warmup and scheduler you chose.">
-              <Lines data={training as unknown as Record<string, unknown>[]} x="step" height={170} format={(v) => v.toExponential(1)} series={[{ key: "learning_rate", label: "Learning rate", color: seriesColor(0) }]} />
+              <Lines data={training as unknown as Record<string, unknown>[]} x="step" height={170} format={(v) => v.toExponential(1)} series={[{ key: "learning_rate", label: "Learning rate", color: seriesColor(0) }]} markers={markers.map(({ x }) => ({ x }))} />
             </ChartCard>
             <ChartCard title="Gradient norm" sub="Sudden spikes suggest the learning rate is too high.">
-              <Lines data={training as unknown as Record<string, unknown>[]} x="step" height={170} format={(v) => fixed(v, 2)} series={[{ key: "grad_norm", label: "Gradient norm", color: seriesColor(0) }]} />
+              <Lines data={training as unknown as Record<string, unknown>[]} x="step" height={170} format={(v) => fixed(v, 2)} series={[{ key: "grad_norm", label: "Gradient norm", color: seriesColor(0) }]} markers={markers.map(({ x }) => ({ x }))} />
             </ChartCard>
           </div>
         </>

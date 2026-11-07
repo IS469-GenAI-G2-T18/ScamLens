@@ -1,10 +1,16 @@
 import { CheckCircle, XCircle } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, get, Models, post, ServerState, Status } from "../api";
 import { ErrorNote, Log, Note, Segmented, useAction, usePoll } from "../components/ui";
 
 interface Defaults { host: string; user: string; key_path: string; model: string; gpus: string[]; local_port: number }
 interface ServerInfo extends ServerState { adapters: Record<string, { base_model?: string }>; local_port: number }
+interface CachedModel { id: string; size_bytes: number; serving: boolean; adapters: string[] }
+
+function formatBytes(bytes: number) {
+  const gb = bytes / 1024 ** 3;
+  return gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`;
+}
 
 function Login({ defaults, dropped, refresh }: { defaults: Defaults | null; dropped: boolean; refresh: () => Promise<void> }) {
   const [host, setHost] = useState("");
@@ -80,11 +86,16 @@ function Login({ defaults, dropped, refresh }: { defaults: Defaults | null; drop
   );
 }
 
-function Setup({ active, defaults }: { active: boolean; defaults: Defaults | null }) {
+function Setup({ active, defaults, onFinished }: { active: boolean; defaults: Defaults | null; onFinished: () => void }) {
   const [info, setInfo] = useState<{ state: string; log: string } | null>(null);
   const [model, setModel] = useState("");
   const { busy, error, setError, run } = useAction();
-  const load = () => get<{ state: string; log: string }>("/api/cluster/setup").then(setInfo).catch((e) => setError(e.message));
+  const previous = useRef<string | undefined>(undefined);
+  const load = () => get<{ state: string; log: string }>("/api/cluster/setup").then((s) => {
+    if (previous.current === "running" && s.state !== "running") onFinished();
+    previous.current = s.state;
+    setInfo(s);
+  }).catch((e) => setError(e.message));
   usePoll(load, 5000, active);
   useEffect(() => { if (defaults) setModel(defaults.model); }, [defaults]);
 
@@ -221,10 +232,83 @@ function Server({ active, defaults, models, refresh }: { active: boolean; defaul
   );
 }
 
+function DownloadedModels({ active, version }: { active: boolean; version: number }) {
+  const [models, setModels] = useState<CachedModel[] | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState<{ model: string; freed: number } | null>(null);
+  const { busy, error, run } = useAction();
+  const load = () => run(async () => setModels(await get<CachedModel[]>("/api/cluster/models")));
+  useEffect(() => { if (active) load(); }, [active, version]);
+
+  const remove = (id: string) => run(async () => {
+    const out = await post<{ deleted: string; freed_bytes: number }>("/api/cluster/models/delete", { model: id });
+    setConfirming(null);
+    setDeleted({ model: out.deleted, freed: out.freed_bytes });
+    setModels(await get<CachedModel[]>("/api/cluster/models"));
+  });
+  const total = (models ?? []).reduce((sum, m) => sum + m.size_bytes, 0);
+
+  return (
+    <div className="card stack-sm">
+      <div className="row spread">
+        <h2>Downloaded models</h2>
+        <button className="btn small" disabled={busy} onClick={load}>{busy && !confirming ? "Checking..." : "Refresh"}</button>
+      </div>
+      <p className="small muted">
+        Base models in the cluster's Hugging Face cache (<code>~/scratch/hf/hub</code>). Delete ones you no longer need to free disk space. To download another, enter it in <b>Set up</b> and run setup again.
+      </p>
+      {deleted && <Note kind="good">Deleted <code>{deleted.model}</code> and freed {formatBytes(deleted.freed)}.</Note>}
+      <ErrorNote error={error} />
+      {models === null && !error && <p className="small muted">Loading...</p>}
+      {models?.length === 0 && <Note>No models are downloaded yet. Run setup to download one.</Note>}
+      {!!models?.length && (
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
+              <tr><th>Model</th><th className="num">Size</th><th>Fine-tuned on it</th><th></th></tr>
+            </thead>
+            <tbody>
+              {models.map((m) => (
+                <tr key={m.id}>
+                  <td><code>{m.id}</code> {m.serving && <span className="badge good">serving</span>}</td>
+                  <td className="num">{formatBytes(m.size_bytes)}</td>
+                  <td>{m.adapters.length ? m.adapters.join(", ") : <span className="muted">None</span>}</td>
+                  <td>
+                    {confirming !== m.id && (
+                      <button className="btn small danger" disabled={busy || m.serving} title={m.serving ? "Stop the server before deleting this model." : undefined}
+                        onClick={() => { setConfirming(m.id); setDeleted(null); }}>Delete</button>
+                    )}
+                    {confirming === m.id && (
+                      <div className="stack-sm">
+                        <span className="small">Delete {formatBytes(m.size_bytes)} from the cluster? Using it again means downloading it again.</span>
+                        {m.adapters.length > 0 && (
+                          <Note kind="warning">{m.adapters.join(", ")} {m.adapters.length === 1 ? "was" : "were"} trained on this model and can't be served until it is downloaded again. The fine-tuned files are kept.</Note>
+                        )}
+                        <div className="row">
+                          <button className="btn small danger" disabled={busy} onClick={() => remove(m.id)}>{busy ? "Deleting..." : "Yes, delete"}</button>
+                          <button className="btn small" disabled={busy} onClick={() => setConfirming(null)}>Cancel</button>
+                        </div>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            {models.length > 1 && (
+              <tfoot><tr><td className="small muted">Total</td><td className="num small">{formatBytes(total)}</td><td colSpan={2}></td></tr></tfoot>
+            )}
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ClusterPage({ active, status, models, refresh }: { active: boolean; status: Status | null; models: Models | null; refresh: () => Promise<void> }) {
   const [defaults, setDefaults] = useState<Defaults | null>(null);
   useEffect(() => { get<Defaults>("/api/cluster/defaults").then(setDefaults).catch(() => {}); }, []);
   const { run, error } = useAction();
+  const [modelsVersion, setModelsVersion] = useState(0);
   const connected = status?.cluster.connected;
 
   return (
@@ -238,9 +322,10 @@ export default function ClusterPage({ active, status, models, refresh }: { activ
           </div>
           <ErrorNote error={error} />
           <div className="grid-2">
-            <Setup active={active} defaults={defaults} />
+            <Setup active={active} defaults={defaults} onFinished={() => setModelsVersion((v) => v + 1)} />
             <Server active={active} defaults={defaults} models={models} refresh={refresh} />
           </div>
+          <DownloadedModels active={active} version={modelsVersion} />
         </>
       )}
     </div>
