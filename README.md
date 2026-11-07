@@ -414,6 +414,24 @@ cd mcp && ../.venv/bin/python eval_advisories.py && cd ..
 
 # Retrain quick_score on mcp/data/training/ (overwrites linear_model.json; add --output <path> to save elsewhere)
 .venv/bin/python scripts/train_quick_score.py
+`
+
+#### 6. Run Agent Evaluation Scorecard (Member 4)
+
+Run the full five-dimension Agent Evaluation Scorecard (Task Success, Tool-Call Accuracy, Step Efficiency, Cost & Latency, and Robustness) with 95% Wilson confidence intervals:
+
+`ash
+# Evaluate System S4 on the benchmark dataset
+.venv/bin/python scripts/evaluate_agent.py --file data/sample_messages.jsonl --system S4
+
+# Run ablation comparison on System S3 (bare agent without guardrails/reviewer)
+.venv/bin/python scripts/evaluate_agent.py --system S3 --output results/eval_S3.json
+
+# Run multi-repeat consistency & robustness check (3 runs per message)
+.venv/bin/python scripts/evaluate_agent.py --repeats 3 --system S4
+
+# Run side-by-side comparative evaluation (e.g. S3 vs S4 vs S4 without RAG)
+.venv/bin/python scripts/compare_systems.py --systems S3,S4,S4_no_rag --output results/comparison.md
 ```
 
 ---
@@ -593,4 +611,4 @@ When you open the project in Claude Code (VS Code or terminal), approve the serv
 | **Member 1** | Agent Lead | Agent loop, reviewer self-correction, guardrails, demo UI, trace logging | `agent/`, `mock_tools/`, `web/` |
 | **Member 2** | Tools Lead | MCP server architecture, URL forensics, WHOIS lookup, SPF/DKIM parser | `mcp/server.py`, `mcp/scamlens_tools/` |
 | **Member 3** | Models & Red-Team Lead | Advisory search (RAG), `quick_score` classifier and training, S1/S2 baselines, QLoRA fine-tuning. Planned: adversary jailbreak suite | `mcp/scamlens_tools/advisories.py`, `mcp/scamlens_tools/quick_score.py`, `scripts/train_quick_score.py`, `mcp/eval_advisories.py` |
-| **Member 4** | Evaluation Lead | Benchmark curation, evaluation harness, automated LLM judge, metrics | Not in this repository yet |
+| **Member 4** | Evaluation Lead | Benchmark curation, evaluation harness, agent evaluation scorecard, ablation metrics | `agent/scorecard.py`, `scripts/evaluate_agent.py`, `tests/test_scorecard.py` |
