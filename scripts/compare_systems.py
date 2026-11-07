@@ -105,17 +105,42 @@ def main():
     print(f"Systems : {', '.join(system_keys)}\n")
 
     scorecards: dict[str, AgentScorecard] = {}
-    timestamp = time.strftime("%H%M%S")
+    timestamp = time.strftime("%Y%m%d-%H%M%S")
+    comparison_id = f"cli-compare-{timestamp}"
+    web_doc_runs = []
+    models_used = []
 
     for sys_name in system_keys:
         group = f"compare/{sys_name}-{timestamp}"
         cfg = CONFIG_PRESETS[sys_name](group)
+        if cfg.model not in models_used:
+            models_used.append(cfg.model)
         print(f"{BOLD}--> Running {sys_name}...{RESET}")
 
         runs = []
 
-        def on_res(i, m, r):
+        def on_res(i, m, r, sys_name=sys_name, cfg=cfg):
             runs.append(r)
+            web_doc_runs.append({
+                "message_id": m.get("id"),
+                "model": cfg.model,
+                "system": sys_name,
+                "repeat": 1,
+                "risk": r.verdict.risk,
+                "error": r.error,
+                "run_id": r.run_id,
+                "findings": len(r.verdict.findings),
+                "tool_calls": r.tool_calls,
+                "tools_used": r.tools_used,
+                "llm_calls": r.llm_calls,
+                "prompt_tokens": r.prompt_tokens,
+                "completion_tokens": r.completion_tokens,
+                "latency_s": r.latency_s,
+                "review_rounds": r.review_rounds,
+                "review_approved": r.review_approved,
+                "injection_detected": r.injection_detected,
+                "verdict_via": r.verdict_via,
+            })
             ok = (r.verdict.risk == "likely_scam") == (m.get("label") == "scam")
             mark = f"{GREEN}✓{RESET}" if ok else f"{RED}✗{RESET}"
             print(f"    {mark} [{i+1:2d}/{len(messages):2d}] {m.get('id', '?'):<5} verdict={r.verdict.risk:<14} tools={len(r.tools_used)} steps={r.llm_calls}")
@@ -125,6 +150,29 @@ def main():
         sc = calculate_scorecard(runs=runs, messages=messages, system_name=sys_name, model_name=cfg.model)
         scorecards[sys_name] = sc
         print()
+
+    # Automatically save to results/comparisons/ so it appears in the Web App's Evaluate page!
+    web_doc = {
+        "id": comparison_id,
+        "status": "done",
+        "created": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "error": None,
+        "test_set": {"name": f"Evaluation ({len(messages)} messages)", "messages": len(messages)},
+        "config": {
+            "models": models_used,
+            "systems": system_keys,
+            "repeats": 1,
+            "disabled_tools": [],
+            "tool_mode": "mock",
+        },
+        "warnings": [],
+        "messages": messages,
+        "runs": web_doc_runs,
+    }
+    web_comp_path = ROOT / "results" / "comparisons" / f"{comparison_id}.json"
+    web_comp_path.parent.mkdir(parents=True, exist_ok=True)
+    web_comp_path.write_text(json.dumps(web_doc, indent=2), encoding="utf-8")
+    print(f"{GREEN}✓ Synced to Web App:{RESET} open http://127.0.0.1:8600 and view under 'Saved comparisons'.")
 
     table_md = format_side_by_side_table(scorecards)
     print("\n" + table_md + "\n")
