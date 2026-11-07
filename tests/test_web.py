@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from agent import run_batch, run_scamlens
 from cluster.client import FinetuneParams, UnknownHostKey
 from tests.fake_llm import ScriptedLLM, call, submit, text
-from tests.test_cluster import FakeCluster
+from tests.test_cluster import QWEN, CacheCluster, FakeCluster
 from web import comparison, routes_cluster, routes_investigate
 from web.comparison import cell_metrics, quick_classification_metrics, scam_metrics, wilson, with_metrics
 from web.server import HOST, create_app
@@ -469,3 +469,27 @@ def test_server_status_follows_the_job(client, state):
     cluster.queue = ""
     state.forget_status()
     assert client.get("/api/status").json()["server"]["state"] == "stopped"
+
+
+# ---- downloaded models -----------------------------------------------------------------
+
+class AliveCacheCluster(CacheCluster):
+    alive = True
+    user, host = "me", "origami"
+
+    def close(self):
+        pass
+
+
+def test_models_are_listed_and_deleted(client, state):
+    state.cluster = AliveCacheCluster()
+    assert [m["id"] for m in client.get("/api/cluster/models").json()] == ["gpt2", QWEN]
+    response = client.post("/api/cluster/models/delete", json={"model": QWEN})
+    assert response.json() == {"deleted": QWEN, "freed_bytes": 29360128 * 1024}
+
+
+def test_deleting_the_served_model_explains_itself(client, state):
+    state.cluster = AliveCacheCluster(jobs="7|scamlens-llm|RUNNING|1:00|8:00:00|avenue|avenue\n", serve_head=f"Model: {QWEN}\n")
+    response = client.post("/api/cluster/models/delete", json={"model": QWEN})
+    assert response.status_code == 400 and "Stop the server first" in response.json()["detail"]
+    assert not state.cluster.deletes()

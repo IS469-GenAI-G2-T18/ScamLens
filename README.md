@@ -182,6 +182,7 @@ The web app does Phases B.1 to B.5 for you over SSH, and can also fine-tune the 
 3. **Serve:** click **Start server**. The job waits for a GPU, then takes a few minutes to load the model. The app opens the tunnel itself, so stop any manual tunnel on the same local port. Use **Test tool calling** to check the model before relying on it.
 4. **Switch:** pick the model in the header. Each investigation uses the selected model, and the trace records which one.
 5. **Fine-tune (optional):** on the **Fine-tune** page, upload a `.jsonl` or `.csv` file, pick a preset or adjust the settings, and start training. Results go to `~/scratch/scamlens`. To serve a finished model, tick it on the Cluster page and click **Restart server with this list**.
+6. **Free disk space (optional):** **Downloaded models** on the Cluster page lists the base models in `~/scratch/hf/hub` with their size. Click **Delete** to remove one you no longer need. Deletion is refused while setup is running or while the server or a training run uses the model. To switch models, delete the old one, then enter the new one in **Set up** and run setup again.
 
 Dataset formats, one example per line:
 ```json

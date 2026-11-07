@@ -24,6 +24,8 @@ NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}$")  # becomes a folder, a job s
 MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 GPU_RE = re.compile(r"^[a-z0-9_]+$")
 GPUS = ("a40", "l40s")  # see cluster/serve_llm.sbatch
+# Where setup_finetune.sh downloads base models. Left for the cluster's shell to fill in, like the scripts do.
+HF_HUB = '"${HF_HOME:-$HOME/scratch/hf}/hub"'
 SCHEDULERS = ("linear", "cosine", "constant", "constant_with_warmup")
 MAX_LORA_RANK = 64      # must match --max-lora-rank in serve_llm.sbatch, or vLLM refuses the adapter
 # field -> (lowest, highest). The API sends this table to the form, so both check the same limits.
@@ -136,6 +138,22 @@ def merge_metrics(rows: list[dict]) -> list[dict]:
     """A resumed job logs the same steps again, so the latest training and validation entry for each step wins."""
     latest = {(row["step"], "val_loss" in row): row for row in rows}
     return [latest[key] for key in sorted(latest)]
+
+
+def model_folder(model: str) -> str:
+    """A model's folder in the Hugging Face cache: 'Qwen/Qwen2.5-7B' -> 'models--Qwen--Qwen2.5-7B'. Never contains a /."""
+    return "models--" + _check_model(model).replace("/", "--")
+
+
+def parse_model_sizes(du_output: str) -> dict[str, int]:
+    """Model id -> bytes, from `du -sk` of the cache's model folders. Login scripts may print extra lines."""
+    sizes = {}
+    for line in du_output.splitlines():
+        parts = line.strip().split("\t")
+        if len(parts) == 2 and parts[0].isdigit() and parts[1].startswith("models--"):
+            # The Hub forbids -- in names, so every -- in a folder name stands for a /.
+            sizes[parts[1].removeprefix("models--").replace("--", "/")] = int(parts[0]) * 1024
+    return sizes
 
 
 def _check_name(name: str) -> str:
@@ -354,6 +372,50 @@ class Cluster:
     def setup_log(self, lines: int = 40) -> str:
         return self.tail(f"{self.workspace}/logs/setup.log", lines)
 
+    # ---- downloaded base models ------------------------------------------------------
+
+    def _model_sizes(self) -> dict[str, int]:
+        return parse_model_sizes(self.check(
+            f'cd {HF_HUB} 2>/dev/null || exit 0; shopt -s nullglob; set -- models--*; [ $# -eq 0 ] || du -sk -- "$@"',
+            timeout=120))
+
+    def downloaded_models(self) -> list[dict]:
+        """Base models in the cluster's Hugging Face cache, with their size, adapters trained on them, and if served."""
+        sizes, adapters = self._model_sizes(), self.adapters()
+        job = self.serve_job()
+        serving = self._served_model(job) if job else None
+        return [{"id": model, "size_bytes": size, "serving": model == serving,
+                 "adapters": sorted(n for n, meta in adapters.items() if meta.get("base_model") == model)}
+                for model, size in sorted(sizes.items(), key=lambda item: item[0].lower())]
+
+    def delete_model(self, model: str) -> int:
+        """Delete a downloaded base model from the cache, and return the bytes freed.
+
+        Refused while something may be using it: setup (which may be downloading it), the LLM server or a training run.
+        When it can't tell which model a job uses, it refuses too.
+        """
+        folder = model_folder(model)
+        if self.setup_state() == "running":
+            raise ClusterError("Setup is running and may be downloading this model. Wait until it finishes.")
+        for job in self.jobs():
+            if job.name == SERVE_JOB:
+                served = self._served_model(job)
+                if served is None or served == model:
+                    raise ClusterError(f"The LLM server (job {job.id}) {'uses' if served else 'may use'} {model}. "
+                                       "Stop the server first.")
+            elif job.name.startswith(f"{FINETUNE_JOB}-"):
+                name = job.name.removeprefix(f"{FINETUNE_JOB}-")
+                trained_on = (self.run_params(name) or {}).get("model") if NAME_RE.match(name) else None
+                if trained_on is None or trained_on == model:
+                    raise ClusterError(f"Fine-tuning run {name!r} (job {job.id}) {'trains on' if trained_on else 'may train on'} "
+                                       f"{model}. Wait for it to finish or cancel it first.")
+        size = self._model_sizes().get(model)
+        if size is None:
+            raise ClusterError(f"{model} is not downloaded on the cluster.")
+        q = shlex.quote
+        self.check(f"cd {HF_HUB} && rm -rf -- {q(folder)} {q('.locks/' + folder)}", timeout=300)
+        return size
+
     # ---- jobs --------------------------------------------------------------------------
 
     def jobs(self) -> list[Job]:
@@ -492,8 +554,17 @@ class Cluster:
                          f"cd {q(self.workspace)} && env {env} sbatch --parsable {flags} {script}")
         return out.strip().splitlines()[-1].split(";")[0]
 
+    def _serve_log_path(self, job_id: str) -> str:
+        return f"{self.workspace}/logs/serve-{re.sub(r'[^0-9_]', '', job_id)}.log"
+
     def serve_log(self, job_id: str, lines: int = 40) -> str:
-        return self.tail(f"{self.workspace}/logs/serve-{re.sub(r'[^0-9_]', '', job_id)}.log", lines)
+        return self.tail(self._serve_log_path(job_id), lines)
+
+    def _served_model(self, job: Job) -> str | None:
+        """The base model this server job runs, from the first lines of its log. None until the job has started."""
+        head = self.run(f"head -n 20 {shlex.quote(self._serve_log_path(job.id))}")[1]
+        found = re.search(r"\bModel: (\S+)", head)  # printed by serve_llm.sbatch
+        return found.group(1) if found else None
 
     def api_key(self) -> str:
         """The key the vLLM job was started with, for this app's requests. Kept in memory only."""

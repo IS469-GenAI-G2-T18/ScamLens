@@ -41,6 +41,10 @@ class ToolTest(BaseModel):
     model: str
 
 
+class ModelDelete(BaseModel):
+    model: str = Field(min_length=1)
+
+
 @router.get("/defaults")
 def defaults():
     return {"host": os.getenv("CLUSTER_HOST", ""), "user": os.getenv("CLUSTER_USER", ""),
@@ -76,6 +80,18 @@ def setup_status(state: AppState = Depends(get_state)):
 def run_setup(body: Setup, state: AppState = Depends(get_state)):
     state.require_cluster().start_setup(body.model.strip())
     return {"state": "running"}
+
+
+@router.get("/models")
+def downloaded_models(state: AppState = Depends(get_state)):
+    """Base models downloaded to the cluster, so unused ones can be deleted to free disk space."""
+    return state.require_cluster().downloaded_models()
+
+
+@router.post("/models/delete")
+def delete_model(body: ModelDelete, state: AppState = Depends(get_state)):
+    model = body.model.strip()
+    return {"deleted": model, "freed_bytes": state.require_cluster().delete_model(model)}
 
 
 @router.get("/server")
