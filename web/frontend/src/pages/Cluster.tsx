@@ -278,9 +278,6 @@ function DownloadedModels({ active, version }: { active: boolean; version: numbe
         <h2>Downloaded models</h2>
         <button className="btn small" disabled={busy} onClick={load}>{busy && !confirming ? "Checking..." : "Refresh"}</button>
       </div>
-      <p className="small muted">
-        Base models in the cluster's Hugging Face cache (<code>~/scratch/hf/hub</code>). Delete ones you no longer need to free disk space. To download another, enter it in <b>Set up</b> and run setup again.
-      </p>
       {deleted && <Note kind="good">Deleted <code>{deleted.model}</code> and freed {formatBytes(deleted.freed)}.</Note>}
       <ErrorNote error={error} />
       {models === null && !error && <p className="small muted">Loading...</p>}

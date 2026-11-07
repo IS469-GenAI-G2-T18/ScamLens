@@ -52,7 +52,6 @@ function QuickClassification({ runs, active }: { runs: Run[]; active: boolean })
     <div className="stack">
       <div className="card stack-sm">
         <h2>Quick classification</h2>
-        <p className="small muted">The GPU job scores held-out labelled rows with the adapter on and off, so both models see identical rows. It tests classification only, not investigating with tools.</p>
         {finished.length === 0 ? <p className="small muted">No finished runs yet. Connect on the Cluster page if you expected some.</p> : (
           <label className="field field-narrow">Training run
             <select value={chosen} onChange={(e) => setName(e.target.value)}>{finished.map((r) => <option key={r.name}>{r.name}</option>)}</select>
@@ -240,10 +239,7 @@ function StartComparison({ models, tools, running, onStarted }: { models: Models
 
   return (
     <div className="card stack">
-      <div className="stack-xs">
-        <h2>Full agent comparison</h2>
-        <p className="small muted">Runs messages through the real agent with each model you choose, so you can compare how they investigate, not only how they classify. The LLM server must be running.</p>
-      </div>
+      <h2>Full agent comparison</h2>
       <div className="stack-sm">
         <div className="row">
           <span className="small muted">Messages to compare</span>
