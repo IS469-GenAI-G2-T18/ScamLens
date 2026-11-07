@@ -22,16 +22,25 @@ EVAL_MAX_ROWS = 200       # generating answers is much slower than training step
 EVAL_BATCH_SIZE = 8
 
 
+def template_options(tokenizer) -> dict:
+    """Thinking off for templates that have the switch (hybrid Qwen3), matching how the web app serves them.
+
+    Other templates get nothing, because some tokenizers refuse options they don't know.
+    """
+    return {"enable_thinking": False} if "enable_thinking" in str(getattr(tokenizer, "chat_template", None) or "") else {}
+
+
 def encode_example(tokenizer, example: dict, max_length: int) -> dict | None:
     """Tokenise one chat. Only assistant turns get labels, because those are what the model should learn to write.
 
     Returns None if truncation removed every assistant turn.
     """
     messages, tools = example["messages"], example.get("tools")
+    options = template_options(tokenizer)
 
     def render(upto: int, generation_prompt: bool = False) -> str:
         return tokenizer.apply_chat_template(messages[:upto], tools=tools, tokenize=False,
-                                             add_generation_prompt=generation_prompt)
+                                             add_generation_prompt=generation_prompt, **options)
 
     full = render(len(messages))
     spans = []
@@ -137,7 +146,8 @@ def generate_risks(model, tokenizer, examples: list[dict]) -> list[str]:
     pad = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
     replies = []
     for start in range(0, len(examples), EVAL_BATCH_SIZE):
-        prompts = [tokenizer.apply_chat_template(e["messages"][:-1], tokenize=False, add_generation_prompt=True)
+        prompts = [tokenizer.apply_chat_template(e["messages"][:-1], tokenize=False, add_generation_prompt=True,
+                                                 **template_options(tokenizer))
                    for e in examples[start:start + EVAL_BATCH_SIZE]]
         enc = tokenizer(prompts, return_tensors="pt", padding=True, add_special_tokens=False).to(model.device)
         with torch.no_grad():

@@ -31,4 +31,6 @@ class LLM:
             kwargs["tool_choice"] = tool_choice or "auto"
         if self.cfg.seed is not None:
             kwargs["seed"] = self.cfg.seed
+        if self.cfg.chat_template_kwargs:  # only when set, because hosted APIs refuse fields they don't know
+            kwargs["extra_body"] = {"chat_template_kwargs": self.cfg.chat_template_kwargs}
         return await self.client.chat.completions.create(**kwargs)
