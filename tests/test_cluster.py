@@ -497,3 +497,53 @@ def test_wrong_password_is_still_refused(prompt_server):
 def test_password_is_never_typed_into_a_visible_prompt(prompt_server):
     port, fingerprint, _ = prompt_server(prompts=[("Password: ", False), ("Type 1 for a push: ", True)])
     Cluster("127.0.0.1", "student", password="right-password", port=port, trusted_fingerprint=fingerprint).close()
+
+
+# ---- Hugging Face token (gated models) -------------------------------------------------
+
+TOKEN = "hf_" + "A1b2C3d4E5f6G7h8I9j0K1l2"
+
+
+class TokenCluster(FakeCluster):
+    """FakeCluster whose shell answers the token-file command with the path it created."""
+
+    def run(self, command, timeout=60):
+        if '"$d/token"' in command:
+            self.commands.append(command)
+            return 0, "Welcome to origami!\n/home/me/scratch/hf/token\n", ""
+        return super().run(command, timeout)
+
+
+def test_hf_token_goes_over_sftp_into_a_private_file_never_a_command():
+    c = TokenCluster()
+    c.save_hf_token(TOKEN)
+    assert c.uploads["/home/me/scratch/hf/token"] == TOKEN.encode()
+    assert "umask 077" in c.commands[0]
+    assert not any(TOKEN in cmd for cmd in c.commands)
+
+
+@pytest.mark.parametrize("token", ["", "abc", "hf_short", f"{TOKEN}; rm -rf ~", f"$(id){TOKEN}"])
+def test_malformed_hf_tokens_are_refused_before_touching_the_cluster(token):
+    c = TokenCluster()
+    with pytest.raises(ClusterError, match="Hugging Face token"):
+        c.save_hf_token(token)
+    assert not c.commands and not c.uploads
+
+
+def test_setup_saves_the_token_first_and_keeps_the_old_one_when_left_out():
+    c = TokenCluster()
+    c.start_setup("meta-llama/Llama-3.1-8B-Instruct", hf_token=TOKEN)
+    assert list(c.uploads)[0] == "/home/me/scratch/hf/token"
+    assert "nohup" in c.commands[-1] and "meta-llama/Llama-3.1-8B-Instruct" in c.commands[-1]
+    assert not any(TOKEN in cmd for cmd in c.commands)
+
+    c = TokenCluster()
+    c.start_setup("Qwen/Qwen3-14B")
+    assert not any(path.endswith("/token") for path in c.uploads)
+
+
+def test_a_bad_model_name_stops_setup_before_the_token_is_saved():
+    c = TokenCluster()
+    with pytest.raises(ClusterError):
+        c.start_setup("x;rm -rf ~", hf_token=TOKEN)
+    assert not c.uploads and not c.commands

@@ -86,12 +86,15 @@ function Login({ defaults, dropped, refresh }: { defaults: Defaults | null; drop
   );
 }
 
+interface SetupInfo { state: string; log: string; gated?: boolean; gated_model?: string | null }
+
 function Setup({ active, defaults, onFinished }: { active: boolean; defaults: Defaults | null; onFinished: () => void }) {
-  const [info, setInfo] = useState<{ state: string; log: string } | null>(null);
+  const [info, setInfo] = useState<SetupInfo | null>(null);
   const [model, setModel] = useState("");
+  const [hfToken, setHfToken] = useState("");
   const { busy, error, setError, run } = useAction();
   const previous = useRef<string | undefined>(undefined);
-  const load = () => get<{ state: string; log: string }>("/api/cluster/setup").then((s) => {
+  const load = () => get<SetupInfo>("/api/cluster/setup").then((s) => {
     if (previous.current === "running" && s.state !== "running") onFinished();
     previous.current = s.state;
     setInfo(s);
@@ -100,7 +103,8 @@ function Setup({ active, defaults, onFinished }: { active: boolean; defaults: De
   useEffect(() => { if (defaults) setModel(defaults.model); }, [defaults]);
 
   const start = () => run(async () => {
-    await post("/api/cluster/setup", { model: model.trim() });
+    await post("/api/cluster/setup", { model: model.trim(), ...(hfToken.trim() ? { hf_token: hfToken.trim() } : {}) });
+    setHfToken("");
     await load();
   });
   const state = info?.state;
@@ -109,13 +113,28 @@ function Setup({ active, defaults, onFinished }: { active: boolean; defaults: De
       <h2>1. Set up</h2>
       {state === "ready" && <Note kind="good">The cluster is set up.</Note>}
       {state === "running" && <Note>Setup is running on the login node. It can take 20 minutes or more, and it keeps going if you close this page.</Note>}
-      {state === "failed" && <Note kind="critical">Setup stopped before finishing. The log below shows why.</Note>}
+      {state === "failed" && !info?.gated && <Note kind="critical">Setup stopped before finishing. The log below shows why.</Note>}
+      {state === "failed" && info?.gated && (
+        <Note kind="critical">
+          {info.gated_model ? <strong>{info.gated_model}</strong> : "The model"} is a gated model. Log in to Hugging Face and accept its license
+          {info.gated_model
+            ? <> at <a href={`https://huggingface.co/${info.gated_model}`} target="_blank" rel="noreferrer noopener">huggingface.co/{info.gated_model}</a></>
+            : " on its Hugging Face page"},
+          then paste a token from <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer noopener">huggingface.co/settings/tokens</a> (Read
+          access) below and run setup again.
+        </Note>
+      )}
       {state === "not_started" && (
         <p className="small muted">
           This installs vLLM and the training packages into <code>~/venvs</code>, downloads the base model and creates the API key. It only needs to run once, and needs several GB of disk space.
         </p>
       )}
       <label className="field">Base model to download<input value={model} onChange={(e) => setModel(e.target.value)} /></label>
+      <label className="field">
+        Hugging Face token (optional)
+        <input type="password" autoComplete="off" spellCheck={false} placeholder="hf_..." value={hfToken} onChange={(e) => setHfToken(e.target.value)} />
+        <span className="tiny">Only needed for gated models such as Llama. Saved on the cluster as ~/scratch/hf/token. Leave it empty to keep the one already there.</span>
+      </label>
       <ErrorNote error={error} />
       <div>
         <button className="btn" disabled={busy || state === "running" || !model.trim()} onClick={start}>

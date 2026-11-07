@@ -1,9 +1,10 @@
 """Cluster login, one-time setup, and the LLM server job. All SSH work is in cluster/client.py."""
 import os
+import re
 from dataclasses import asdict
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 
 from agent.config import AgentConfig
 from agent.present import tool_calling_ok
@@ -13,6 +14,8 @@ from .state import AppState, get_state
 
 router = APIRouter(prefix="/api/cluster")
 DEFAULT_MODEL = "Qwen/Qwen3-14B"
+# Hugging Face names the refused model in its error: "Access to model X is restricted" or ".../X/resolve/...".
+GATED_MODEL_RE = re.compile(r"Access to model (\S+?) is restricted|huggingface\.co/([\w.-]+/[\w.-]+)/resolve/")
 
 
 class Login(BaseModel):
@@ -27,6 +30,7 @@ class Login(BaseModel):
 
 class Setup(BaseModel):
     model: str = DEFAULT_MODEL
+    hf_token: SecretStr | None = None  # for gated models; SecretStr keeps it out of logs and reprs
 
 
 class ServerStart(BaseModel):
@@ -73,12 +77,18 @@ def logout(state: AppState = Depends(get_state)):
 def setup_status(state: AppState = Depends(get_state)):
     cluster = state.require_cluster()
     setup_state = cluster.setup_state()
-    return {"state": setup_state, "log": cluster.setup_log() if setup_state != "not_started" else ""}
+    log = cluster.setup_log() if setup_state != "not_started" else ""
+    # A gated model (e.g. Llama) needs an approved Hugging Face account and its token. Say so plainly.
+    gated = setup_state == "failed" and ("GatedRepoError" in log or "Cannot access gated repo" in log)
+    match = GATED_MODEL_RE.search(log) if gated else None
+    gated_model = (match.group(1) or match.group(2)) if match else None
+    return {"state": setup_state, "log": log, "gated": gated, "gated_model": gated_model}
 
 
 @router.post("/setup")
 def run_setup(body: Setup, state: AppState = Depends(get_state)):
-    state.require_cluster().start_setup(body.model.strip())
+    token = body.hf_token.get_secret_value().strip() if body.hf_token else None
+    state.require_cluster().start_setup(body.model.strip(), hf_token=token or None)
     return {"state": "running"}
 
 
