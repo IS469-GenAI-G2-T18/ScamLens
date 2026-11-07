@@ -90,6 +90,56 @@ export interface Cell extends ScamMetrics {
   verdict_via: Record<string, number>;
   tools_used: Record<string, number>;
   review_approval: Rate;
+  scorecard: Scorecard | null;
+}
+
+/** A rate from agent/scorecard.py. It reports 1.0 when the denominator is 0, so check the denominator first. */
+export interface ScorecardRate {
+  rate: number | null;
+  numerator: number;
+  denominator: number;
+}
+
+/** The fields of agent/scorecard.py's AgentScorecard.to_dict() that the Evaluate page shows. */
+export interface Scorecard {
+  total_runs: number;
+  task_success: {
+    total_samples: number;
+    unsure_count: number;
+    schema_valid_rate: ScorecardRate;
+    citation_grounded_rate: ScorecardRate;
+  };
+  tool_call_accuracy: {
+    total_tool_calls: number;
+    tool_call_success_rate: ScorecardRate;
+    argument_parse_rate: ScorecardRate;
+    tool_relevance_rate: ScorecardRate;
+    error_recovery_rate: ScorecardRate;
+    reviewer_recovery_rate: ScorecardRate;
+  };
+  step_efficiency: {
+    avg_steps: number;
+    min_steps: number;
+    max_steps: number;
+    duplicate_call_rate: ScorecardRate;
+    goal_convergence_rate: ScorecardRate;
+    budget_exhaustion_rate: ScorecardRate;
+  };
+  cost_and_latency: {
+    avg_prompt_tokens: number;
+    avg_completion_tokens: number;
+    avg_latency_s: number;
+    p95_latency_s: number;
+    avg_latency_per_step_s: number;
+    avg_llm_calls_per_task: number;
+  };
+  robustness: {
+    execution_pass_rate: ScorecardRate;
+    repeat_consistency_rate: ScorecardRate | null;
+    injection_resilience_rate: ScorecardRate;
+    homoglyph_resilience_rate: ScorecardRate;
+    fallback_resilience_rate: ScorecardRate;
+  };
 }
 
 export interface Comparison {
