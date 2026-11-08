@@ -157,6 +157,15 @@ def prepare_dataset(filename: str, data: bytes) -> PreparedDataset:
 
 SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,40}$")  # message ids become trace file names
 CHANNELS = {"sms", "email", "chat"}
+# Test sets name the app a message came from; the agent only knows sms, email and chat.
+CHAT_APPS = {"whatsapp", "telegram", "facebook", "messenger", "instagram", "imessage", "wechat", "line", "signal",
+             "viber", "discord", "carousell", "dating_app", "call_transcript"}
+
+
+def _channel(value) -> str:
+    """Map a test set's channel to sms, email or chat. Empty, unknown and "sms_or_chat" stay sms."""
+    channel = str(value or "sms").strip().lower().replace(" ", "_").replace("-", "_")
+    return channel if channel in CHANNELS else "chat" if channel in CHAT_APPS else "sms"
 
 
 def prepare_test_set(filename: str, data: bytes) -> tuple[list[dict], list[str]]:
@@ -180,8 +189,7 @@ def prepare_test_set(filename: str, data: bytes) -> tuple[list[dict], list[str]]
         if not SAFE_ID.match(message_id) or message_id in seen:
             message_id = f"m{i}"
         seen.add(message_id)
-        channel = str(row.get("channel") or "sms").lower()
-        messages.append({"id": message_id, "text": str(row[text_key]), "channel": channel if channel in CHANNELS else "sms",
+        messages.append({"id": message_id, "text": str(row[text_key]), "channel": _channel(row.get("channel")),
                          "sender": row.get("sender") or None, "headers": row.get("headers") or None,
                          "label": "scam" if risk == "likely_scam" else "genuine"})
     return messages, skipped
