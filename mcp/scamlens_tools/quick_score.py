@@ -223,11 +223,20 @@ def _load_hf_pipeline(model_path: str):
     return tokenizer, model, device
 
 
+def _max_tokens(tokenizer, model) -> int:
+    """How many tokens the model was trained to read. cluster/quick_score_train.py saves its max_length as the
+    tokenizer's model_max_length. Hub tokenizers that don't set one report a huge placeholder, so this is capped at
+    what the model can take."""
+    limit = getattr(model.config, "max_position_embeddings", None) or 512
+    trained = getattr(tokenizer, "model_max_length", None)
+    return min(trained, limit) if isinstance(trained, int) and trained > 0 else limit
+
+
 def _score_with_hf(text: str, model_path: str) -> dict:
     import torch
 
     tokenizer, model, device = _load_hf_pipeline(model_path)
-    inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=512).to(device)
+    inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=_max_tokens(tokenizer, model)).to(device)
     with torch.no_grad():
         logits = model(**inputs).logits
         probs = torch.softmax(logits, dim=-1).squeeze(0).cpu().tolist()

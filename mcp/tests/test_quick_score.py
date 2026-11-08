@@ -111,3 +111,14 @@ def test_default_trained_artifact_exists_if_built():
         res = quick_score("DBS: Your account is locked. Verify at dbs-secure.co within 24h.")
         assert res["model"] == "tfidf-logreg-scamlens"
 
+
+
+def test_hf_model_reads_messages_at_its_trained_length():
+    from types import SimpleNamespace as NS
+
+    from scamlens_tools.quick_score import _max_tokens
+
+    bert = NS(config=NS(max_position_embeddings=512))
+    assert _max_tokens(NS(model_max_length=192), bert) == 192     # saved by cluster/quick_score_train.py
+    assert _max_tokens(NS(model_max_length=int(1e30)), bert) == 512  # hub placeholder for "not set"
+    assert _max_tokens(NS(), NS(config=NS())) == 512

@@ -5,6 +5,7 @@ All cluster work lives in ~/scratch/scamlens. Only jobs named scamlens-* are eve
 """
 import hashlib
 import json
+import math
 import re
 import select
 import shlex
@@ -24,6 +25,9 @@ SERVE_JOB = "scamlens-llm"
 FINETUNE_JOB = "scamlens-finetune"
 QSCORE_JOB = "scamlens-qscore"   # quick_score BERT training, kept apart from the LLM runs
 SERVER_PORT = 8000
+# The venvs were built with this module loaded, and its python needs the module's libpython3.12.so to start.
+# Keep it the same as the `module load` lines in the .sbatch and setup scripts.
+PYTHON_MODULE = "Python/3.12.8-GCCcore-13.3.0"
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}$")  # becomes a folder, a job setting and a model name
 MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 HF_TOKEN_RE = re.compile(r"^hf_[A-Za-z0-9]{20,}$")
@@ -211,7 +215,9 @@ def parse_metrics(data: bytes) -> tuple[list[dict], int]:
         except ValueError:
             continue
         if isinstance(row, dict) and isinstance(row.get("step"), int):
-            rows.append(row)
+            # fp16 training can log grad_norm Infinity or NaN on a skipped step. Those aren't valid JSON, so the
+            # metrics request fails and the page breaks. A gap in the chart is the honest way to show them.
+            rows.append({k: None if isinstance(v, float) and not math.isfinite(v) else v for k, v in row.items()})
     return rows, end
 
 
@@ -683,8 +689,8 @@ class Cluster:
                   "path = snapshot_download(sys.argv[1], allow_patterns=keep); "
                   "glob.glob(os.path.join(path, '*.safetensors')) or "
                   "snapshot_download(sys.argv[1], allow_patterns=keep + ['pytorch_model*.bin'])")
-        self.check(f'export HF_HOME="${{HF_HOME:-$HOME/scratch/hf}}" && ~/venvs/finetune/bin/python -c {shlex.quote(script)} '
-                   f'{shlex.quote(model)}', timeout=900)
+        self.check(f'module load {PYTHON_MODULE} && export HF_HOME="${{HF_HOME:-$HOME/scratch/hf}}" && '
+                   f'~/venvs/finetune/bin/python -c {shlex.quote(script)} {shlex.quote(model)}', timeout=900)
 
     def start_quick_score(self, name: str, dataset: bytes, params: "BertParams", test_dataset: bytes | None = None) -> str:
         """Upload {"text", "label"} JSONL rows and the settings, and submit the BERT training job. Returns the job id."""
