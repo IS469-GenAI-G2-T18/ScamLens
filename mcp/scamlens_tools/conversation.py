@@ -35,9 +35,12 @@ SIGNALS: dict[str, tuple[str, str]] = {
         r"\b(?:police|interpol|customs|court|warrant|arrest(?:ed)?|investigation|money laundering|case number|"
         r"police officer|(?-i:SPF|MAS|MOM|ICA|CAD))\b"),
     "payment_request": ("asks for money",
-        r"\b(?:transfer|top[- ]?up|deposit|pay (?:a |the )?(?:fee|tax|deposit)|send (?:me |us )?(?:\$|s\$|sgd|money)|"
+        # Requests only: "You made a PayNow transfer of SGD 45" or "salary deposit of $" is a notification.
+        r"\b(?:(?<!made a )(?<!your )transfer(?!red\b|s\b| of\b)|(?:make|do|send) a (?:paynow |bank )?transfer|top[- ]?up|"
+        r"deposit(?!ed\b| of \S+ (?:was|has|is) (?:been )?(?:received|credited|made))|"
+        r"pay (?:a |the )?(?:fee|tax|deposit)|send (?:me |us )?(?:\$|s\$|sgd|money)|"
         r"activation fee|processing fee|release fee|unlock (?:your )?(?:funds|earnings|account)|withdrawal fee|"
-        r"paynow (?:to|me)|gift cards?)\b"),
+        r"paynow (?:to|me)|paynow (?:\$|s\$|sgd ?)?\d|gift cards?)"),
     "credentials_request": ("asks for codes or login details",
         r"\b(?:otp|one[- ]time (?:password|pin)|singpass|cvv|card (?:number|details)|2fa|verification code|"
         r"(?:your|send|give|share|key in|enter|provide) (?:me |us )?(?:your )?(?:password|pin|login)|"

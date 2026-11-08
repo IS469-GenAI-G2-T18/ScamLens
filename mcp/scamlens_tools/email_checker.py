@@ -12,7 +12,7 @@ from email.parser import Parser
 from email.utils import getaddresses, parseaddr
 
 from .link_checker import lookalike_of, registered_domain
-from .reference import find_brands_in_text, official_domains
+from .reference import find_brands_in_text, official_owner_of_domain
 
 FREE_MAIL = {"gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com",
              "yahoo.com.sg", "icloud.com", "proton.me", "protonmail.com", "aol.com", "gmx.com",
@@ -47,9 +47,7 @@ def check_email(raw_email: str) -> dict:
     high = False
 
     claimed = find_brands_in_text(f"{from_name} {msg.get('Subject', '')}")
-    sender_brand = official_domains().get(from_dom)
-    if not sender_brand and from_dom.endswith(".gov.sg"):
-        sender_brand = "Singapore Government"
+    sender_brand = official_owner_of_domain(from_dom) if from_dom else None
 
     for brand in sorted(claimed):
         if sender_brand != brand:

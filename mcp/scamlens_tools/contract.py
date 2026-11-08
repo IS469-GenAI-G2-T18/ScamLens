@@ -12,16 +12,13 @@ from urllib.parse import urlsplit
 from . import link_checker
 from .email_checker import FREE_MAIL, check_email
 from .link_checker import SHORTENERS, check_url, lookalike_of, registered_domain
-from .reference import brands, find_brands_in_text, official_contact, official_domains
+from .reference import brands, find_brands_in_text, official_contact, official_owner_of_domain
 from .sender_checker import check_sender as _check_phone_or_id
 from .quick_score import quick_score
 
 
 def _official_owner(domain: str) -> str | None:
-    owner = official_domains().get(domain)
-    if not owner and domain.endswith(".gov.sg"):
-        owner = "Singapore Government"
-    return owner
+    return official_owner_of_domain(domain) if domain else None
 
 
 def _main_domain(brand: str) -> str:
@@ -140,7 +137,8 @@ def sender(sender: str, channel: str = "sms", claimed_org: str = "") -> dict:
             out["could_not_check"] = ["who the number belongs to: it is not on our official list, "
                                       "and no organisation was named to compare it with"]
     else:
-        out["is_registered"] = owner is not None
+        # None = not on our list and nothing suspicious about the name: we can't tell either way.
+        out["is_registered"] = True if owner else (None if r["risk"] == "unknown" else False)
     out["official_contact"] = official_contact(r.get("claimed_org") or owner)
     return out
 

@@ -210,6 +210,36 @@ def test_sender_ids():
     assert check_sender("DBS-Alert", "DBS")["risk"] == "medium"
 
 
+def test_sender_id_not_on_our_list_is_a_gap_not_a_warning():
+    r = check_sender("Bright Smile")
+    assert r["risk"] == "unknown" and not r["flags"] and r["could_not_check"]
+
+
+def test_sender_id_imitating_a_known_name_is_flagged():
+    r = check_sender("SG-Post", "SingPost")
+    assert r["risk"] == "medium" and "SingPost" in r["flags"][0]
+
+
+def test_likely_scam_label_is_high_risk():
+    assert check_sender("Likely-SCAM", "DBS")["risk"] == "high"
+
+
+def test_claimed_org_given_as_sender_name_or_domain():
+    r = check_sender("gov.sg", "gov.sg")
+    assert r["risk"] == "low" and not r["flags"]
+
+
+def test_sender_id_match_ignores_spaces():
+    assert check_sender("Ninja Van", "Ninja Van")["risk"] == "low"
+
+
+def test_restricted_sg_domains_are_official():
+    from scamlens_tools.reference import official_owner_of_domain
+    assert official_owner_of_domain("smu.edu.sg") == "Singapore education institution"
+    assert official_owner_of_domain("mom.gov.sg") == "Singapore Government"
+    assert official_owner_of_domain("smu-edu.sg") is None
+
+
 # ---- email checker ------------------------------------------------------------
 
 PHISH = """Authentication-Results: mx.google.com; spf=fail smtp.mailfrom=dbs-alerts.top; dkim=none; dmarc=fail

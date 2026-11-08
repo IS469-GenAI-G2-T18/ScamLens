@@ -96,6 +96,15 @@ def test_family_chat_is_not_flagged_but_not_called_safe():
     assert r["risk"] == "unknown"
 
 
+def test_notifications_are_not_payment_requests():
+    for text in ["OCBC: You made a PayNow transfer of SGD 45.00 to TAN AH KOW on 06 Nov 19:42. Not you? Call 1800 363 3333.",
+                 "Your salary deposit of $3,200 has been credited", "SGD 250.00 was transferred from your account"]:
+        assert "payment_request" not in {s["signal"] for s in check_conversation(text)["signals"]}, text
+    for text in ["Pls make a transfer of $8,500 to this supplier account today", "VIP level requires a $3,981 deposit.",
+                 "Can PayNow $450 to this number?", "Transfer your savings to the safe account."]:
+        assert "payment_request" in {s["signal"] for s in check_conversation(text)["signals"]}, text
+
+
 def test_conversation_tool_through_the_server():
     r = call("check_conversation", {"text": JOB_CHAT})
     assert r["ok"] is True and r["risk"] == "high"
