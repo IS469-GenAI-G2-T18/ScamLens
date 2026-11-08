@@ -106,6 +106,15 @@ def test_live_mode_follows_redirect_headers_only(monkeypatch):
     assert link["blocklists"]["urlhaus"] == "not checked"  # no key set
 
 
+def test_redirects_within_one_site_are_not_a_warning(monkeypatch):
+    chains = {"amazon.sg": ["http://amazon.sg", "https://amazon.sg/", "https://www.amazon.sg/"],
+              "bit.ly/x": ["http://bit.ly/x", "https://track.example-ads.com/r", "https://evil.example.top/a"]}
+    monkeypatch.setattr(link_checker, "expand_redirects",
+                        lambda url: chains[url.split("://", 1)[-1]])
+    assert not any("redirect" in f for f in link_checker.check_url("amazon.sg")["flags"])
+    assert "redirects through 2 different sites before arriving" in link_checker.check_url("bit.ly/x")["flags"]
+
+
 def test_network_failure_becomes_unknown(monkeypatch):
     monkeypatch.setenv("SCAMLENS_LOOKUP_MODE", "live")
 
