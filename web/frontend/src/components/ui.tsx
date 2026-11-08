@@ -99,3 +99,29 @@ export function useAction() {
 
 export const percent = (v: number | null | undefined, digits = 0) => (v == null ? "n/a" : `${(v * 100).toFixed(digits)}%`);
 export const fixed = (v: number | null | undefined, digits = 2) => (v == null ? "n/a" : v.toFixed(digits));
+
+/** One page of a list. Stays on a valid page when the list shrinks. */
+export function usePage<T>(items: T[], size = 10) {
+  const [page, setPage] = useState(0);
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const current = Math.min(page, pages - 1);
+  useEffect(() => { if (page !== current) setPage(current); }, [page, current]);
+  return { rows: items.slice(current * size, (current + 1) * size), page: current, pages, total: items.length, size, setPage };
+}
+
+/** "11–20 of 34" with Previous and Next. Hidden when everything fits on one page. */
+export function Pager({ page, pages, total, size, setPage, label }: {
+  page: number; pages: number; total: number; size: number; setPage: (p: number) => void; label: string;
+}) {
+  if (pages <= 1) return null;
+  return (
+    <nav className="row spread" aria-label={label}>
+      <span className="tiny">{page * size + 1}–{Math.min(total, (page + 1) * size)} of {total}</span>
+      <div className="row">
+        <button className="btn small" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
+        <span className="tiny">Page {page + 1} of {pages}</span>
+        <button className="btn small" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next</button>
+      </div>
+    </nav>
+  );
+}

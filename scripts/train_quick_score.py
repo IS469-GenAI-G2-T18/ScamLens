@@ -378,6 +378,9 @@ def _build_artifact(
     max_word_features: int = 3500,
     max_char_features: int = 3500,
     prior_blend: float = 0.35,
+    l2_c: float = 2.5,
+    lr: float = 0.25,
+    steps: int = 450,
 ) -> dict:
     from scamlens_tools.quick_score import FEATURES
 
@@ -392,7 +395,7 @@ def _build_artifact(
     init_struct = np.asarray([w for _, _, w, _ in FEATURES], dtype=np.float64)
     w, b = _fit_sparse_logreg(
         doc_ids, col_ids, vals, len(texts), total_dim, labels,
-        sample_weights=weights, init_struct_w=init_struct,
+        sample_weights=weights, init_struct_w=init_struct, l2_c=l2_c, lr=lr, steps=steps,
     )
 
     word_spec["weights"] = [round(float(x), 6) for x in w[:n_word]]
@@ -420,6 +423,10 @@ def train_linear(
     sample_weights: np.ndarray | None = None,
     is_sg_mask: np.ndarray | None = None,
     seed: int = 42,
+    l2_c: float = 2.5,
+    lr: float = 0.25,
+    steps: int = 450,
+    prior_blend: float = 0.35,
 ) -> dict:
     from scamlens_tools.quick_score import _score_with_linear_json
 
@@ -442,6 +449,7 @@ def train_linear(
         weights[train_idx],
         max_word_features=max_word_features,
         max_char_features=max_char_features,
+        prior_blend=prior_blend, l2_c=l2_c, lr=lr, steps=steps,
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w", encoding="utf-8") as f:
@@ -469,6 +477,7 @@ def train_linear(
             weights,
             max_word_features=max_word_features,
             max_char_features=max_char_features,
+            prior_blend=prior_blend, l2_c=l2_c, lr=lr, steps=steps,
         )
         with open(output_path, "w", encoding="utf-8") as f:
             json.dump(final_artifact, f, indent=2)
@@ -583,6 +592,13 @@ def main():
     parser.add_argument("--epochs", type=int, default=3, help="Epochs for --arch hf")
     parser.add_argument("--batch-size", type=int, default=16, help="Batch size for --arch hf")
     parser.add_argument("--val-ratio", type=float, default=0.2, help="Fraction of data held out for validation")
+    parser.add_argument("--max-word-features", type=int, default=3500, help="Linear: word n-gram vocabulary size")
+    parser.add_argument("--max-char-features", type=int, default=3500, help="Linear: character n-gram vocabulary size")
+    parser.add_argument("--l2-c", type=float, default=2.5, help="Linear: inverse L2 strength (higher = less regularisation)")
+    parser.add_argument("--lr", type=float, default=0.25, help="Linear: gradient-descent step size")
+    parser.add_argument("--steps", type=int, default=450, help="Linear: gradient-descent steps")
+    parser.add_argument("--prior-blend", type=float, default=0.35, help="Linear: weight of the hand-set wording features")
+    parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, default=None, help="Custom output path for trained artifact")
     args = parser.parse_args()
 
@@ -610,6 +626,9 @@ def main():
             val_ratio=args.val_ratio,
             sample_weights=weights,
             is_sg_mask=is_sg,
+            max_word_features=args.max_word_features,
+            max_char_features=args.max_char_features,
+            seed=args.seed, l2_c=args.l2_c, lr=args.lr, steps=args.steps, prior_blend=args.prior_blend,
         )
     else:
         out = args.output or DEFAULT_HF_DIR

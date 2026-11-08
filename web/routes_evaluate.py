@@ -39,6 +39,11 @@ class Start(BaseModel):
     systems: list[Literal["S1", "S2", "S3", "S4"]] = Field(min_length=1)
     repeats: int = Field(default=1, ge=1, le=10)
     disabled_tools: list[str] = []
+    name: str = Field(default="", max_length=80)
+
+
+class Rename(BaseModel):
+    name: str = Field(max_length=80)
 
 
 def _describe(state: AppState, upload_id: str, test_set: dict, skipped: list[str]) -> dict:
@@ -107,7 +112,7 @@ def start(body: Start, state: AppState = Depends(get_state)):
     comparison_id = comparison.new_comparison_id()
     doc = comparison.new_document(comparison_id, test_set, list(dict.fromkeys(body.models)),
                                   list(dict.fromkeys(body.systems)), body.repeats,
-                                  body.disabled_tools, mode, warnings)
+                                  body.disabled_tools, mode, warnings, name=body.name)
 
     def work(job: Job):
         return comparison.run_comparison(job, state, doc, body.disabled_tools)
@@ -143,6 +148,20 @@ def combined(ids: str, state: AppState = Depends(get_state)):
         return comparison.merge_comparisons([_interrupted(doc, state) for doc in docs])
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
+
+
+@router.patch("/comparisons/{comparison_id}")
+def rename(comparison_id: str, body: Rename, state: AppState = Depends(get_state)):
+    """Name a saved comparison, or clear its name with an empty one."""
+    if not ID_RE.match(comparison_id):
+        raise HTTPException(400, "Not a valid comparison id.")
+    # The running job rewrites the file after every message, which would undo the new name.
+    if comparison_id in {j.id for j in state.running("comparison")}:
+        raise HTTPException(409, "This comparison is still running. Rename it once it finishes.")
+    row = comparison.rename_comparison(comparison_id, body.name)
+    if row is None:
+        raise HTTPException(404, "No saved comparison with that id.")
+    return _interrupted(row, state)
 
 
 @router.get("/comparisons/{comparison_id}")

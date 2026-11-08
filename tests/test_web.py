@@ -383,6 +383,12 @@ def test_the_same_model_twice_gets_the_run_time_in_its_name():
     assert list(merge_comparisons([one, two])["cells"]) == ["m1 · S4", "m1 · S4 · 11-07 23:01"]
 
 
+def test_the_same_model_twice_is_told_apart_by_its_comparison_name():
+    one = _saved("c1", "m1", [_run("a", "likely_scam")])
+    two = {**_saved("c2", "m1", [_run("a", "unsure")]), "name": "new quick_score"}
+    assert list(merge_comparisons([one, two])["cells"]) == ["m1 · S4", "m1 · S4 · new quick_score"]
+
+
 def test_merging_refuses_different_test_sets_and_too_many_cells():
     one = _saved("c1", "m1", [])
     other = _saved("c2", "m2", [], messages=[{"id": "a", "label": "scam", "text": "different"}])
@@ -480,6 +486,38 @@ def test_comparison_cut_off_by_a_restart_says_so(client):
     comparison._save(doc)
     assert client.get("/api/evaluate/comparisons").json()[0]["status"] == "interrupted"
     assert client.get(f"/api/evaluate/comparisons/{doc['id']}").json()["status"] == "interrupted"
+
+
+def test_comparison_name_is_saved_and_can_be_changed(client, monkeypatch, tmp_path, state):
+    monkeypatch.setattr(comparison, "run_batch", _scripted_batch(tmp_path))
+    sample = client.get("/api/evaluate/test-sets/sample").json()
+    body = {"test_set_id": sample["id"], "models": ["m1"], "systems": ["S3"]}
+    assert client.post("/api/evaluate/comparisons", json={**body, "name": "x" * 81}).status_code == 422
+    job = client.post("/api/evaluate/comparisons", json={**body, "name": "  old quick_score  "}).json()
+    events_of(client, job["id"])
+    assert client.get(f"/api/evaluate/comparisons/{job['id']}").json()["name"] == "old quick_score"
+    assert client.get("/api/evaluate/comparisons").json()[0]["name"] == "old quick_score"
+
+    renamed = client.patch(f"/api/evaluate/comparisons/{job['id']}", json={"name": "baseline"})
+    assert renamed.status_code == 200 and renamed.json()["name"] == "baseline" and renamed.json()["status"] == "done"
+    assert client.get(f"/api/evaluate/comparisons/{job['id']}").json()["name"] == "baseline"
+    assert client.patch(f"/api/evaluate/comparisons/{job['id']}", json={"name": " "}).json()["name"] is None
+
+    assert client.patch("/api/evaluate/comparisons/bad.id", json={"name": "a"}).status_code == 400
+    assert client.patch("/api/evaluate/comparisons/20260101-000009-ffffff", json={"name": "a"}).status_code == 404
+    release = threading.Event()
+    state.start_job("comparison", "busy", lambda _job: release.wait(5), job_id="20260101-000008-eeeeee")
+    running = client.patch("/api/evaluate/comparisons/20260101-000008-eeeeee", json={"name": "a"})
+    release.set()
+    assert running.status_code == 409 and "once it finishes" in running.json()["detail"]
+
+
+def test_comparisons_saved_before_names_existed_still_load(client):
+    doc = _saved("20260101-000000-aaaaaa", "m1", [_run("a", "likely_scam")])
+    comparison._save(doc)
+    assert client.get("/api/evaluate/comparisons").json()[0]["name"] is None
+    assert client.get("/api/evaluate/comparisons/20260101-000000-aaaaaa").status_code == 200
+    assert client.patch("/api/evaluate/comparisons/20260101-000000-aaaaaa", json={"name": "llama"}).json()["name"] == "llama"
 
 
 def test_too_many_combinations_for_the_chart_colors_are_refused(client):

@@ -214,7 +214,7 @@ def merge_comparisons(docs: list[dict]) -> dict:
             for system in doc["config"]["systems"]:
                 key = f"{model} · {system}"
                 if key in cells:
-                    key = f"{key} · {doc['created'][5:16]}"
+                    key = f"{key} · {doc.get('name') or doc['created'][5:16]}"
                 runs = [r for r in doc["runs"] if r["model"] == model and r["system"] == system]
                 cells[key] = _cell(runs, first["messages"], doc["config"]["repeats"], model, system)
                 cell_runs += [(key, r) for r in runs]
@@ -333,9 +333,10 @@ def run_comparison(job: Job, state: AppState, doc: dict, disabled_tools: list[st
 
 
 def new_document(comparison_id: str, test_set: dict, models: list[str], systems: list[str], repeats: int,
-                 disabled_tools: list[str], mode: str, warnings: list[str]) -> dict:
+                 disabled_tools: list[str], mode: str, warnings: list[str], name: str | None = None) -> dict:
     return {
-        "id": comparison_id, "status": "running", "created": time.strftime("%Y-%m-%d %H:%M:%S"), "error": None,
+        "id": comparison_id, "name": (name or "").strip() or None, "status": "running",
+        "created": time.strftime("%Y-%m-%d %H:%M:%S"), "error": None,
         "test_set": {"name": test_set["name"], "messages": len(test_set["messages"])},
         "config": {"models": models, "systems": systems, "repeats": repeats, "disabled_tools": disabled_tools,
                    "tool_mode": mode},
@@ -355,6 +356,21 @@ def list_comparisons() -> list[dict]:
             doc = json.loads(path.read_text())
         except ValueError:
             continue
-        out.append({"id": doc["id"], "status": doc["status"], "created": doc["created"], "test_set": doc["test_set"],
-                    "config": doc["config"], "runs": len(doc["runs"])})
+        out.append(_row(doc))
     return out
+
+
+def _row(doc: dict) -> dict:
+    """What the saved-comparisons table shows. Files saved before names existed have none."""
+    return {"id": doc["id"], "name": doc.get("name"), "status": doc["status"], "created": doc["created"],
+            "test_set": doc["test_set"], "config": doc["config"], "runs": len(doc["runs"])}
+
+
+def rename_comparison(comparison_id: str, name: str) -> dict | None:
+    """Set or clear (empty name) a saved comparison's name. None if it isn't saved."""
+    doc = load_comparison(comparison_id)
+    if doc is None:
+        return None
+    doc["name"] = name.strip() or None
+    _save(doc)
+    return _row(doc)

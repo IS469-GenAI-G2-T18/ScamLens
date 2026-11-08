@@ -144,6 +144,7 @@ export interface Scorecard {
 
 export interface Comparison {
   id: string;
+  name?: string | null;
   status: string;
   created: string;
   error: string | null;
@@ -175,6 +176,7 @@ export interface MetricRow {
   learning_rate?: number;
   grad_norm?: number;
   val_loss?: number;
+  val_f1?: number;
 }
 
 export interface Run {
@@ -212,4 +214,47 @@ export interface Models {
   selected: string | null;
   base_url: string;
   source: string;
+}
+
+export interface QsLive {
+  kind: "bert" | "tfidf" | "builtin";
+  name: string | null;
+  label: string;
+  activated_at: number | null;
+  override: string | null;
+  can_undo: boolean;
+}
+
+export interface QsRun {
+  name: string;
+  kind: "bert" | "tfidf";
+  state: string;
+  job: Run["job"];
+  params: Record<string, number | string | null> | null;
+  metrics: Record<string, unknown> | null;
+  files: string[] | null;
+  test_file: string | null;
+  error: string | null;
+  downloaded: boolean;
+  downloading: boolean;
+  live: boolean;
+  summary: { accuracy: Rate; f1: number | null; false_positives: { count: number; of: number } } | null;
+}
+
+export interface QsMetrics extends ScamMetrics {
+  false_positives: { count: number; of: number };
+}
+
+export interface QsCompare {
+  status: string;
+  reason?: string;
+  error?: string;
+  source?: string;
+  rows?: number;
+  warnings?: string[];
+  live_model?: string | null;
+  threshold?: number;
+  candidate?: QsMetrics;
+  live?: QsMetrics | null;
+  models?: { role: "candidate" | "live" | "previous" | "baseline"; label: string; model: string | null; metrics: QsMetrics }[];
 }

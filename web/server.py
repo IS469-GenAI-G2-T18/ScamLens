@@ -14,7 +14,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from cluster.client import ClusterError, UnknownHostKey
 
-from . import routes_cluster, routes_evaluate, routes_finetune, routes_investigate
+from . import routes_cluster, routes_evaluate, routes_finetune, routes_investigate, routes_quick_score
 from .state import AppState, get_state
 
 HOST = "127.0.0.1"
@@ -135,7 +135,7 @@ def create_app(state: AppState | None = None) -> FastAPI:
         return state.status()
 
     for router in (routes_investigate.router, routes_cluster.router, routes_finetune.router, routes_evaluate.router,
-                   jobs):
+                   routes_quick_score.router, jobs):
         app.include_router(router)
 
     if DIST.is_dir():

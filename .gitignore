@@ -10,3 +10,8 @@ results/
 web/frontend/node_modules/
 mcp/data/chroma_db/
 *.sqlite3
+# quick_score models trained from the web app (large, and local to this laptop)
+mcp/data/quick_score/hf_model/
+mcp/data/quick_score/candidates/
+mcp/data/quick_score/previous/
+mcp/data/quick_score/live.json

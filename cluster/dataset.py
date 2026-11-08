@@ -196,3 +196,83 @@ def count_overlap(texts: list[str], examples: list[dict]) -> int:
     seen = "\n".join(_normalise_text(m.get("content") or "") for e in examples for m in e.get("messages", [])
                      if m.get("role") == "user")
     return sum(1 for t in texts if _normalise_text(t) and _normalise_text(t) in seen)
+
+
+# ---- quick_score classifier data ---------------------------------------------------------
+
+@dataclass
+class ClassifierDataset:
+    """Rows for quick_score training: {"text", "label": "scam" | "genuine"}."""
+    filename: str
+    rows: list[dict]
+    skipped: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    counts: dict[str, int] = field(default_factory=dict)
+
+    def to_jsonl(self) -> bytes:
+        return "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in self.rows).encode()
+
+
+def _classifier_rows(filename: str, data: bytes) -> list[dict | str]:
+    """CSV, JSONL, a JSON list, a TSV with a header, or a headerless label<TAB>text file (the UCI SMS Spam Collection)."""
+    text = data.decode("utf-8-sig")
+    lower = filename.lower()
+    if lower.endswith(".csv"):
+        return list(csv.DictReader(io.StringIO(text)))
+    if lower.endswith(".json"):
+        loaded = json.loads(text)
+        return loaded if isinstance(loaded, list) else loaded.get("data", [])
+    if lower.endswith(".jsonl"):
+        return _read_rows(filename, data)
+    lines = [line for line in text.splitlines() if line.strip()]
+    if lines and "\t" in lines[0] and _parse_label(lines[0].split("\t", 1)[0]) is not None:
+        return [dict(zip(("label", "text"), line.split("\t", 1))) if "\t" in line else line for line in lines]
+    if lines and "\t" in lines[0]:
+        return list(csv.DictReader(io.StringIO(text), delimiter="\t"))
+    return _read_rows(filename, data)
+
+
+def prepare_classifier_dataset(filename: str, data: bytes) -> ClassifierDataset:
+    """Raises ValueError when nothing usable is left; otherwise reports what it skipped."""
+    rows = _classifier_rows(filename, data)
+    if not rows:
+        raise ValueError("The file has no rows.")
+    out, skipped, seen, counts = [], [], {}, {"scam": 0, "genuine": 0}
+    for i, row in enumerate(rows, 1):
+        try:
+            if not isinstance(row, dict):
+                raise ValueError("not a row with text and a label")
+            text_key = next((k for k in TEXT_CANDIDATES if row.get(k)), None)
+            label_key = next((k for k in LABEL_CANDIDATES if row.get(k) not in (None, "")), None)
+            if not text_key or not label_key:
+                raise ValueError(f"needs a text and a label column, found {sorted(row)}")
+            risk = _parse_label(row[label_key])
+            if risk is None:
+                raise ValueError(f"unknown label {row[label_key]!r}")
+        except (TypeError, ValueError) as e:
+            skipped.append(f"row {i}: {e}")
+            continue
+        label = "scam" if risk == "likely_scam" else "genuine"
+        text = str(row[text_key]).strip()
+        key = _normalise_text(text)
+        if key in seen:
+            skipped.append(f"row {i}: duplicate" + ("" if seen[key] == label else " with the other label"))
+            continue
+        seen[key] = label
+        out.append({"text": text, "label": label})
+        counts[label] += 1
+    if not out:
+        raise ValueError("No usable rows. First problem: " + (skipped[0] if skipped else "unknown"))
+
+    warnings = []
+    if len(out) < MIN_EXAMPLES:
+        warnings.append(f"Only {len(out)} rows. A model trained on this few is unlikely to generalise.")
+    if min(counts.values()) == 0:
+        warnings.append("All rows have the same label. Add the other label in this file or another training file.")
+    return ClassifierDataset(filename, out, skipped, warnings, counts)
+
+
+def classifier_overlap(test_rows: list[dict], training_rows: list[dict]) -> int:
+    """How many test texts also appear in the training rows, ignoring case and spacing."""
+    seen = {_normalise_text(r["text"]) for r in training_rows}
+    return sum(1 for r in test_rows if _normalise_text(r["text"]) in seen)
