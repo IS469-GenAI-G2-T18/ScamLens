@@ -43,3 +43,18 @@ python scripts/train_quick_score.py --arch hf       # DistilBERT (GPU recommende
   row or a `data/test_messages.jsonl` message.
 - Don't add test rows to training or to the LLM fine-tune data, and don't tune prompts or thresholds on them.
   Try changes on the training data and use the test set only for final scores.
+
+## Train from the web app
+
+Open the web app, go to **Fine-tune** and pick **quick_score** at the top.
+
+1. Choose **TF-IDF (this laptop)** or **BERT (cluster GPU)**. BERT needs the cluster connection and setup on the Cluster page.
+2. Add the training files (for example `sg_quick_score_train.csv` and `sources/uci_sms_spam`) and
+   `sg_quick_score_test.csv` as the test file. Pick a preset or set each setting yourself.
+3. BERT runs stream training loss, validation loss, validation F1 and learning rate while they train. When a BERT
+   run finishes, click **Download to this laptop**.
+4. Open the run to see its test scores next to the **live** model's scores on the same rows. Click
+   **Use this model** only if it's better. **Undo last switch** puts the previous model back.
+
+Trained models stay in `mcp/data/quick_score/candidates/<name>/` (git-ignored) until you use one. Using a TF-IDF model
+overwrites `linear_model.json`; using a BERT model writes `hf_model/`.

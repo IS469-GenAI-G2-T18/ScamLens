@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { get, MetricRow, post, postFile, Run, Status } from "../api";
 import { ChartCard, Lines, Marker, seriesColor } from "../components/charts";
-import { ErrorNote, fixed, Log, Note, useAction, usePoll, Warnings } from "../components/ui";
+import { ErrorNote, fixed, Log, Note, Segmented, useAction, usePoll, Warnings } from "../components/ui";
+import QuickScoreTrain from "./QuickScoreTrain";
 
 interface Options {
   limits: Record<string, [number, number]>;
@@ -168,7 +169,7 @@ function mergeRows(previous: MetricRow[], next: MetricRow[]): MetricRow[] {
 }
 
 /** Live while mounted and active. The connection closes when the chart closes, and that stops the server reading. */
-export function useLiveMetrics(name: string | null, active: boolean) {
+export function useLiveMetrics(name: string | null, active: boolean, base = "/api/finetune") {
   const [rows, setRows] = useState<MetricRow[]>([]);
   const [ended, setEnded] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -181,7 +182,7 @@ export function useLiveMetrics(name: string | null, active: boolean) {
       previous.current = name;
     }
     if (!name || !active) return;
-    const source = new EventSource(`/api/finetune/runs/${name}/metrics/stream`);
+    const source = new EventSource(`${base}/runs/${name}/metrics/stream`);
     source.addEventListener("metrics", (e) => setRows((old) => mergeRows(old, JSON.parse((e as MessageEvent).data))));
     source.addEventListener("end", () => { setEnded(true); source.close(); });
     source.addEventListener("problem", (e) => { setProblem(JSON.parse((e as MessageEvent).data).detail); source.close(); });
@@ -189,7 +190,7 @@ export function useLiveMetrics(name: string | null, active: boolean) {
       if (source.readyState === EventSource.CLOSED) setProblem("Lost contact with the app server. Is it still running?");
     };
     return () => source.close();
-  }, [name, active]);
+  }, [name, active, base]);
   return { rows, ended, problem };
 }
 
@@ -198,7 +199,7 @@ export function useLiveMetrics(name: string | null, active: boolean) {
  * Steps per epoch come from the trainer's total steps and the run's epochs, or else from a logged epoch fraction.
  * The end of the last epoch is the end of training, so it gets no line.
  */
-function epochMarkers(rows: MetricRow[], epochs?: number): Marker[] {
+export function epochMarkers(rows: MetricRow[], epochs?: number): Marker[] {
   const total = Math.max(0, ...rows.map((r) => r.total_steps ?? 0));
   const latest = [...rows].reverse().find((r) => (r.epoch ?? 0) > 0);
   const perEpoch = epochs && epochs > 0 && total ? total / epochs : latest ? latest.step / latest.epoch! : 0;
@@ -216,7 +217,7 @@ const clock = (seconds: number) => {
   return seconds >= 60 ? `${Math.round(seconds / 60)}m` : `${Math.round(seconds)}s`;
 };
 
-function Progress({ rows }: { rows: MetricRow[] }) {
+export function Progress({ rows }: { rows: MetricRow[] }) {
   const training = rows.filter((r) => r.loss != null);
   const last = training[training.length - 1];
   const total = Math.max(0, ...rows.map((r) => r.total_steps ?? 0));
@@ -367,7 +368,22 @@ function CompareRuns({ runs, chosen }: { runs: Run[]; chosen: string[] }) {
   );
 }
 
+const MODES = ["Investigator LLM", "quick_score"] as const;
+
 export default function FinetunePage({ active, status }: { active: boolean; status: Status | null }) {
+  const [mode, setMode] = useState<(typeof MODES)[number]>("Investigator LLM");
+  return (
+    <div className="stack">
+      <div className="row">
+        <span className="small muted">Model to train</span>
+        <Segmented value={mode} options={MODES} onChange={setMode} label="Model to train" />
+      </div>
+      {mode === "quick_score" ? <QuickScoreTrain active={active} status={status} /> : <LlmFinetune active={active} status={status} />}
+    </div>
+  );
+}
+
+function LlmFinetune({ active, status }: { active: boolean; status: Status | null }) {
   const [options, setOptions] = useState<Options | null>(null);
   const [runs, setRuns] = useState<Run[]>([]);
   const [selected, setSelected] = useState<string | null>(null);

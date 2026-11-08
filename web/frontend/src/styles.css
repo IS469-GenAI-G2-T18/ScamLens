@@ -339,6 +339,14 @@ input:disabled, select:disabled, textarea:disabled { opacity: var(--disabled-opa
 .btn.danger { color: var(--critical-text); }
 .btn.danger:hover:not(:disabled) { background: var(--critical-wash); border-color: var(--critical); }
 .btn.small { font-size: var(--text-sm); min-height: 30px; padding: 0 var(--space-3); }
+/* Icon-only action, e.g. the rename pencil: no border until hovered or focused. */
+.icon-button {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-3); cursor: pointer;
+}
+.icon-button:hover:not(:disabled), .icon-button:focus-visible { color: var(--text); background: var(--surface-2); border-color: var(--border-strong); }
+.icon-button:disabled { opacity: var(--disabled-opacity); cursor: not-allowed; }
 .link { background: none; border: 0; padding: 0; color: var(--accent-text); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .chip-button { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-align: left; border-radius: var(--radius-pill); }
 .chip-button:hover .badge { box-shadow: inset 0 0 0 1px var(--border-strong); }
@@ -470,3 +478,6 @@ table.data tr.differs td { font-weight: var(--weight-semibold); color: var(--tex
 .modal-back { position: fixed; inset: 0; background: var(--scrim); z-index: var(--z-modal); display: flex; justify-content: center; padding: var(--space-6) var(--space-4); overflow-y: auto; }
 .modal { background: var(--surface); border-radius: var(--radius-lg); padding: var(--space-4); width: min(760px, 100%); height: fit-content; min-width: 0; box-shadow: var(--shadow-3); animation: rise var(--dur-base) var(--ease-out); }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+/* One confusion matrix per compared model, as many per row as fit. */
+.confusion-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-4); }

@@ -8,7 +8,9 @@ import json
 import re
 import select
 import shlex
+import shutil
 import socketserver
+import stat
 import threading
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path, PurePosixPath
@@ -16,9 +18,11 @@ from pathlib import Path, PurePosixPath
 import paramiko
 
 KNOWN_HOSTS = Path.home() / ".ssh" / "known_hosts"
-SCRIPTS = ("finetune.py", "finetune.sbatch", "serve_llm.sbatch", "setup_finetune.sh")
+SCRIPTS = ("finetune.py", "finetune.sbatch", "serve_llm.sbatch", "setup_finetune.sh",
+           "quick_score_train.py", "quick_score.sbatch")
 SERVE_JOB = "scamlens-llm"
 FINETUNE_JOB = "scamlens-finetune"
+QSCORE_JOB = "scamlens-qscore"   # quick_score BERT training, kept apart from the LLM runs
 SERVER_PORT = 8000
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}$")  # becomes a folder, a job setting and a model name
 MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
@@ -35,6 +39,16 @@ PARAM_LIMITS = {
     "max_length": (128, 8192), "warmup_ratio": (0, 0.5), "weight_decay": (0, 1),
     "lora_r": (1, MAX_LORA_RANK), "lora_alpha": (1, 256), "lora_dropout": (0, 0.5),
     "val_ratio": (0, 0.5), "seed": (0, 2**31 - 1), "hours": (1, 24),
+}
+CLASS_WEIGHTS = ("balanced", "none")
+# quick_score settings. BERT trains on the cluster; TF-IDF trains on the laptop inside the web app.
+QS_LIMITS = {
+    "bert": {"epochs": (0.1, 20), "lr": (1e-6, 1e-3), "batch_size": (1, 128), "max_length": (16, 512),
+             "warmup_ratio": (0, 0.5), "weight_decay": (0, 1), "val_ratio": (0, 0.5), "seed": (0, 2**31 - 1),
+             "hours": (1, 24)},
+    "tfidf": {"max_word_features": (100, 50000), "max_char_features": (100, 50000), "l2_c": (0.01, 100),
+              "lr": (0.001, 5), "steps": (10, 5000), "prior_blend": (0, 1), "sg_weight": (1, 100),
+              "val_ratio": (0, 0.5), "seed": (0, 2**31 - 1)},
 }
 
 
@@ -70,18 +84,7 @@ class FinetuneParams:
     hours: int = 8
 
     def __post_init__(self):
-        for f in fields(self):
-            value = getattr(self, f.name)
-            if f.name in PARAM_LIMITS:
-                low, high = PARAM_LIMITS[f.name]
-                if isinstance(value, bool) or not isinstance(value, (int, float)):
-                    raise ClusterError(f"{f.name} must be a number, not {value!r}.")
-                if not low <= value <= high:  # also refuses NaN
-                    raise ClusterError(f"{f.name} must be between {low} and {high}, not {value}.")
-                if f.type is int:
-                    if value != int(value):
-                        raise ClusterError(f"{f.name} must be a whole number, not {value}.")
-                    setattr(self, f.name, int(value))
+        _check_limits(self, PARAM_LIMITS)
         if self.scheduler not in SCHEDULERS:
             raise ClusterError(f"scheduler must be one of {', '.join(SCHEDULERS)}, not {self.scheduler!r}.")
         if not isinstance(self.gpu, str) or not GPU_RE.match(self.gpu):
@@ -89,9 +92,86 @@ class FinetuneParams:
 
     @classmethod
     def from_dict(cls, data: dict) -> "FinetuneParams":
-        unknown = set(data) - {f.name for f in fields(cls)}
-        if unknown:
-            raise ClusterError(f"Unknown settings: {', '.join(sorted(unknown))}")
+        _refuse_unknown(cls, data)
+        return cls(**data)
+
+
+def _check_limits(params, limits: dict) -> None:
+    """Every field in limits must be a number in its range. Whole-number fields are stored as int."""
+    for f in fields(params):
+        value = getattr(params, f.name)
+        if f.name in limits:
+            low, high = limits[f.name]
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ClusterError(f"{f.name} must be a number, not {value!r}.")
+            if not low <= value <= high:  # also refuses NaN
+                raise ClusterError(f"{f.name} must be between {low} and {high}, not {value}.")
+            if f.type is int:
+                if value != int(value):
+                    raise ClusterError(f"{f.name} must be a whole number, not {value}.")
+                setattr(params, f.name, int(value))
+
+
+def _refuse_unknown(cls, data: dict) -> None:
+    unknown = set(data) - {f.name for f in fields(cls)}
+    if unknown:
+        raise ClusterError(f"Unknown settings: {', '.join(sorted(unknown))}")
+
+
+@dataclass
+class BertParams:
+    """quick_score BERT settings. Creating one checks it. Uploaded as qs_runs/<name>/params.json."""
+    base_model: str = "distilbert/distilbert-base-uncased"
+    epochs: float = 3
+    lr: float = 2e-5
+    batch_size: int = 16
+    max_length: int = 128
+    warmup_ratio: float = 0.1
+    weight_decay: float = 0.01
+    scheduler: str = "linear"
+    class_weights: str = "balanced"
+    val_ratio: float = 0.1
+    seed: int = 42
+    gpu: str = "a40"
+    hours: int = 2
+
+    def __post_init__(self):
+        _check_limits(self, QS_LIMITS["bert"])
+        if not isinstance(self.base_model, str):
+            raise ClusterError(f"Not a valid model name: {self.base_model!r}")
+        _check_model(self.base_model)
+        if self.scheduler not in SCHEDULERS:
+            raise ClusterError(f"scheduler must be one of {', '.join(SCHEDULERS)}, not {self.scheduler!r}.")
+        if self.class_weights not in CLASS_WEIGHTS:
+            raise ClusterError(f"class_weights must be one of {', '.join(CLASS_WEIGHTS)}, not {self.class_weights!r}.")
+        if not isinstance(self.gpu, str) or not GPU_RE.match(self.gpu):
+            raise ClusterError(f"Not a valid GPU type: {self.gpu!r}")
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "BertParams":
+        _refuse_unknown(cls, data)
+        return cls(**data)
+
+
+@dataclass
+class TfidfParams:
+    """quick_score TF-IDF settings, the knobs of scripts/train_quick_score.py's linear model. Trained on the laptop."""
+    max_word_features: int = 3500
+    max_char_features: int = 3500
+    l2_c: float = 2.5
+    lr: float = 0.25
+    steps: int = 450
+    prior_blend: float = 0.35
+    sg_weight: float = 5.0
+    val_ratio: float = 0.2
+    seed: int = 42
+
+    def __post_init__(self):
+        _check_limits(self, QS_LIMITS["tfidf"])
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "TfidfParams":
+        _refuse_unknown(cls, data)
         return cls(**data)
 
 
@@ -468,6 +548,12 @@ class Cluster:
                 if trained_on is None or trained_on == model:
                     raise ClusterError(f"Fine-tuning run {name!r} (job {job.id}) {'trains on' if trained_on else 'may train on'} "
                                        f"{model}. Wait for it to finish or cancel it first.")
+            elif job.name.startswith(f"{QSCORE_JOB}-"):
+                name = job.name.removeprefix(f"{QSCORE_JOB}-")
+                trained_on = (self.qs_run_params(name) or {}).get("base_model") if NAME_RE.match(name) else None
+                if trained_on is None or trained_on == model:
+                    raise ClusterError(f"quick_score run {name!r} (job {job.id}) {'trains on' if trained_on else 'may train on'} "
+                                       f"{model}. Wait for it to finish or cancel it first.")
         size = self._model_sizes().get(model)
         if size is None:
             raise ClusterError(f"{model} is not downloaded on the cluster.")
@@ -538,7 +624,9 @@ class Cluster:
         return out
 
     def run_log(self, name: str, lines: int = 60) -> str:
-        run_dir = f"{self.workspace}/runs/{_check_name(name)}"
+        return self._latest_slurm_log(f"{self.workspace}/runs/{_check_name(name)}", lines)
+
+    def _latest_slurm_log(self, run_dir: str, lines: int) -> str:
         logs = [f for f in self.list_dir(run_dir) if f.startswith("slurm-")]
         if not logs:
             return ""
@@ -576,6 +664,110 @@ class Cluster:
                 except ValueError:
                     out[name] = {}
         return out
+
+    # ---- quick_score (BERT) training -----------------------------------------------------
+    # Its own folders and job names, so these runs never show up as LLM runs or adapters.
+
+    def ensure_base_model(self, model: str) -> None:
+        """Download a base model on the login node if it isn't cached yet: GPU nodes are offline.
+
+        Only the safetensors weights, config and tokenizer files are fetched (BERT repos also hold TF, Flax and ONNX copies).
+        """
+        _check_model(model)
+        if model in self._model_sizes():
+            return
+        if self.setup_state() != "ready":
+            raise ClusterError("Run the setup on the Cluster page first: it installs the training packages.")
+        script = ("import glob, os, sys; from huggingface_hub import snapshot_download; "
+                  "keep = ['*.json', '*.txt', '*.model', '*.safetensors']; "
+                  "path = snapshot_download(sys.argv[1], allow_patterns=keep); "
+                  "glob.glob(os.path.join(path, '*.safetensors')) or "
+                  "snapshot_download(sys.argv[1], allow_patterns=keep + ['pytorch_model*.bin'])")
+        self.check(f'export HF_HOME="${{HF_HOME:-$HOME/scratch/hf}}" && ~/venvs/finetune/bin/python -c {shlex.quote(script)} '
+                   f'{shlex.quote(model)}', timeout=900)
+
+    def start_quick_score(self, name: str, dataset: bytes, params: "BertParams", test_dataset: bytes | None = None) -> str:
+        """Upload {"text", "label"} JSONL rows and the settings, and submit the BERT training job. Returns the job id."""
+        _check_name(name)
+        run_dir = f"{self.workspace}/qs_runs/{name}"
+        model_dir = f"{self.workspace}/qs_models/{name}"
+        if self.read_text(f"{model_dir}/config.json") is not None:
+            raise ClusterError(f"A quick_score model named {name!r} already exists. Choose another name.")
+        job_name = f"{QSCORE_JOB}-{name}"
+        if any(j.name == job_name for j in self.jobs()):
+            raise ClusterError(f"A job named {name!r} is already queued or running.")
+        config = {**asdict(params), "dataset_sha256": hashlib.sha256(dataset).hexdigest(),
+                  "test_sha256": hashlib.sha256(test_dataset).hexdigest() if test_dataset else None}
+        if (previous := self.qs_run_params(name)) is not None:
+            changed = {k for k in config.keys() | previous.keys()
+                       if k not in ("gpu", "hours") and config.get(k) != previous.get(k)}
+            if changed:
+                raise ClusterError(f"A stopped run named {name!r} used different settings or data "
+                                   f"({', '.join(sorted(changed))}). Choose another name.")
+        self.ensure_base_model(params.base_model)
+        self.upload_scripts()
+        self.upload(dataset, f"{run_dir}/dataset.jsonl")
+        if test_dataset:
+            self.upload(test_dataset, f"{run_dir}/test.jsonl")
+        self.upload(json.dumps(config, indent=2).encode(), f"{run_dir}/params.json")
+        return self._submit(
+            {"SCAMLENS_DIR": self.workspace, "MODEL": params.base_model, "DATASET": f"{run_dir}/dataset.jsonl",
+             "RUN_DIR": run_dir, "MODEL_DIR": model_dir},
+            [f"--job-name={job_name}", f"--output={run_dir}/slurm-%j.log", f"--time={params.hours:02d}:00:00",
+             f"--gres=gpu:{params.gpu}:1"],
+            f"{self.workspace}/scripts/quick_score.sbatch")
+
+    def qs_models(self) -> dict[str, dict]:
+        """Finished quick_score models: name -> metrics.json."""
+        out = {}
+        for name in self.list_dir(f"{self.workspace}/qs_models"):
+            if NAME_RE.match(name) and (raw := self.read_text(f"{self.workspace}/qs_models/{name}/metrics.json")) is not None:
+                out[name] = _load_json(raw) or {}
+        return out
+
+    def qs_runs(self) -> list[dict]:
+        active = {j.name.removeprefix(f"{QSCORE_JOB}-"): j for j in self.jobs() if j.name.startswith(f"{QSCORE_JOB}-")}
+        finished = self.qs_models()
+        out = []
+        for name in sorted(set(self.list_dir(f"{self.workspace}/qs_runs")) | set(finished) | set(active)):
+            if not NAME_RE.match(name):
+                continue
+            job = active.get(name)
+            state = job.state if job else "FINISHED" if name in finished else "STOPPED"
+            out.append({"name": name, "state": state, "job": job, "metrics": finished.get(name)})
+        return out
+
+    def qs_run_log(self, name: str, lines: int = 60) -> str:
+        return self._latest_slurm_log(f"{self.workspace}/qs_runs/{_check_name(name)}", lines)
+
+    def qs_run_params(self, name: str) -> dict | None:
+        return _load_json(self.read_text(f"{self.workspace}/qs_runs/{_check_name(name)}/params.json"))
+
+    def qs_run_metrics(self, name: str, offset: int = 0) -> tuple[list[dict], int]:
+        data = self.read_from(f"{self.workspace}/qs_runs/{_check_name(name)}/metrics.jsonl", offset)
+        rows, used = parse_metrics(data)
+        return rows, offset + used
+
+    def qs_run_eval(self, name: str) -> dict | None:
+        return _load_json(self.read_text(f"{self.workspace}/qs_models/{_check_name(name)}/eval.json"))
+
+    def download_quick_score_model(self, name: str, local_dir: Path) -> None:
+        """Copy a finished model to the laptop. It lands in a temporary folder first, so a broken copy is never used."""
+        remote = f"{self.workspace}/qs_models/{_check_name(name)}"
+        if self.read_text(f"{remote}/config.json") is None:
+            raise ClusterError(f"{name!r} has no finished model on the cluster yet.")
+        temporary = local_dir.with_name(local_dir.name + ".download")
+        shutil.rmtree(temporary, ignore_errors=True)
+        temporary.mkdir(parents=True)
+        with self._client.open_sftp() as sftp:
+            for entry in sftp.listdir_attr(remote):
+                if stat.S_ISREG(entry.st_mode or 0):
+                    sftp.get(f"{remote}/{entry.filename}", str(temporary / entry.filename))
+        for kept in ("params.json", "eval.json", "metrics.json", "log.txt"):  # the laptop's own notes survive
+            if (local_dir / kept).exists() and not (temporary / kept).exists():
+                shutil.copy2(local_dir / kept, temporary / kept)
+        shutil.rmtree(local_dir, ignore_errors=True)
+        temporary.rename(local_dir)
 
     # ---- serving -----------------------------------------------------------------------
 

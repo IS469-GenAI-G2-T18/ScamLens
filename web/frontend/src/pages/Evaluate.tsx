@@ -1,10 +1,10 @@
-import { Plus, Question, Trash, XCircle } from "@phosphor-icons/react";
+import { PencilSimple, Plus, Question, Trash, XCircle } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Comparison, Example, followJob, get, JobEvent, Models, post, postFile, Run, ScamMetrics, Status } from "../api";
 import { Bars, ChartCard, Confusion, MetricsTable, rateFields, seriesColor } from "../components/charts";
 import { Scorecard } from "../components/Scorecard";
 import { RISK, Timeline } from "../components/Timeline";
-import { ErrorNote, Note, percent, Segmented, Thinking, useAction, usePoll, Warnings } from "../components/ui";
+import { ErrorNote, Note, Pager, percent, Segmented, Thinking, useAction, usePage, usePoll, Warnings } from "../components/ui";
 
 interface QuickRow { text: string; label: string; base: string | null; adapter: string | null; base_raw: string; adapter_raw: string }
 interface Quick {
@@ -180,7 +180,6 @@ function TypedMessages({ rows, setRows, problems }: { rows: TypedRow[]; setRows:
         )}
         <span className="tiny">{rows.length} of {MAX_TYPED} messages</span>
       </div>
-      <p className="tiny">Label a message to include it in the accuracy scores. Unlabelled messages are still run through every model, and their verdicts appear side by side.</p>
     </div>
   );
 }
@@ -194,6 +193,7 @@ function StartComparison({ models, tools, running, onStarted }: { models: Models
   const [systems, setSystems] = useState<string[]>(["S4"]);
   const [repeats, setRepeats] = useState(1);
   const [disabled, setDisabled] = useState<string[]>([]);
+  const [name, setName] = useState("");
   const { busy, error, setError, run } = useAction();
 
   // Keep only models the server offers now. A model that stopped being served would stay ticked but hidden,
@@ -233,7 +233,8 @@ function StartComparison({ models, tools, running, onStarted }: { models: Models
       });
       testSetId = created.id;
     }
-    const job = await post<{ id: string }>("/api/evaluate/comparisons", { test_set_id: testSetId, models: chosen, systems, repeats, disabled_tools: disabled });
+    const job = await post<{ id: string }>("/api/evaluate/comparisons", { test_set_id: testSetId, models: chosen, systems, repeats, disabled_tools: disabled, name });
+    setName("");
     onStarted(job.id);
   });
 
@@ -286,7 +287,6 @@ function StartComparison({ models, tools, running, onStarted }: { models: Models
           ))}
           <label className="field">Repeats per message
             <input type="number" min={1} max={10} value={repeats} onChange={(e) => setRepeats(Math.max(1, Math.min(10, Number(e.target.value) || 1)))} />
-            <span className="tiny">Repeats show run-to-run variation. They don't make the intervals narrower.</span>
           </label>
         </fieldset>
         <details>
@@ -302,6 +302,10 @@ function StartComparison({ models, tools, running, onStarted }: { models: Models
       </div>
       <ErrorNote error={error} />
       {cells > 8 && <Note kind="warning">Choose at most 8 model and system combinations, so each can have its own color in the charts.</Note>}
+      <label className="field">
+        Name (optional)
+        <input value={name} maxLength={80} placeholder="e.g. S4 with old quick_score" onChange={(e) => setName(e.target.value)} />
+      </label>
       <div className="row">
         <button className="btn primary" disabled={busy || running || !ready || !cells || cells > 8} onClick={start}>Start comparison</button>
         {ready && cells > 0 && <span className="tiny">{total} investigation{total === 1 ? "" : "s"}</span>}
@@ -401,7 +405,10 @@ function ComparisonView({ doc }: { doc: Comparison }) {
     <div className="stack">
       <div className="card stack-sm">
         <div className="row spread">
-          <h2>{doc.test_set.name}</h2>
+          <div>
+            <h2>{doc.name || doc.test_set.name}</h2>
+            {doc.name && <span className="tiny">{doc.test_set.name}</span>}
+          </div>
           <div className="row">
             <span className="badge">{doc.status}</span>
             <span className={`badge ${doc.config.tool_mode === "replay" ? "good" : "warning"}`}>tools: {doc.config.tool_mode}</span>
@@ -484,7 +491,10 @@ function ComparisonView({ doc }: { doc: Comparison }) {
 export default function EvaluatePage({ active, status, models }: { active: boolean; status: Status | null; models: Models | null }) {
   const [runs, setRuns] = useState<Run[]>([]);
   const [tools, setTools] = useState<string[]>([]);
-  const [saved, setSaved] = useState<{ id: string; status: string; created: string; test_set: { name: string; messages: number }; config: { models: string[]; systems: string[] } }[]>([]);
+  const [saved, setSaved] = useState<{ id: string; name: string | null; status: string; created: string; test_set: { name: string; messages: number }; config: { models: string[]; systems: string[] } }[]>([]);
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const renameAction = useAction();
+  const savedPage = usePage(saved, 10);
   const [current, setCurrent] = useState<string | null>(null);
   const [doc, setDoc] = useState<Comparison | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
@@ -498,6 +508,13 @@ export default function EvaluatePage({ active, status, models }: { active: boole
   usePoll(() => { get<Run[]>("/api/finetune/runs").then(setRuns).catch(() => {}); }, 30000, active && connected);
   const loadSaved = () => get<typeof saved>("/api/evaluate/comparisons").then(setSaved).catch(() => {});
   const loadDoc = (id: string) => get<Comparison>(`/api/evaluate/comparisons/${id}`).then(setDoc).catch(() => {});
+  const saveName = () => renameAction.run(async () => {
+    if (!renaming) return;
+    await post(`/api/evaluate/comparisons/${renaming.id}`, { name: renaming.name }, "PATCH");
+    if (doc?.id === renaming.id) loadDoc(renaming.id);
+    setRenaming(null);
+    await loadSaved();
+  });
 
   const follow = (id: string) => {
     stop.current();
@@ -574,18 +591,40 @@ export default function EvaluatePage({ active, status, models }: { active: boole
             <div className="row">
               {pickedInOrder.length > 0 && <button className="btn small" onClick={() => setPicked([])}>Clear</button>}
               <button className="btn small primary" disabled={pickedInOrder.length < 2} onClick={showCombined}>
-                Show side by side{pickedInOrder.length ? ` (${pickedInOrder.length})` : ""}
+                Compare{pickedInOrder.length ? ` (${pickedInOrder.length})` : ""}
               </button>
             </div>
           </div>
+          <ErrorNote error={renameAction.error} />
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><th aria-label="Pick" /><th>When</th><th>Test set</th><th>Models</th><th>Systems</th><th>Status</th></tr></thead>
+              <thead><tr><th aria-label="Pick" /><th>Name</th><th>When</th><th>Test set</th><th>Models</th><th>Systems</th><th>Status</th></tr></thead>
               <tbody>
-                {saved.map((s) => (
+                {savedPage.rows.map((s) => (
                   <tr key={s.id} className={`clickable ${s.id === current ? "selected" : ""}`} onClick={() => open(s.id)}>
                     <td onClick={(e) => e.stopPropagation()}>
-                      <input type="checkbox" aria-label={`Pick the comparison from ${s.created}`} checked={picked.includes(s.id)} onChange={(e) => togglePick(s.id, e.target.checked)} />
+                      <input type="checkbox" aria-label={`Pick ${s.name ?? `the comparison from ${s.created}`}`} checked={picked.includes(s.id)} onChange={(e) => togglePick(s.id, e.target.checked)} />
+                    </td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      {renaming?.id === s.id ? (
+                        <form className="row" onSubmit={(e) => { e.preventDefault(); saveName(); }}>
+                          <input autoFocus value={renaming.name} maxLength={80} aria-label="Comparison name"
+                            onChange={(e) => setRenaming({ id: s.id, name: e.target.value })}
+                            onKeyDown={(e) => { if (e.key === "Escape") setRenaming(null); }} />
+                          <button className="btn small primary" type="submit" disabled={renameAction.busy}>Save</button>
+                          <button className="btn small" type="button" onClick={() => setRenaming(null)}>Cancel</button>
+                        </form>
+                      ) : (
+                        <div className="row">
+                          {s.name ? <span>{s.name}</span> : <span className="muted">Untitled</span>}
+                          <button type="button" className="icon-button" disabled={s.status === "running"}
+                            title={s.status === "running" ? "Rename it once it finishes" : "Rename"}
+                            aria-label={`Rename ${s.name ?? `the comparison from ${s.created}`}`}
+                            onClick={() => { renameAction.setError(null); setRenaming({ id: s.id, name: s.name ?? "" }); }}>
+                            <PencilSimple size={16} aria-hidden />
+                          </button>
+                        </div>
+                      )}
                     </td>
                     <td className="nowrap"><button className="link" onClick={() => open(s.id)}>{s.created}</button></td>
                     <td>{s.test_set.name} ({s.test_set.messages})</td>
@@ -597,6 +636,10 @@ export default function EvaluatePage({ active, status, models }: { active: boole
               </tbody>
             </table>
           </div>
+          <Pager {...savedPage} label="Saved comparisons pages" />
+          {pickedInOrder.length > 0 && savedPage.pages > 1 && (
+            <span className="tiny">Ticks are kept when you change page, so you can pick comparisons from different pages.</span>
+          )}
         </div>
       )}
       {ready && <ComparisonView doc={doc!} />}

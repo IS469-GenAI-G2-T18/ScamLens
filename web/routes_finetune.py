@@ -109,9 +109,14 @@ def cancel_run(name: str, state: AppState = Depends(get_state)):
 def run_metrics(name: str, state: AppState = Depends(get_state)):
     """Everything so far, for overlaying runs."""
     cluster = state.require_cluster()
+    return read_all_metrics(lambda offset: cluster.run_metrics(name, offset))
+
+
+def read_all_metrics(read_page) -> list[dict]:
+    """Every metrics row so far. read_page(offset) -> (rows, next offset), capped per call."""
     rows, offset = [], 0
     while True:
-        new, next_offset = cluster.run_metrics(name, offset)
+        new, next_offset = read_page(offset)
         if next_offset == offset:
             return merge_metrics(rows)
         rows += new
@@ -129,6 +134,12 @@ async def stream_metrics(name: str, state: AppState = Depends(get_state)):
         active = next((r["job"].state for r in cluster.runs() if r["name"] == name and r["job"]), None)
         return new, next_offset, active
 
+    return metrics_stream(read, state.metrics_poll_s)
+
+
+def metrics_stream(read, poll_s: float) -> EventSourceResponse:
+    """Stream metrics.jsonl rows as they arrive. read(offset) -> (new rows, next offset, job state or None)."""
+
     async def events():
         offset = 0
         while True:
@@ -144,7 +155,7 @@ async def stream_metrics(name: str, state: AppState = Depends(get_state)):
                 yield {"event": "end", "data": "{}"}
                 return
             yield {"event": "waiting", "data": json.dumps({"job_state": active})}
-            await asyncio.sleep(state.metrics_poll_s)
+            await asyncio.sleep(poll_s)
 
     return EventSourceResponse(events(), ping=15)
 
