@@ -28,9 +28,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ZIP_URL = "https://raw.githubusercontent.com/kite1988/nus-sms-corpus/master/smsCorpus_en_xml_2015.03.09_all.zip"
-DEFAULT_OUTPUT = ROOT / "mcp" / "data" / "training" / "nus_sg_ham.csv"
-SEED_CSV = ROOT / "mcp" / "data" / "training" / "sg_messages.csv"
-EXPANDED_CSV = ROOT / "mcp" / "data" / "training" / "sg_messages_expanded.csv"
+DEFAULT_OUTPUT = ROOT / "mcp" / "data" / "training" / "sources" / "nus_sg_ham.csv"
+SEED_CSV = ROOT / "mcp" / "data" / "training" / "sources" / "sg_messages.csv"
+EXPANDED_CSV = ROOT / "mcp" / "data" / "training" / "sources" / "sg_messages_expanded.csv"
 
 
 def download_corpus_xml(url: str = DEFAULT_ZIP_URL) -> str:

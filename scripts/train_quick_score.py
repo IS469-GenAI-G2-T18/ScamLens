@@ -1,8 +1,10 @@
 """Train and evaluate the ScamLens quick_score classifier (Member 3).
 
-By default, trains on the repository's two training datasets:
-- `mcp/data/training/sg_messages.csv` (Singapore scam and genuine messages across SMS, email & chat)
-- `mcp/data/training/uci_sms_spam` (5,574 SMS spam/ham messages, including NUS Singapore SMS corpus)
+By default, trains on (see mcp/data/training/README.md):
+- `mcp/data/training/sg_quick_score_train.csv` (Singapore scam and genuine messages, built by
+  `scripts/prepare_quick_score_data.py`)
+- `mcp/data/training/sources/uci_sms_spam` (5,574 SMS spam/ham messages)
+Score the final model on `mcp/data/training/sg_quick_score_test.csv`, which is never trained on.
 
 Supports two architectures:
 1. `--arch linear` (default, fast CPU):
@@ -16,7 +18,8 @@ Supports two architectures:
 
 Usage examples:
     python scripts/train_quick_score.py
-    python scripts/train_quick_score.py --data mcp/data/training/sg_messages.csv mcp/data/training/uci_sms_spam
+    python scripts/train_quick_score.py --sg-weight 5
+    python scripts/train_quick_score.py --data mcp/data/training/sources/sg_messages.csv mcp/data/training/sources/uci_sms_spam
     python scripts/train_quick_score.py --arch hf --base-model distilbert-base-uncased --epochs 3
 """
 from __future__ import annotations
@@ -43,9 +46,11 @@ from scamlens_tools.quick_score import (  # noqa: E402
     reset_cache,
 )
 
+TRAINING_DIR = MCP_DIR / "data" / "training"
+SOURCES_DIR = TRAINING_DIR / "sources"
 DEFAULT_DATASETS = [
-    MCP_DIR / "data" / "training" / "sg_messages.csv",
-    MCP_DIR / "data" / "training" / "uci_sms_spam",
+    TRAINING_DIR / "sg_quick_score_train.csv",
+    SOURCES_DIR / "uci_sms_spam",
 ]
 
 POSITIVE_LABELS = {"1", "true", "yes", "scam", "spam", "phishing", "smishing", "fraud", "malicious", "likely_scam"}
@@ -563,7 +568,7 @@ def main():
         type=Path,
         nargs="+",
         default=None,
-        help="Paths to training dataset files (default: sg_messages.csv + uci_sms_spam)",
+        help="Paths to training dataset files (default: sg_quick_score_train.csv + sources/uci_sms_spam)",
     )
     parser.add_argument(
         "--expanded",
@@ -584,11 +589,13 @@ def main():
     if args.data:
         data_paths = args.data
     elif args.expanded:
-        expanded_path = MCP_DIR / "data" / "training" / "sg_messages_expanded.csv"
+        expanded_path = SOURCES_DIR / "sg_messages_expanded.csv"
         if not expanded_path.exists():
             raise SystemExit(f"Expanded dataset not found at {expanded_path}. Run python scripts/fetch_nus_corpus.py --merge-seed first.")
-        data_paths = [expanded_path, MCP_DIR / "data" / "training" / "uci_sms_spam"]
+        data_paths = [expanded_path, SOURCES_DIR / "uci_sms_spam"]
     else:
+        if not DEFAULT_DATASETS[0].exists():
+            raise SystemExit(f"{DEFAULT_DATASETS[0]} not found. Build it first: python scripts/prepare_quick_score_data.py")
         data_paths = [p for p in DEFAULT_DATASETS if p.exists()]
     if not data_paths:
         raise SystemExit("No training dataset files found.")

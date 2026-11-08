@@ -413,8 +413,10 @@ Every investigation generates a structured audit log in `traces/<group>/<run_id>
 # Hit@1, hit@3 and MRR for search_advisories on mcp/data/advisory_eval.csv
 cd mcp && ../.venv/bin/python eval_advisories.py && cd ..
 
-# Retrain quick_score on mcp/data/training/ (overwrites linear_model.json; add --output <path> to save elsewhere)
-.venv/bin/python scripts/train_quick_score.py
+# Rebuild quick_score's train/test files, then retrain (overwrites linear_model.json; add --output <path> to save elsewhere)
+# See mcp/data/training/README.md for what each data file is
+.venv/bin/python scripts/prepare_quick_score_data.py
+.venv/bin/python scripts/train_quick_score.py --sg-weight 5
 `
 
 #### 6. Run Agent Evaluation Scorecard (Member 4)
@@ -544,7 +546,7 @@ When you open the project in Claude Code (VS Code or terminal), approve the serv
 | `mock_tools/server.py` | Mock Tool Server | Fast, deterministic stand-in with the same tool names and output fields; used when `MCP_SERVER_CMD` is not set |
 | `mcp/server.py` | Real MCP Tool Server | Publishes the 7 tools: `check_link`, `check_sender`, `check_email_headers`, `check_qr`, `check_conversation`, `search_advisories`, `quick_score` |
 | `mcp/scamlens_tools/` | Tool Implementations | Link, sender, email, QR and conversation checkers, lookups (live / record / replay), `advisories.py` (advisory search), `quick_score.py` (classifier) |
-| `mcp/data/` | Reference & Model Data | Official brand domains and contacts, `advisories.csv` (14 advisories), `advisory_eval.csv`, training data, `quick_score/linear_model.json` |
+| `mcp/data/` | Reference & Model Data | Official brand domains and contacts, `advisories.csv` (14 advisories), `advisory_eval.csv`, quick_score training data (`training/`, see its README), `quick_score/linear_model.json` |
 | `mcp/eval_advisories.py` | Evaluation Utility | Measures advisory search hit@1, hit@3, MRR and false strong matches for each search method |
 | `mcp/tests/` | Tool Tests | 76 offline tests for the tools, advisory search, classifier, and contract compatibility with the mock |
 | `web/` | Web App Backend | FastAPI server (`.venv/bin/python -m web`): investigations, cluster control, fine-tuning streams and comparisons, on localhost only |
