@@ -33,7 +33,7 @@ def small_csv(path, per_label: int) -> bytes:
 # ---- settings ---------------------------------------------------------------------------
 
 def test_bert_and_tfidf_settings_check_their_limits():
-    assert BertParams().base_model == "distilbert/distilbert-base-uncased" and TfidfParams().steps == 450
+    assert BertParams().base_model == "google-bert/bert-base-uncased" and TfidfParams().steps == 450
     assert BertParams(batch_size=8.0).batch_size == 8 and isinstance(BertParams(batch_size=8.0).batch_size, int)
     for bad in (dict(lr=1.0), dict(max_length=4096), dict(class_weights="heavy"), dict(base_model="a b"),
                 dict(scheduler="warp"), dict(gpu="a40;rm")):
@@ -50,7 +50,7 @@ def test_bert_and_tfidf_settings_check_their_limits():
 class QsCluster(FakeCluster):
     """FakeCluster with a model cache and a finished setup."""
 
-    def __init__(self, cached=("distilbert/distilbert-base-uncased",), setup="ready", **kwargs):
+    def __init__(self, cached=("google-bert/bert-base-uncased",), setup="ready", **kwargs):
         super().__init__(**kwargs)
         self.cached, self.setup = set(cached), setup
 
@@ -69,7 +69,7 @@ def test_quick_score_job_uploads_and_submits_under_its_own_name():
     assert c.start_quick_score("qs1", b'{"text": "a", "label": "scam"}\n', BertParams(hours=3), b"{}\n") == "555"
     ws = "/home/me/scratch/scamlens"
     assert f"{ws}/qs_runs/qs1/dataset.jsonl" in c.uploads and f"{ws}/qs_runs/qs1/test.jsonl" in c.uploads
-    assert json.loads(c.uploads[f"{ws}/qs_runs/qs1/params.json"])["base_model"] == "distilbert/distilbert-base-uncased"
+    assert json.loads(c.uploads[f"{ws}/qs_runs/qs1/params.json"])["base_model"] == "google-bert/bert-base-uncased"
     assert f"{ws}/scripts/quick_score_train.py" in c.uploads and f"{ws}/scripts/quick_score.sbatch" in c.uploads
     submit = next(cmd for cmd in c.commands if "sbatch" in cmd)
     assert "--job-name=scamlens-qscore-qs1" in submit and "--time=03:00:00" in submit and "quick_score.sbatch" in submit
@@ -80,7 +80,7 @@ def test_missing_base_model_is_downloaded_on_the_login_node_first():
     c = QsCluster(cached=())
     c.start_quick_score("qs1", b"{}\n", BertParams())
     download = next(cmd for cmd in c.commands if "snapshot_download" in cmd)
-    assert "distilbert/distilbert-base-uncased" in download and "safetensors" in download
+    assert "google-bert/bert-base-uncased" in download and "safetensors" in download
     assert c.commands.index(download) < next(i for i, cmd in enumerate(c.commands) if "sbatch" in cmd)
 
 
@@ -107,9 +107,9 @@ def test_quick_score_runs_stay_apart_from_llm_runs():
 
 def test_base_model_cant_be_deleted_while_a_quick_score_job_trains_on_it():
     c = QsCluster(jobs="1|scamlens-qscore-qs1|RUNNING|1:00|2:00:00|avenue|avenue\n")
-    c.read_text = lambda path: json.dumps({"base_model": "distilbert/distilbert-base-uncased"}) if path.endswith("params.json") else None
+    c.read_text = lambda path: json.dumps({"base_model": "google-bert/bert-base-uncased"}) if path.endswith("params.json") else None
     with pytest.raises(ClusterError, match="quick_score run 'qs1'"):
-        c.delete_model("distilbert/distilbert-base-uncased")
+        c.delete_model("google-bert/bert-base-uncased")
 
 
 # ---- the cluster training script (no torch needed) -------------------------------------

@@ -73,7 +73,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--test-dataset", type=Path, help="Scored after training instead of the validation rows")
     parser.add_argument("--run-dir", type=Path, required=True, help="Checkpoints and metrics for this run")
     parser.add_argument("--model-dir", type=Path, required=True, help="Where the finished model goes")
-    parser.add_argument("--base-model", default="distilbert/distilbert-base-uncased")
+    parser.add_argument("--base-model", default="google-bert/bert-base-uncased")
     parser.add_argument("--epochs", type=float, default=3)
     parser.add_argument("--lr", type=float, default=2e-5)
     parser.add_argument("--batch-size", type=int, default=16)

@@ -79,6 +79,14 @@ PATTERNS = [
 _COMPILED = {k: re.compile(rx, re.I) for k, (_, rx) in SIGNALS.items()}
 _ASKS = {"payment_request", "credentials_request", "remote_access"}
 
+# Wording that mentions codes or transfers without asking for them, as genuine banks write it:
+# "Never share your OTP", "IT will never ask for your password", "Did you just try to transfer SGD 500?".
+# Only that clause is set aside (up to the next comma or full stop), so a request later in the line still counts.
+_NOT_A_REQUEST = re.compile(
+    r"\b(?:never|do not|don'?t|will not|won'?t)\s+(?:\w+\s+){0,2}?"
+    r"(?:share|give|reveal|disclose|tell|ask(?: you)? for|send|key in|enter)\b[^,.;!?\n]*"
+    r"|\bdid you (?:just )?(?:try to |attempt to |make |initiate |request )?[^.!?\n]*\?", re.I)
+
 
 def _quote(line: str, limit: int = 120) -> str:
     line = line.strip()
@@ -90,8 +98,9 @@ def check_conversation(text: str) -> dict:
     lines = [ln for ln in text.splitlines() if ln.strip()]
     found: dict[str, dict] = {}
     for i, line in enumerate(lines, start=1):
+        asks_in = _NOT_A_REQUEST.sub(" ", line)
         for key, rx in _COMPILED.items():
-            if key not in found and rx.search(line):
+            if key not in found and rx.search(asks_in if key in _ASKS else line):
                 found[key] = {"signal": key, "meaning": SIGNALS[key][0], "first_seen_line": i, "quote": _quote(line)}
 
     timeline = sorted(found.values(), key=lambda s: s["first_seen_line"])
@@ -123,5 +132,7 @@ def check_conversation(text: str) -> dict:
         "escalates_to_a_request": escalates,
         "first_request": asks[0] if asks else None,
         "risk": risk,
-        "note": "Reads wording only. Check any links, numbers and payment details separately.",
+        "note": "Reads wording only. Check any links, numbers and payment details separately."
+                + (" Only one message was given: this check is built for conversations, so judge a single "
+                   "message by what it asks you to do." if len(lines) == 1 else ""),
     }

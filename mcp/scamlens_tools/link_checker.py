@@ -194,8 +194,12 @@ def check_url(url: str) -> dict:
 
     if first_reg in SHORTENERS:
         flags.append(f"short link that hides its destination ({first_reg})")
-    if len(chain) > 2:
-        flags.append(f"redirects {len(chain) - 1} times before arriving")
+    # http -> https and adding "www." stay on the same site, as almost every real site does. Only hops that move
+    # to another site count: passing through one or more sites on the way is how scam links hide where they go.
+    sites = [registered_domain(_hostname(u)) for u in chain]
+    other_sites = sum(1 for a, b in zip(sites, sites[1:]) if a != b)
+    if other_sites >= 2:
+        flags.append(f"redirects through {other_sites} different sites before arriving")
     if _is_ip(host):
         flags.append("points to a raw IP address instead of a name")
 

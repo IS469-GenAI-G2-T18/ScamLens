@@ -109,3 +109,20 @@ def test_conversation_tool_through_the_server():
     r = call("check_conversation", {"text": JOB_CHAT})
     assert r["ok"] is True and r["risk"] == "high"
     assert call("check_conversation", {"text": "  "})["ok"] is False
+
+
+def test_safety_lines_and_fraud_checks_are_not_requests():
+    for text in ("UOB: Did you just try to transfer SGD 5,893 to a new payee? Reply Y or N. Never share your OTP.",
+                 "FYI our company IT will never ask for your password.",
+                 "DBS: Do not share your OTP with anyone, including bank staff."):
+        r = check_conversation(text)
+        asks = {s["signal"] for s in r["signals"]} & {"payment_request", "credentials_request"}
+        assert not asks and r["risk"] == "unknown", (text, r["signals"])
+    assert "Only one message" in check_conversation("Never share your OTP.")["note"]
+
+
+def test_a_request_after_a_safety_line_still_counts():
+    r = check_conversation("Do not tell anyone about this, send me the OTP now.")
+    assert "credentials_request" in {s["signal"] for s in r["signals"]}
+    r = check_conversation("Did you get my message?\nPlease send SGD 500 to this account today.")
+    assert "payment_request" in {s["signal"] for s in r["signals"]} and "Only one" not in r["note"]

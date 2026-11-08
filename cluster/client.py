@@ -125,7 +125,7 @@ def _refuse_unknown(cls, data: dict) -> None:
 @dataclass
 class BertParams:
     """quick_score BERT settings. Creating one checks it. Uploaded as qs_runs/<name>/params.json."""
-    base_model: str = "distilbert/distilbert-base-uncased"
+    base_model: str = "google-bert/bert-base-uncased"
     epochs: float = 3
     lr: float = 2e-5
     batch_size: int = 16
