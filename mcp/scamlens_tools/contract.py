@@ -110,6 +110,11 @@ def _email_sender(sender: str) -> dict:
     }
 
 
+def _not_a_sender_name(sender: str) -> bool:
+    """SMS sender names are short labels ("OCBC", "gov.sg", "Ninja Van"), never directions or sentences."""
+    return any(c in sender for c in "<>") or len(sender.split()) >= 3
+
+
 def sender(sender: str, channel: str = "sms", claimed_org: str = "") -> dict:
     sender = sender.strip()
     if not sender:
@@ -125,6 +130,12 @@ def sender(sender: str, channel: str = "sms", claimed_org: str = "") -> dict:
             "notes": "A chat contact name is chosen by the user or sender and cannot be verified. "
                      "This is neither a warning sign nor proof of safety.",
         }
+
+    if not looks_like_phone and _not_a_sender_name(sender):
+        # e.g. "OCBC website > Contact us" lifted from the message body. Checking it would report
+        # "not one of OCBC's sender names", which reads like an impostor. ok=False: nothing to cite.
+        return {"ok": False, "error": f"'{sender}' is not a sender name or phone number. Use check_sender only on "
+                                      "the sender shown to the user and on numbers or emails in the harness notes."}
 
     r = _check_phone_or_id(sender, claimed_org)
     owner = r.get("official_owner")

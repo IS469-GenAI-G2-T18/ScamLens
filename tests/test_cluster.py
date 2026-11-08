@@ -40,7 +40,7 @@ def test_labelled_csv_becomes_chat_examples():
 
 
 def test_repo_datasets_are_accepted():
-    for path in ("data/sample_messages.jsonl", "mcp/data/training/sg_messages.csv"):
+    for path in ("data/sample_messages.jsonl", "mcp/data/training/sources/sg_messages.csv"):
         d = prepare_dataset(path, (ROOT / path).read_bytes())
         assert d.examples and len(d.counts) == 2 and not d.skipped
 

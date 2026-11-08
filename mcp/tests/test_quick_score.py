@@ -13,7 +13,7 @@ from scamlens_tools.quick_score import DEFAULT_LINEAR_JSON, quick_score, reset_c
 
 ROOT = Path(__file__).resolve().parents[2]
 SAMPLE_MESSAGES = ROOT / "data" / "sample_messages.jsonl"
-SG_MESSAGES = ROOT / "mcp" / "data" / "training" / "sg_messages.csv"
+SG_MESSAGES = ROOT / "mcp" / "data" / "training" / "sources" / "sg_messages.csv"
 
 
 @pytest.fixture(autouse=True)

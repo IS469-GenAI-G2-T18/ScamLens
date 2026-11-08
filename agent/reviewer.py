@@ -10,6 +10,9 @@ from .prompts import REVIEWER_SYSTEM, reviewer_user_message
 from .schemas import Verdict
 from .tracing import Trace
 
+# Checks that say whether the sender, links or email are official. Shown to the reviewer even when uncited.
+CONTEXT_TOOLS = {"check_sender", "check_link", "check_email_headers"}
+
 
 def check_citations(verdict: Verdict, evidence: dict[str, dict]) -> list[str]:
     issues = []
@@ -50,9 +53,12 @@ async def review(verdict: Verdict, evidence: dict[str, dict], llm, cfg: AgentCon
         layer = "llm"
         cited_ids = {eid for f in verdict.findings for eid in f.evidence}
         cited = {eid: evidence[eid] for eid in sorted(cited_ids)}
+        # Uncited sender/link/header checks too, so a draft can't hide an "official sender" result by not citing it.
+        other = {eid: e for eid, e in sorted(evidence.items())
+                 if eid not in cited_ids and e.get("tool") in CONTEXT_TOOLS}
         resp = await llm.chat(
             [{"role": "system", "content": REVIEWER_SYSTEM},
-             {"role": "user", "content": reviewer_user_message(verdict.model_dump(), cited)}],
+             {"role": "user", "content": reviewer_user_message(verdict.model_dump(), cited, other)}],
             temperature=0.0,
         )
         trace.add_usage(resp.usage)
