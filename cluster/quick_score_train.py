@@ -241,6 +241,8 @@ def train(args, tokenizer, train_rows, val_rows, n_rows):
     temporary = args.run_dir / "model_tmp"
     shutil.rmtree(temporary, ignore_errors=True)
     trainer.model.save_pretrained(temporary, safe_serialization=True)
+    # Saved in tokenizer_config.json, so quick_score() reads messages at the length the model was trained on.
+    tokenizer.model_max_length = args.max_length
     tokenizer.save_pretrained(temporary)
     (temporary / "metrics.json").write_text(json.dumps(metrics, indent=2))
     args.model_dir.parent.mkdir(parents=True, exist_ok=True)

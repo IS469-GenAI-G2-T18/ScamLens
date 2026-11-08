@@ -362,6 +362,12 @@ def test_same_name_resumes_only_with_the_same_settings():
         c.start_finetune("v1", b"other\n", "Qwen/x", params=FinetuneParams())
 
 
+def test_non_finite_metrics_become_gaps_so_the_response_is_valid_json():
+    rows, _ = parse_metrics(b'{"step": 1, "loss": 0.2, "grad_norm": Infinity}\n{"step": 2, "loss": NaN}\n')
+    assert rows == [{"step": 1, "loss": 0.2, "grad_norm": None}, {"step": 2, "loss": None}]
+    json.dumps(rows, allow_nan=False)
+
+
 def test_metrics_wait_for_complete_lines_and_latest_entry_wins():
     rows, used = parse_metrics(b'{"step": 1, "loss": 2.0}\nnot json\n{"step": 2, "lo')
     assert [r["step"] for r in rows] == [1] and used == len(b'{"step": 1, "loss": 2.0}\nnot json\n')
