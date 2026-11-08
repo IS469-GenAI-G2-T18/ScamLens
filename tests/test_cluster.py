@@ -420,6 +420,13 @@ def test_test_sets_get_safe_ids_and_overlap_is_found():
     assert count_overlap(["Pay NOW", "OTP 123"], train) == 1
 
 
+def test_test_set_chat_apps_become_chat():
+    rows = [{"text": f"msg {c}", "label": "scam", "channel": c}
+            for c in ["WhatsApp", "telegram", "dating_app", "Call Transcript", "sms_or_chat", "fax", "EMAIL", ""]]
+    messages, _ = prepare_test_set("a.jsonl", jsonl(*rows))
+    assert [m["channel"] for m in messages] == ["chat", "chat", "chat", "chat", "sms", "sms", "email", "sms"]
+
+
 class PromptOnlyServer(paramiko.ServerInterface):
     """Like a cluster whose PAM setup refuses the plain password method and only accepts the password at a prompt."""
 
