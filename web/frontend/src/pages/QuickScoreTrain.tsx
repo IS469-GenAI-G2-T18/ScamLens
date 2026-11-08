@@ -293,6 +293,56 @@ function Charts({ run, active }: { run: QsRun; active: boolean }) {
   );
 }
 
+/** 3e-05 reads as 0.00003 (3e-05), so tiny learning rates are readable either way. */
+function settingValue(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "number" && value !== 0 && Math.abs(value) < 0.001) {
+    return `${value.toFixed(Math.min(20, Math.ceil(-Math.log10(Math.abs(value))) + 2)).replace(/0+$/, "")} (${value.toExponential().replace(/e-(\d)$/, "e-0$1")})`;
+  }
+  return String(value);
+}
+
+function RunSettings({ run }: { run: QsRun }) {
+  if (!run.params) {
+    return (
+      <p className="small muted">
+        {run.kind === "bert" ? "Settings are kept on the cluster. Connect on the Cluster page to see them." : "No settings were saved for this run."}
+      </p>
+    );
+  }
+  const params = run.params;
+  return (
+    <details className="run-settings" open>
+      <summary>Settings</summary>
+      <div className="stack-sm disclosure-body">
+        {GROUPS[run.kind].map((group) => {
+          const fields = group.fields.filter(([field]) => field in params);
+          if (!fields.length) return null;
+          return (
+            <div key={group.title}>
+              <div className="fieldset-title eyebrow">{group.title}</div>
+              <dl className="settings-grid">
+                {fields.map(([field, label]) => (
+                  <div key={field}><dt>{label}</dt><dd>{settingValue(params[field])}</dd></div>
+                ))}
+              </dl>
+            </div>
+          );
+        })}
+        {run.files && (
+          <div>
+            <div className="fieldset-title eyebrow">Data</div>
+            <dl className="settings-grid">
+              <div><dt>Training files</dt><dd>{run.files.join(", ")}</dd></div>
+              <div><dt>Test file</dt><dd>{run.test_file ?? "none"}</dd></div>
+            </dl>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
 function RunDetail({ run, live, active, onChanged }: { run: QsRun; live: QsLive | null; active: boolean; onChanged: () => void }) {
   const [log, setLog] = useState("");
   const { busy, error, run: act } = useAction();
@@ -302,6 +352,11 @@ function RunDetail({ run, live, active, onChanged }: { run: QsRun; live: QsLive 
   const use = () => {
     if (!window.confirm(`Make ${run.name} the live quick_score model? It replaces ${live?.label ?? "the current model"}. You can undo this.`)) return;
     act(async () => { await post(`${API}/runs/${run.name}/activate`); onChanged(); });
+  };
+  const remove = () => {
+    const where = run.kind === "bert" ? "on this laptop and on the cluster (model, logs and charts)" : "on this laptop";
+    if (!window.confirm(`Delete ${run.name}? Its files ${where} are removed for good, along with its test scores.`)) return;
+    act(async () => { await post(`${API}/runs/${run.name}`, undefined, "DELETE"); onChanged(); });
   };
   return (
     <div className="stack">
@@ -318,10 +373,13 @@ function RunDetail({ run, live, active, onChanged }: { run: QsRun; live: QsLive 
               </button>
             )}
             {run.downloaded && !run.live && run.state === "FINISHED" && <button className="btn small primary" disabled={busy} onClick={use}>Use this model</button>}
+            {!run.live && !running && !run.downloading && (
+              <button className="btn small danger" disabled={busy} onClick={remove}>Delete</button>
+            )}
           </div>
         </div>
         <ErrorNote error={error ?? run.error} />
-        {run.files && <p className="tiny">Trained on {run.files.join(", ")}{run.test_file ? `; tested on ${run.test_file}` : ""}.</p>}
+        <RunSettings run={run} />
         {run.kind === "tfidf" && running && <p className="small muted">Training on this laptop...</p>}
         {run.kind === "tfidf" && (run.state === "STOPPED" || run.state === "FAILED") && (
           <Note>To train it again, submit with the same name. It starts from the beginning.</Note>

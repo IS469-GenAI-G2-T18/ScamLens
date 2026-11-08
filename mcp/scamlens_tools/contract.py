@@ -144,9 +144,10 @@ def sender(sender: str, channel: str = "sms", claimed_org: str = "") -> dict:
     if r["kind"] == "phone":
         out["is_official"] = owner is not None
         out["is_overseas"] = bool(r.get("country")) and r.get("country") != "SG"
-        if not claimed_org and owner is None:
-            out["could_not_check"] = ["who the number belongs to: it is not on our official list, "
-                                      "and no organisation was named to compare it with"]
+        if not claimed_org and owner is None and r.get("valid"):
+            out["could_not_check"] = out.get("could_not_check", []) + [
+                "who the number belongs to: it is not on our official list, "
+                "and no organisation was named to compare it with"]
     else:
         # None = not on our list and nothing suspicious about the name: we can't tell either way.
         out["is_registered"] = True if owner else (None if r["risk"] == "unknown" else False)

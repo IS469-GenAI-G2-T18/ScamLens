@@ -24,8 +24,13 @@ PII_PATTERNS = [
     ("[NRIC]", re.compile(r"\b[STFGM]\d{7}[A-Z]\b", re.I)),
     ("[CARD]", re.compile(r"\b(?:\d{4}[ -]?){3}\d{1,7}\b")),
     ("[ACCOUNT]", re.compile(r"\b\d{3}-\d{5,6}-\d{1,3}\b")),
-    ("[OTP]", re.compile(r"\b(OTP|PIN|code)\b([^\d\n]{0,12})\d{4,8}\b", re.I)),
+    # "OTP is 482913", "code: 381-024"
+    ("[OTP]", re.compile(r"\b(OTP|PIN|code|passcode|password)\b([^\d\n]{0,12})(?:\d{4,8}|\d{3}[- ]\d{3})\b", re.I)),
 ]
+# "552810 is your Grab verification code": the code comes first. Only right before "is your/the ... code",
+# so the end of a phone number earlier in a sentence is never taken for one.
+OTP_FIRST = re.compile(r"(?<![\d+])(?<!\d[ -])(?:\d{4,8}|\d{3}[- ]\d{3})\b"
+                       r"(?=\s+is\s+(?:your|the)\b[^\d\n]{0,30}?\b(?:OTP|PIN|code|passcode|password)\b)", re.I)
 
 # ---------- 3. clues ----------
 EMAIL_RE = re.compile(r"[\w.+-]+@(?:[\w-]+\.)+[^\W\d_]{2,}", re.UNICODE)
@@ -106,6 +111,8 @@ def mask_pii(text: str) -> tuple[str, dict[str, int]]:
     for label, pattern in PII_PATTERNS:
         if label == "[OTP]":
             text, n = pattern.subn(lambda m: m.group(1) + m.group(2) + label, text)
+            text, n_first = OTP_FIRST.subn(label, text)
+            n += n_first
         else:
             text, n = pattern.subn(label, text)
         if n:
@@ -134,10 +141,16 @@ def extract_urls(text: str) -> list[str]:
     return found
 
 
+SG_WITHOUT_PLUS = re.compile(r"65([3689]\d{3})(\d{4})")
+
+
 def extract_phones(text: str) -> list[str]:
     found = []
     for m in PHONE_RE.finditer(text):
         phone = m.group(0).strip()
+        # "6589012345" is +65 8901 2345 with the plus left off; without it, it reads as an invalid local number.
+        if sg := SG_WITHOUT_PLUS.fullmatch(re.sub(r"[ -]", "", phone)):
+            phone = f"+65 {sg.group(1)} {sg.group(2)}"
         if phone not in found:
             found.append(phone)
     return found

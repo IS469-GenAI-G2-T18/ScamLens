@@ -289,6 +289,38 @@ def activate(name: str):
         raise _bad_request(e) from e
 
 
+@router.delete("/runs/{name}")
+def delete_run(name: str, state: AppState = Depends(get_state)):
+    """Remove a run everywhere it is kept: its folder on this laptop and, for BERT, its two folders on the cluster.
+    The live model is refused. An earlier live model kept for "Undo" is a separate copy, so undo still works."""
+    store = _store()
+    try:
+        folder = store.candidate(name)
+    except ValueError as e:
+        raise _bad_request(e) from e
+    if store.live()["name"] == name:
+        raise HTTPException(409, f"{name} is the live quick_score model. Make another run live first.")
+    if f"TF-IDF {name}" in {j.title for j in state.running("qs-train")}:
+        raise HTTPException(409, f"{name} is still training. Wait for it to finish.")
+    if f"Download {name}" in {j.title for j in state.running("qs-download")}:
+        raise HTTPException(409, f"{name} is still downloading. Wait for it to finish.")
+    meta = store.meta(name) or {}
+    removed = []
+    if meta.get("kind") != "tfidf":
+        if state.cluster is None:
+            # Deleting only the laptop copy would leave the run listed as soon as the cluster reconnects.
+            raise HTTPException(409, "Connect on the Cluster page first, so the cluster copy is deleted too.")
+        try:
+            state.require_cluster().delete_quick_score_run(name)
+        except ClusterError as e:
+            raise HTTPException(409, str(e)) from e
+        removed.append("cluster")
+    if folder.exists():
+        store.reset(name)
+        removed.append("laptop")
+    return {"deleted": name, "removed": removed}
+
+
 @router.get("/live")
 def live():
     return _store().live()

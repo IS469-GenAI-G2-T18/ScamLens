@@ -221,3 +221,103 @@ def test_prune_deletes_old_investigate_and_smoke_traces_but_never_compare(tmp_pa
     assert sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*.jsonl")) == [
         "compare/c1/old.jsonl", "investigate/new.jsonl"]
     assert not (tmp_path / "smoke" / "S4-x").exists()  # the emptied smoke folder goes too
+
+
+NO_SENDER = {"id": "m002", "text": "OCBC: 552810 is your verification code. Call +65 8123 4567 if this was not you.",
+             "channel": "sms"}
+
+
+def _tool_events(r):
+    return [e["data"] for e in load_trace(r.trace_path) if e["type"] == "tool_call"]
+
+
+def test_check_sender_on_a_name_from_the_message_is_refused_for_free(tmp_path):
+    for system in ("S3", "S4"):
+        llm = ScriptedLLM([call("check_sender", sender="OCBC", channel="sms"),
+                           call("check_sender", sender="552810", channel="sms"), submit("unsure")])
+        r = run_scamlens(NO_SENDER, cfg(tmp_path, system), llm=llm)
+        events = _tool_events(r)
+        assert r.tool_calls == 0 and r.tools_used == []
+        assert all(not e["result"]["ok"] and "skip this check" in e["result"]["error"] for e in events)
+        assert "no sender was shown" in events[0]["result"]["error"]
+
+
+def test_check_sender_on_a_number_from_the_message_runs(tmp_path):
+    # Written without the plus and spaces: still the number the harness found.
+    llm = ScriptedLLM([call("check_sender", sender="6581234567", channel="sms", claimed_org="OCBC"), submit("unsure")])
+    r = run_scamlens(NO_SENDER, cfg(tmp_path, "S3"), llm=llm)
+    assert r.tool_calls == 1 and _tool_events(r)[0]["result"]["ok"] is True
+
+
+def test_the_shown_sender_and_its_email_address_can_be_checked(tmp_path):
+    email = {"id": "m003", "text": "Your parcel is held.", "channel": "email",
+             "sender": "SingPost <notice@singpost-redelivery.top>"}
+    llm = ScriptedLLM([call("check_sender", sender="notice@singpost-redelivery.top", channel="email"),
+                       submit("unsure")])
+    r = run_scamlens(email, cfg(tmp_path, "S3"), llm=llm)
+    assert r.tool_calls == 1 and _tool_events(r)[0]["result"]["ok"] is True
+
+
+def test_a_failed_check_is_not_run_again(tmp_path):
+    llm = ScriptedLLM([call("check_link", url="???"), call("check_link", url="???"), submit("unsure")])
+    r = run_scamlens(DBS_SMS, cfg(tmp_path, "S3"), llm=llm)
+    events = _tool_events(r)
+    assert r.tool_calls == 1 and len(events) == 2
+    assert events[1].get("cached") is True and "already ran this exact check" in llm.requests[2]["messages"][-1]["content"]
+
+
+GENUINE_SMS = {"id": "m004", "text": "Maybank: A card transaction of SGD 45.20 was made with your card ending 1234.",
+               "channel": "sms", "sender": "Maybank"}
+
+
+def _review(risk_ok, suggested, reason="r"):
+    return text(json.dumps({"findings": [{"finding": 1, "supported": True, "reason": "ok"}],
+                            "risk_ok": risk_ok, "risk_reason": reason, "suggested_risk": suggested}))
+
+
+def test_reviewer_cannot_raise_the_risk_on_gaps(tmp_path):
+    llm = ScriptedLLM([
+        call("check_sender", sender="Maybank", channel="sms", claimed_org="Maybank"),
+        submit("likely_genuine", findings=[{"claim": "Sender could not be checked; no warning sign.", "evidence": ["T1"]}]),
+        _review(False, "likely_scam", "the sender is not on the official list, a warning sign"),
+    ])
+    r = run_scamlens(GENUINE_SMS, cfg(tmp_path), llm=llm)
+    assert r.verdict.risk == "likely_genuine" and r.review_approved is True and r.review_rounds == 0
+    ignored = [e for e in load_trace(r.trace_path) if e["type"] == "review_risk_ignored"]
+    assert len(ignored) == 1 and ignored[0]["data"]["suggested"] == "likely_scam"
+
+
+def test_reviewer_sees_the_message(tmp_path):
+    llm = ScriptedLLM([call("check_link", url="dbs-secure.co"),
+                       submit("likely_scam", findings=[{"claim": "Look-alike link", "evidence": ["T1"]}]),
+                       _review(True, "likely_scam")])
+    run_scamlens(DBS_SMS, cfg(tmp_path), llm=llm)
+    reviewer_prompt = llm.requests[-1]["messages"][-1]["content"]
+    assert "MESSAGE" in reviewer_prompt and "Verify at dbs-secure.co" in reviewer_prompt
+
+
+def test_reviewer_can_raise_the_risk_with_a_warning_sign(tmp_path):
+    llm = ScriptedLLM([
+        call("check_link", url="dbs-secure.co"),
+        submit("likely_genuine", findings=[{"claim": "Link checked", "evidence": ["T1"]}]),
+        _review(False, "likely_scam", "T1 shows a look-alike link"),
+        submit("likely_scam", findings=[{"claim": "Look-alike link", "evidence": ["T1"]}]),
+        _review(True, "likely_scam"),
+    ])
+    r = run_scamlens(DBS_SMS, cfg(tmp_path), llm=llm)
+    assert r.verdict.risk == "likely_scam" and r.review_rounds == 1 and r.review_approved is True
+
+
+def test_two_rejected_risk_levels_end_as_unsure(tmp_path):
+    # Official sender and a look-alike link: the reviewer may push either way, and rejects both drafts.
+    llm = ScriptedLLM([
+        calls(("check_sender", {"sender": "DBS", "channel": "sms", "claimed_org": "DBS"}),
+              ("check_link", {"url": "dbs-secure.co"})),
+        submit("likely_genuine", findings=[{"claim": "Official sender", "evidence": ["T1"]}]),
+        _review(False, "unsure", "ignores the look-alike link in T2"),
+        submit("likely_scam", findings=[{"claim": "Look-alike link", "evidence": ["T2"]}]),
+        _review(False, "unsure", "ignores the official sender in T1"),
+    ])
+    r = run_scamlens(DBS_SMS, cfg(tmp_path), llm=llm)
+    assert r.verdict.risk == "unsure" and r.review_approved is False
+    assert any(e["type"] == "review_fallback" for e in load_trace(r.trace_path))

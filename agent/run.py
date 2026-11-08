@@ -78,8 +78,9 @@ class ScamLens:
 
         rounds, approved = 0, None
         if cfg.use_reviewer:
+            first_risk = verdict.risk
             while True:
-                result = await review(verdict, inv.evidence, self.llm, cfg, trace)
+                result = await review(verdict, inv.evidence, self.llm, cfg, trace, message=prepared.text_for_llm)
                 approved = result["approved"]
                 trace.log("review", round=rounds, **result)
                 if approved or rounds >= cfg.max_review_rounds:
@@ -89,6 +90,14 @@ class ScamLens:
                 verdict = await inv.run(max_steps=cfg.retry_steps)
             if not approved:
                 verdict = drop_unsupported(verdict, inv.evidence)
+                if result["risk_objection"] and rounds and verdict.risk != first_risk and verdict.risk != "unsure":
+                    # The reviewer rejected the risk level of the first draft and of the one it pushed the agent
+                    # to. Neither is backed, so do not keep whichever came last.
+                    trace.log("review_fallback", first=first_risk, last=verdict.risk, final="unsure")
+                    verdict = verdict.model_copy(update={
+                        "risk": "unsure",
+                        "could_not_check": verdict.could_not_check + [
+                            "The checks did not settle whether this is a scam, so treat it with care."]})
 
         out = RunResult(
             run_id=run_id, message_id=message.get("id"), verdict=verdict,

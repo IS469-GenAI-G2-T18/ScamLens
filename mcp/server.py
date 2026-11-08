@@ -70,6 +70,7 @@ def check_sender(sender: str, channel: str = "sms", claimed_org: str = "") -> di
     and type (mobile, hotline), overseas numbers, and email display names that don't match the address.
     Our list of official senders is incomplete: risk "unknown" (is_registered null) means the sender
     is simply not on it, which is a gap, not a warning sign.
+    Only for the sender shown to the user and the numbers and emails in the harness notes.
     """
     return _safe("check_sender", contract.sender, sender, channel, claimed_org)
 
