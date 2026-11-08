@@ -210,6 +210,18 @@ def test_sender_ids():
     assert check_sender("DBS-Alert", "DBS")["risk"] == "medium"
 
 
+def test_directions_in_the_message_are_not_a_sender():
+    # The agent once checked "OCBC website > Contact us" from a genuine alert and got a false "not OCBC" flag.
+    from scamlens_tools import contract
+    for phrase in ("OCBC website > Contact us", "Call our Personal Banking hotline"):
+        r = contract.sender(phrase, "sms", "OCBC")
+        assert r["ok"] is False and "not a sender" in r["error"]
+    assert contract.sender("OCBC", "sms", "OCBC")["risk"] == "low"
+    assert contract.sender("Ninja Van", "sms")["ok"] is True           # two-word sender names still work
+    assert contract.sender("ClinicReminder", "sms")["ok"] is True      # long single-word names too
+    assert contract.sender("+65 8123 4567", "sms", "DBS")["ok"] is True
+
+
 def test_sender_id_not_on_our_list_is_a_gap_not_a_warning():
     r = check_sender("Bright Smile")
     assert r["risk"] == "unknown" and not r["flags"] and r["could_not_check"]
