@@ -17,7 +17,7 @@ import tldextract
 from rapidfuzz.distance import Levenshtein
 
 from . import blocklists, lookups, site_setup
-from .reference import keyword_to_brand, official_domains
+from .reference import keyword_to_brand, official_domains, official_owner_of_domain
 
 # Offline public-suffix list bundled with tldextract, so no download is needed.
 _extract = tldextract.TLDExtract(suffix_list_urls=())
@@ -190,9 +190,7 @@ def check_url(url: str) -> dict:
     first_reg = registered_domain(_hostname(_normalise(url)))
     flags: list[str] = []
 
-    official_brand = official_domains().get(reg)
-    if not official_brand and reg.endswith(".gov.sg"):
-        official_brand = "Singapore Government"
+    official_brand = official_owner_of_domain(reg)
 
     if first_reg in SHORTENERS:
         flags.append(f"short link that hides its destination ({first_reg})")

@@ -10,3 +10,14 @@ CPF,phone,1800 227 1188,no,check cpf.gov.sg before use
 IRAS,phone,1800 356 8300,no,check iras.gov.sg before use
 ScamShield,phone,1799,no,check scamshield.gov.sg before use
 SPF,phone,999,no,emergency line
+Singpass,sms_sender_id,Singpass,no,check IMDA SMS Sender ID Registry
+Singapore Government,sms_sender_id,gov.sg,no,gov.sg is the government's shared SMS sender name; check IMDA SMS Sender ID Registry
+Grab,sms_sender_id,Grab,no,check IMDA SMS Sender ID Registry
+Gojek,sms_sender_id,Gojek,no,check IMDA SMS Sender ID Registry
+Singtel,sms_sender_id,Singtel,no,check IMDA SMS Sender ID Registry
+StarHub,sms_sender_id,StarHub,no,check IMDA SMS Sender ID Registry
+M1,sms_sender_id,M1,no,check IMDA SMS Sender ID Registry
+SingPost,sms_sender_id,SingPost,no,check IMDA SMS Sender ID Registry
+Ninja Van,sms_sender_id,NinjaVan,no,check IMDA SMS Sender ID Registry
+Shopee,sms_sender_id,Shopee,no,check IMDA SMS Sender ID Registry
+Lazada,sms_sender_id,Lazada,no,check IMDA SMS Sender ID Registry

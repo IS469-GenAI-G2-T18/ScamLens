@@ -35,6 +35,24 @@ def official_domains() -> dict[str, str]:
     return {d: b.name for b in brands().values() for d in b.domains}
 
 
+# Singapore domain endings that only vetted organisations can register (SGNIC rules), so any
+# domain under them is official even when it is not on our brand list.
+RESTRICTED_SG_ENDINGS = {
+    ".gov.sg": "Singapore Government",
+    ".edu.sg": "Singapore education institution",
+}
+
+
+def official_owner_of_domain(domain: str) -> str | None:
+    """Who officially owns this registered domain, if anyone we know of."""
+    domain = domain.lower()
+    owner = official_domains().get(domain)
+    if owner:
+        return owner
+    return next((name for ending, name in RESTRICTED_SG_ENDINGS.items()
+                 if domain == ending[1:] or domain.endswith(ending)), None)
+
+
 @lru_cache(maxsize=1)
 def keyword_to_brand() -> dict[str, str]:
     return {k: b.name for b in brands().values() for k in b.keywords}

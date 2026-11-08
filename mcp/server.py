@@ -68,6 +68,8 @@ def check_sender(sender: str, channel: str = "sms", claimed_org: str = "") -> di
     claimed_org (optional): who the message says it is from, e.g. "DBS", to compare against
     that organisation's real contacts. Reports whether it is official, the number's country
     and type (mobile, hotline), overseas numbers, and email display names that don't match the address.
+    Our list of official senders is incomplete: risk "unknown" (is_registered null) means the sender
+    is simply not on it, which is a gap, not a warning sign.
     """
     return _safe("check_sender", contract.sender, sender, channel, claimed_org)
 
