@@ -50,3 +50,47 @@ def test_all_supported_means_no_issues():
 def test_bad_overall_risk_is_an_issue():
     issues = _parse_issues('{"findings": [], "risk_ok": false, "risk_reason": "only urgent tone"}')
     assert issues == ["Overall risk: only urgent tone"]
+
+
+# ---- the reviewer may move the risk level only where the evidence backs it -------------------------------
+
+from agent.reviewer import _parse_review, risk_objection_allowed  # noqa: E402
+
+GAPS_ONLY = {
+    "T1": {"source": "tool", "tool": "check_sender", "result": {"ok": True, "risk": "unknown"}},
+    "T2": {"source": "tool", "tool": "search_advisories", "result": {"ok": True, "match": "weak"}},
+}
+HARD_SIGN = {"T1": {"source": "tool", "tool": "check_link", "result": {"ok": True, "risk": "high"}}}
+OFFICIAL = {"T1": {"source": "tool", "tool": "check_sender",
+                   "result": {"ok": True, "risk": "low", "is_registered": True, "official_owner": "DBS"}}}
+ADVISORY_ONLY = {"T1": {"source": "tool", "tool": "search_advisories", "result": {"ok": True, "match": "strong"}}}
+
+
+def test_raising_the_risk_on_gaps_alone_is_ignored():
+    assert risk_objection_allowed("likely_genuine", "likely_scam", GAPS_ONLY)[0] is False
+    assert risk_objection_allowed("unsure", "likely_scam", GAPS_ONLY)[0] is False
+
+
+def test_raising_the_risk_with_a_verified_warning_sign_is_allowed():
+    assert risk_objection_allowed("likely_genuine", "likely_scam", HARD_SIGN)[0] is True
+    notes = {"H1": {"source": "harness", "kind": "hidden_instruction", "text": "..."}}
+    assert risk_objection_allowed("likely_genuine", "unsure", notes)[0] is True
+
+
+def test_lowering_a_scam_because_the_sender_could_not_be_checked_is_ignored():
+    assert risk_objection_allowed("likely_scam", "unsure", ADVISORY_ONLY)[0] is False
+
+
+def test_lowering_a_scam_is_allowed_with_an_official_check_or_nothing_behind_it():
+    assert risk_objection_allowed("likely_scam", "likely_genuine", {**ADVISORY_ONLY, "T2": OFFICIAL["T1"]})[0] is True
+    assert risk_objection_allowed("likely_scam", "unsure", {"T1": GAPS_ONLY["T1"]})[0] is True
+
+
+def test_objection_without_a_direction_is_kept():
+    assert risk_objection_allowed("likely_genuine", None, GAPS_ONLY)[0] is True
+
+
+def test_parse_review_reads_suggested_risk():
+    r = _parse_review('{"findings": [], "risk_ok": false, "risk_reason": "x", "suggested_risk": "unsure"}')
+    assert r["risk_ok"] is False and r["suggested_risk"] == "unsure"
+    assert _parse_review('{"findings": [], "risk_ok": false, "suggested_risk": "maybe"}')["suggested_risk"] is None

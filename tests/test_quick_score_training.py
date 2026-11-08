@@ -377,3 +377,45 @@ def test_every_run_is_also_compared_with_the_fixed_baseline(client, tmp_path):
     result = client.get("/api/quick-score/runs/new/eval").json()
     assert [m["role"] for m in result["models"]] == ["candidate", "live", "baseline"]
     assert result["models"][2]["label"] == "Original repo model (baseline)"
+
+
+def test_deleting_a_tfidf_run_removes_it_but_never_the_live_one(client, tmp_path):
+    train = check(client, "sg_train.csv", small_csv(TRAIN_CSV, 30))
+    for name in ("tf1", "tf2"):
+        body = {"kind": "tfidf", "name": name, "dataset_ids": [train["id"]], "params": {"steps": 20}}
+        assert client.post("/api/quick-score/submit", json=body).status_code == 200
+        wait_for(client, "qs-train")
+    client.post("/api/quick-score/runs/tf1/activate")
+
+    refused = client.delete("/api/quick-score/runs/tf1")
+    assert refused.status_code == 409 and "live" in refused.json()["detail"]
+    response = client.delete("/api/quick-score/runs/tf2")
+    assert response.status_code == 200 and response.json()["removed"] == ["laptop"]
+    assert [r["name"] for r in client.get("/api/quick-score/runs").json()["runs"]] == ["tf1"]
+    assert not (tmp_path / "quick_score" / "candidates" / "tf2").exists()
+    assert client.delete("/api/quick-score/runs/Bad;name").status_code == 400
+
+
+def test_deleting_a_bert_run_removes_both_cluster_folders(client, tmp_path):
+    folder = tmp_path / "quick_score" / "candidates" / "b1"
+    folder.mkdir(parents=True)
+    (folder / "meta.json").write_text('{"kind": "bert", "status": "ready"}')
+
+    assert "Connect" in client.delete("/api/quick-score/runs/b1").json()["detail"]   # not connected: refused
+    assert folder.exists()
+
+    cluster = ConnectedQsCluster()
+    client.app_state.cluster = cluster
+    response = client.delete("/api/quick-score/runs/b1")
+    assert response.status_code == 200 and response.json()["removed"] == ["cluster", "laptop"]
+    rm = [c for c in cluster.commands if c.startswith("rm -rf")]
+    assert rm == ["rm -rf -- /home/me/scratch/scamlens/qs_runs/b1 /home/me/scratch/scamlens/qs_models/b1"]
+    assert not folder.exists()
+
+
+def test_a_bert_run_still_training_is_not_deleted(client):
+    cluster = ConnectedQsCluster(jobs="9|scamlens-qscore-b1|RUNNING|1:00|2:00:00|avenue|avenue\n")
+    client.app_state.cluster = cluster
+    response = client.delete("/api/quick-score/runs/b1")
+    assert response.status_code == 409 and "Cancel it first" in response.json()["detail"]
+    assert not any(c.startswith("rm -rf") for c in cluster.commands)

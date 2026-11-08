@@ -245,6 +245,67 @@ def test_sender_id_match_ignores_spaces():
     assert check_sender("Ninja Van", "Ninja Van")["risk"] == "low"
 
 
+# Genuine side: a contact missing from our short list is a gap, not a warning sign.
+
+def test_sg_hotline_not_on_our_list_is_a_gap_not_a_warning():
+    for number, org in (("1800 747 7000", "Standard Chartered"), ("+65 6325 9220", "Maybank")):
+        r = check_sender(number, org)
+        assert r["risk"] == "unknown" and not r["flags"] and org in r["could_not_check"][0]
+
+
+def test_reference_numbers_and_codes_are_not_phone_numbers():
+    for value in ("4501928736", "552810"):
+        r = check_sender(value, "SingPost")
+        assert r["risk"] == "unknown" and r["valid"] is False and "not a valid phone number" in r["flags"][0]
+
+
+def test_another_name_of_a_brand_is_not_an_imitation():
+    r = check_sender("POSB", "DBS")
+    assert r["risk"] == "unknown" and not r["flags"]
+
+
+def test_gov_sg_fits_any_government_body():
+    for org in ("Ministry of Health", "MOH", "Singapore Customs", "SPF"):
+        assert check_sender("gov.sg", org)["risk"] == "low", org
+
+
+def test_scamshield_line_fits_a_police_message():
+    assert check_sender("1799", "SPF")["risk"] == "low"
+    assert check_sender("1799", "Singapore Police Force")["risk"] == "low"
+
+
+# Scam side: these must stay suspicious.
+
+def test_mobile_or_overseas_number_claiming_an_org_stays_high():
+    assert check_sender("+65 8123 4567", "DBS")["risk"] == "high"
+    assert check_sender("+65 8901 2345", "DBS")["risk"] == "high"
+    assert check_sender("+44 20 7946 0958", "SPF")["risk"] == "high"
+    # A made-up overseas number is still a number the scammer wants called.
+    r = check_sender("+44 7700 900123", "SPF")
+    assert r["risk"] == "high" and r["valid"] is False
+
+
+def test_imitations_of_real_sender_names_stay_medium():
+    for name, org in (("gov-sg", "MOH"), ("SG-GOV", "MOH"), ("DBS-Alert", "DBS"), ("SG-DBS", "DBS"),
+                      ("SG-Post", "SingPost")):
+        r = check_sender(name, org)
+        assert r["risk"] == "medium" and "looks like" in r["flags"][0], name
+
+
+def test_another_organisations_number_stays_medium():
+    # Grouping is narrow: CPF and IRAS are both government, but a CPF number does not fit an IRAS message.
+    r = check_sender("1800 227 1188", "IRAS")
+    assert r["risk"] == "medium" and "CPF" in r["flags"][0]
+    assert check_sender("1799", "DBS")["risk"] == "medium"
+    assert check_sender("Singpass", "DBS")["risk"] == "medium"
+
+
+def test_is_government():
+    from scamlens_tools.reference import is_government
+    assert all(map(is_government, ("Singapore Government", "SPF", "CPF", "Ministry of Manpower", "Singapore Customs")))
+    assert not any(map(is_government, ("DBS", "SingPost", "Grab", None)))
+
+
 def test_restricted_sg_domains_are_official():
     from scamlens_tools.reference import official_owner_of_domain
     assert official_owner_of_domain("smu.edu.sg") == "Singapore education institution"

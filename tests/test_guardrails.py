@@ -80,3 +80,27 @@ def test_harness_note_ids_are_sequential():
 
 def test_strip_invisible_count():
     assert strip_invisible("a​b﻿c") == ("abc", 2)
+
+
+def test_otp_written_before_the_word_code_is_masked():
+    text, counts = mask_pii("552810 is your Grab verification code. Do not share it.")
+    assert "552810" not in text and counts == {"[OTP]": 1}
+
+
+def test_split_otp_is_masked():
+    text, counts = mask_pii("Your WhatsApp code: 381-024")
+    assert "381" not in text and counts == {"[OTP]": 1}
+
+
+def test_phone_numbers_near_the_word_code_are_not_masked():
+    for t in ("Call 6327 2265 for the code", "Call +65 6327 2265 is the hotline for your code"):
+        assert mask_pii(t) == (t, {})
+
+
+def test_sg_number_without_the_plus_is_read_as_sg():
+    assert extract_phones("Call 6589012345 now") == ["+65 8901 2345"]
+
+
+def test_reference_numbers_are_still_extracted():
+    # check_sender answers "not a valid phone number" for these, so nothing is dropped here.
+    assert extract_phones("Shipment 4501928736 is on its way") == ["4501928736"]

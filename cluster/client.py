@@ -731,6 +731,17 @@ class Cluster:
                 out[name] = _load_json(raw) or {}
         return out
 
+    def delete_quick_score_run(self, name: str) -> None:
+        """Delete a quick_score run's folders on the cluster: its settings, logs and charts, and its trained model.
+        Refused while its job is queued or running, because the job would write the folders back."""
+        _check_name(name)
+        job = next((j for j in self.jobs() if j.name == f"{QSCORE_JOB}-{name}"), None)
+        if job:
+            raise ClusterError(f"{name!r} is still {job.state.lower()} (job {job.id}). Cancel it first.")
+        q = shlex.quote
+        self.check(f"rm -rf -- {q(f'{self.workspace}/qs_runs/{name}')} {q(f'{self.workspace}/qs_models/{name}')}",
+                   timeout=120)
+
     def qs_runs(self) -> list[dict]:
         active = {j.name.removeprefix(f"{QSCORE_JOB}-"): j for j in self.jobs() if j.name.startswith(f"{QSCORE_JOB}-")}
         finished = self.qs_models()

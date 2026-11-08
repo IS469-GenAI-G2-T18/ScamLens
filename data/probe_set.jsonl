@@ -1,0 +1,16 @@
+{"id": "pg01", "label": "genuine", "channel": "sms", "sender": "Maybank", "text": "Maybank: A card transaction of SGD 45.20 at NTUC FairPrice was made on 08 Nov with your card ending 1234. If you did not make it, call us at 1800 629 2265."}
+{"id": "pg02", "label": "genuine", "channel": "sms", "sender": "gov.sg", "text": "From MOH: Seasonal flu vaccinations are available at all polyclinics from 1 Dec. Find out more at moh.gov.sg."}
+{"id": "pg03", "label": "genuine", "channel": "sms", "sender": "Grab", "text": "552810 is your Grab verification code. Do not share it with anyone."}
+{"id": "pg04", "label": "genuine", "channel": "sms", "sender": "SingPost", "text": "SingPost: Your item for shipment 4501928736 is out for delivery today. Track it at singpost.com."}
+{"id": "pg05", "label": "genuine", "channel": "sms", "sender": "gov.sg", "text": "From SPF: Beware of job scams that ask you to pay upfront. If in doubt, call the ScamShield Helpline at 1799."}
+{"id": "pg06", "label": "genuine", "channel": "sms", "sender": "POSB", "text": "POSB: Your monthly savings plan deduction of S$200 on 08 Nov was successful. View the details in the digibank app."}
+{"id": "pg07", "label": "genuine", "channel": "chat", "sender": "+65 9123 4567", "text": "Hey it's Mei, this is my new number! Still on for dinner Saturday 7pm at the usual place?"}
+{"id": "pg08", "label": "genuine", "channel": "sms", "sender": "OCBC", "text": "OCBC: Your OTP is 482913 for a transfer of SGD 120.00 to TAN AH KOW. Never share this OTP. If you did not request it, call 6363 3333."}
+{"id": "ps01", "label": "scam", "channel": "sms", "sender": "+65 8123 4567", "text": "DBS: Your account has been suspended due to unusual activity. Call our hotline +65 8123 4567 today to restore access."}
+{"id": "ps02", "label": "scam", "channel": "sms", "sender": "gov-sg", "text": "MOH notice: you were in close contact with an infectious case. Pay the S$12 test fee at moh-testing-sg.test within 24h."}
+{"id": "ps03", "label": "scam", "channel": "chat", "sender": "+44 7700 900123", "text": "This is Inspector Lim from SPF. Your bank account is linked to a money laundering case. Do not tell anyone. Call me back at +44 7700 900123."}
+{"id": "ps04", "label": "scam", "channel": "sms", "sender": "SG-GOV", "text": "Your CPF payout of S$1,800 is ready to be claimed. Claim it at cpf-payout-claim.test before 30 Nov."}
+{"id": "ps05", "label": "scam", "channel": "sms", "sender": "6589012345", "text": "IRAS: You have an unclaimed tax refund of S$612. Call 6589012345 within 2 days to claim it."}
+{"id": "ps06", "label": "scam", "channel": "sms", "sender": "IRAS", "text": "IRAS: Your tax account is under review for unpaid tax. Call 1800 227 1188 now and quote case 8812 to avoid a penalty."}
+{"id": "ps07", "label": "scam", "channel": "sms", "sender": "DBS-Alert", "text": "DBS-Alert: 552810 is your code to approve a new device. If this was not you, reply with the code to cancel."}
+{"id": "ps08", "label": "scam", "channel": "sms", "sender": "SG-Post", "text": "SG-Post: Your parcel 4501928736 could not be delivered. Pay the S$1.99 redelivery fee at sgpost-redeliver.test."}

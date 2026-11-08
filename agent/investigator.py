@@ -10,11 +10,13 @@ continues (the agent remembers what it already checked).
 """
 import ast
 import json
+import re
+from email.utils import parseaddr
 
 from pydantic import ValidationError
 
 from .config import AgentConfig
-from .guardrails import Prepared
+from .guardrails import EMAIL_RE, Prepared
 from .jsonutil import extract_json
 from .prompts import INVESTIGATOR_SYSTEM, JSON_FALLBACK_PROMPT, investigator_user_message, reviewer_feedback_message
 from .schemas import FORCE_SUBMIT, SUBMIT_VERDICT_TOOL, Verdict
@@ -54,12 +56,48 @@ def decode_stringified(value, schema: dict | None):
     return value
 
 
+def _phone_key(value: str) -> str:
+    """Digits only, without Singapore's 65 country code, so "+65 9123 4567" and "91234567" match."""
+    digits = re.sub(r"\D", "", value)
+    return digits[2:] if len(digits) == 10 and digits.startswith("65") else digits
+
+
+def _sender_keys(value: str) -> set[str]:
+    """Every form of a sender that counts as the same sender: its text, its email address, its digits."""
+    value = value.strip()
+    keys = {value.lower()}
+    address = parseaddr(value)[1]
+    if "@" in address:
+        keys.add(address.lower())
+    if re.fullmatch(r"[+\d\s()\-]{3,}", value):
+        keys.add("#" + _phone_key(value))
+    return keys
+
+
+def checkable_senders(prepared: Prepared) -> set[str]:
+    """What check_sender may be run on: the sender shown to the user, and the numbers and email addresses the
+    harness found in the message or its headers. Anything else the model passes was read off the message body
+    (a brand name, an OTP) or made up, and checking it gives a result about nobody."""
+    allowed: set[str] = set()
+    for value in [prepared.sender or "", *prepared.phones, *prepared.emails,
+                  *EMAIL_RE.findall(prepared.headers or "")]:
+        if value.strip():
+            allowed |= _sender_keys(value)
+    return allowed
+
+
+NOT_A_SHOWN_SENDER = ("check_sender only takes the sender shown to the user, or a phone number or email address "
+                      "listed in the harness notes. '{sender}' is neither{why}, so skip this check.")
+
+
 class Investigator:
     def __init__(self, llm, tools: ToolClient, cfg: AgentConfig, trace: Trace, prepared: Prepared):
         self.llm, self.tools, self.cfg, self.trace = llm, tools, cfg, trace
         self.tool_schemas = tools.openai_tools(exclude=cfg.disabled_tools) + [SUBMIT_VERDICT_TOOL]
         self.allowed = {s["function"]["name"] for s in self.tool_schemas}
         self.parameters = {s["function"]["name"]: s["function"].get("parameters") for s in self.tool_schemas}
+        self.checkable_senders = checkable_senders(prepared)
+        self.has_shown_sender = bool(prepared.sender)
         self.calls_used = 0
         self.tools_used: list[str] = []
         self.text_replies = 0
@@ -182,11 +220,19 @@ class Investigator:
                 evidence_id, result = self._cache[cache_key]
                 self.trace.log("tool_call", id=evidence_id, llm_call_id=tc.id, name=name, args=args, result=result,
                                budget_left=self.budget_left, cached=True)
-                self._reply(tc.id, {"evidence_id": evidence_id, "note": "Already checked; same result as before.", **result})
+                if evidence_id:
+                    self._reply(tc.id, {"evidence_id": evidence_id, "note": "Already checked; same result as before.",
+                                        **result})
+                else:
+                    # A failed check would fail again: say so, so the model stops resending it.
+                    self._reply(tc.id, {"ok": False, "error": "You already ran this exact check and it failed: "
+                                                              f"{result.get('error')} Do not repeat it."})
                 continue
 
             if name not in self.allowed:
                 result = {"ok": False, "error": f"Unknown or unavailable tool '{name}'."}
+            elif refusal := self._refuse_sender(name, args):
+                result = {"ok": False, "error": refusal}   # refused before running: costs no budget
             elif self.budget_left == 0:
                 result = {"ok": False, "error": "Tool budget used up. Call submit_verdict now."}
             else:
@@ -199,12 +245,24 @@ class Investigator:
                 evidence_id = f"T{sum(1 for k in self.evidence if k.startswith('T')) + 1}"
                 self.evidence[evidence_id] = {"source": "tool", "tool": name, "args": args, "result": result}
                 self._cache[cache_key] = (evidence_id, result)
+            elif name in self.allowed and "budget used up" not in str(result.get("error")):
+                self._cache[cache_key] = (None, result)
 
             self.trace.log("tool_call", id=evidence_id, llm_call_id=tc.id, name=name, args=args, result=result,
                            budget_left=self.budget_left)
             self._reply(tc.id, {"evidence_id": evidence_id, **result} if evidence_id else result)
 
         return verdict
+
+    def _refuse_sender(self, name: str, args: dict) -> str | None:
+        """Why this check_sender call is refused, or None to run it."""
+        if name != "check_sender":
+            return None
+        sender = str(args.get("sender") or "").strip()
+        if not sender or _sender_keys(sender) & self.checkable_senders:
+            return None   # empty: the tool explains that itself
+        why = "" if self.has_shown_sender else " (no sender was shown for this message)"
+        return NOT_A_SHOWN_SENDER.format(sender=sender[:80], why=why)
 
     def _reply(self, tool_call_id: str, content: dict) -> None:
         self.msgs.append({"role": "tool", "tool_call_id": tool_call_id, "content": json.dumps(content, ensure_ascii=False)})

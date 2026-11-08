@@ -53,6 +53,27 @@ def official_owner_of_domain(domain: str) -> str | None:
                  if domain == ending[1:] or domain.endswith(ending)), None)
 
 
+GOVERNMENT = RESTRICTED_SG_ENDINGS[".gov.sg"]
+# Names and short forms that only a Singapore government body uses.
+_GOVERNMENT_NAMES = re.compile(
+    r"\b(?:ministry|government|gov\.sg|singapore customs|customs|police|statutory board"
+    r"|moh|mom|moe|mof|mha|mnd|msf|mot|mse|mddi|mccy|mindef|mfa|minlaw|mti"
+    r"|ica|hdb|lta|nea|hpb|mas|cpf|iras|spf|scdf|ura|sla|acra|hsa|nparks|pub|imda|csa)\b", re.I)
+
+
+def is_government(org: str | None) -> bool:
+    """A Singapore government body: the shared government sender, a brand whose site is under .gov.sg,
+    or a name like "Ministry of Health" or "Singapore Customs"."""
+    if not org:
+        return False
+    if org == GOVERNMENT:
+        return True
+    b = brands().get(org)
+    if b and any(d.endswith(".gov.sg") for d in b.domains):
+        return True
+    return bool(_GOVERNMENT_NAMES.search(org))
+
+
 @lru_cache(maxsize=1)
 def keyword_to_brand() -> dict[str, str]:
     return {k: b.name for b in brands().values() for k in b.keywords}
