@@ -1,7 +1,14 @@
-"""ScamLens Automated Evaluation Engine.
+"""ScamLens Automated Evaluation Suite.
 
 Principle: "Cheapest valid method wins: Programmatic check -> Verifiable reward -> LLM-judge -> Human".
-No BLEU or ROUGE metrics are used for evaluating generative reasoning.
+No surface n-gram overlap metrics (BLEU, ROUGE) are used for evaluating generative reasoning.
+
+Suite Architecture:
+1. Programmatic Checks & Verifiable Verification (Schema adherence, deterministic citation audit, multi-class metrics)
+2. Trajectory & Agentic Evaluation Scorecard (Task success, tool accuracy, step efficiency, cost & latency, input stability robustness)
+3. RAG Retrieval & Generation Metrics (Retrieval P/R/F1 with ground truth, faithfulness, context/answer relevance, retrieval trajectory)
+4. LLM-as-a-Judge Protocol with Bias Controls (Helpfulness, tone, reasoning coherence, position-swap, self-preference mitigation, Cohen's kappa)
+5. Baseline Comparison Suite (Ablation Study across S1, S2, S3, S4 with unified summary table)
 """
 
 from .ablation import (
@@ -11,12 +18,9 @@ from .ablation import (
     summarize_system_run,
 )
 from .classification import (
-    AsymmetricRiskMetric,
-    CalibrationMetric,
     CategoricalMetrics,
     ClassificationReport,
-    compute_asymmetric_risk,
-    compute_calibration,
+    ClassMetric,
     compute_categorical_metrics,
     evaluate_classification,
     normalize_ground_truth,
@@ -31,76 +35,159 @@ from .grounding import (
     evaluate_grounding,
 )
 from .judge import (
+    COHERENCE_RUBRIC,
+    FAITHFULNESS_RUBRIC,
+    HELPFULNESS_RUBRIC,
+    TONE_RUBRIC,
+    JudgeLLMProtocol,
     LLMJudge,
     OfflineMockJudge,
     PairwiseComparisonResult,
     PointwiseScoreResult,
+    compute_cohens_kappa,
+    detect_model_family,
+    parse_structured_pairwise,
+    parse_structured_pointwise,
+    validate_cross_family_judge,
 )
-from .profiler import (
-    ServingEnvironmentProfile,
-    SingleRequestProfile,
-    profile_streaming_request,
-    simulate_environment_profile,
+from .leakage import (
+    LeakagePair,
+    LeakageReport,
+    compute_embedding_leakage,
+)
+from .programmatic import (
+    DeterministicCitationMetric,
+    ProgrammaticVerificationReport,
+    SchemaAdherenceReport,
+    SchemaAdherenceResult,
+    evaluate_programmatic_verification,
+    evaluate_schema_adherence,
+    extract_evidence_ids_from_trace,
+    validate_verdict_schema,
+    verify_trace_citations,
+)
+from .rag import (
+    AnswerRelevanceMetric,
+    ContextRelevanceMetric,
+    FaithfulnessMetric,
+    RAGEvaluationReport,
+    RetrievalMetrics,
+    RetrievalTrajectoryMetric,
+    compute_context_relevance_for_advisory,
+    compute_faithfulness_for_statement,
+    evaluate_rag,
 )
 from .robustness import (
+    AdversaryRewriteMetric,
     AttackSuccessRateMetric,
-    PiiRedactionMetric,
+    InjectionSuccessRateMetric,
     RobustnessEvaluationReport,
     evaluate_robustness,
+    is_prompt_injected_input,
 )
 from .trajectory import (
+    ArgumentValidationResult,
+    CostLatencyMetric,
     LoopDetectionMetric,
+    RobustnessStabilityMetric,
+    RobustnessStabilityReport,
+    StepEfficiencyMetric,
+    ToolCallAccuracyMetric,
     ToolSelectionMetric,
     TrajectoryEvaluationReport,
+    detect_loops_and_budget,
+    evaluate_output_stability,
     evaluate_trajectories,
     evaluate_trajectory_run,
+    generate_formatting_variations,
+    generate_phrasing_variations,
+    infer_expected_tools,
+    validate_mcp_arguments,
 )
 
 __all__ = [
-    # Engine & Reports
+    # Engine & Report
     "EvaluationEngine",
     "ComprehensiveEvaluationReport",
-    # Module 1: Classification
-    "evaluate_classification",
-    "compute_asymmetric_risk",
-    "compute_categorical_metrics",
-    "compute_calibration",
+    # Section 1: Programmatic Checks & Verifiable Verification
+    "validate_verdict_schema",
+    "evaluate_schema_adherence",
+    "SchemaAdherenceResult",
+    "SchemaAdherenceReport",
+    "extract_evidence_ids_from_trace",
+    "verify_trace_citations",
+    "DeterministicCitationMetric",
     "normalize_verdict_class",
     "normalize_ground_truth",
-    "ClassificationReport",
+    "ClassMetric",
     "CategoricalMetrics",
-    "AsymmetricRiskMetric",
-    "CalibrationMetric",
-    # Module 2: Trajectory
+    "ClassificationReport",
+    "compute_categorical_metrics",
+    "evaluate_classification",
+    "ProgrammaticVerificationReport",
+    "evaluate_programmatic_verification",
+    # Section 2: Trajectory & Agentic Evaluation Scorecard
     "evaluate_trajectories",
     "evaluate_trajectory_run",
     "TrajectoryEvaluationReport",
     "ToolSelectionMetric",
+    "ArgumentValidationResult",
+    "ToolCallAccuracyMetric",
+    "StepEfficiencyMetric",
+    "CostLatencyMetric",
     "LoopDetectionMetric",
-    # Module 3: Grounding
+    "detect_loops_and_budget",
+    "validate_mcp_arguments",
+    "infer_expected_tools",
+    "generate_formatting_variations",
+    "generate_phrasing_variations",
+    "evaluate_output_stability",
+    "RobustnessStabilityMetric",
+    "RobustnessStabilityReport",
+    # Section 3: RAG Retrieval & Generation Metrics
+    "evaluate_rag",
+    "RAGEvaluationReport",
+    "RetrievalMetrics",
+    "FaithfulnessMetric",
+    "ContextRelevanceMetric",
+    "AnswerRelevanceMetric",
+    "RetrievalTrajectoryMetric",
+    "compute_faithfulness_for_statement",
+    "compute_context_relevance_for_advisory",
+    # Section 4: LLM-as-a-Judge Protocol with Bias Controls
+    "LLMJudge",
+    "OfflineMockJudge",
+    "JudgeLLMProtocol",
+    "PointwiseScoreResult",
+    "PairwiseComparisonResult",
+    "HELPFULNESS_RUBRIC",
+    "TONE_RUBRIC",
+    "COHERENCE_RUBRIC",
+    "FAITHFULNESS_RUBRIC",
+    "compute_cohens_kappa",
+    "detect_model_family",
+    "validate_cross_family_judge",
+    "parse_structured_pointwise",
+    "parse_structured_pairwise",
+    # Section 5: Baseline Comparison Suite
+    "BaselineAblationReport",
+    "BaselineAblationRow",
+    "run_ablation_suite",
+    "summarize_system_run",
+    # Course Slides: Robustness & Leakage
+    "evaluate_robustness",
+    "RobustnessEvaluationReport",
+    "InjectionSuccessRateMetric",
+    "AttackSuccessRateMetric",
+    "AdversaryRewriteMetric",
+    "is_prompt_injected_input",
+    "compute_embedding_leakage",
+    "LeakageReport",
+    "LeakagePair",
+    # Backward compatibility re-exports
     "evaluate_grounding",
     "GroundingEvaluationReport",
     "CitationGroundingMetric",
     "CitationPrecisionRecallMetric",
     "RagasGroundingMetric",
-    # Module 4: Robustness
-    "evaluate_robustness",
-    "RobustnessEvaluationReport",
-    "AttackSuccessRateMetric",
-    "PiiRedactionMetric",
-    # Module 5: Judge
-    "LLMJudge",
-    "OfflineMockJudge",
-    "PointwiseScoreResult",
-    "PairwiseComparisonResult",
-    # Module 6: Profiler & Ablation
-    "ServingEnvironmentProfile",
-    "SingleRequestProfile",
-    "profile_streaming_request",
-    "simulate_environment_profile",
-    "run_ablation_suite",
-    "summarize_system_run",
-    "BaselineAblationReport",
-    "BaselineAblationRow",
 ]
-

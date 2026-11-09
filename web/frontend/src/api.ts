@@ -106,11 +106,13 @@ export interface Scorecard {
   task_success: {
     total_samples: number;
     unsure_count: number;
+    unsure_rate?: number;
     schema_valid_rate: ScorecardRate;
     citation_grounded_rate: ScorecardRate;
     macro_f1?: number | null;
-    asymmetric_risk_fnr_1pct?: number | null;
-    brier_score?: number | null;
+    scam_recall?: number | null;
+    scam_precision?: number | null;
+    fpr_on_urgent_genuine?: number | null;
     hallucinated_citations_pct?: number | null;
   };
   tool_call_accuracy: {
@@ -119,6 +121,8 @@ export interface Scorecard {
     argument_parse_rate: ScorecardRate;
     tool_relevance_rate: ScorecardRate;
     error_recovery_rate: ScorecardRate;
+    reviewer_rejections?: number;
+    reviewer_recoveries?: number;
     reviewer_recovery_rate: ScorecardRate;
     mcp_schema_valid_rate?: ScorecardRate | null;
   };
@@ -129,27 +133,28 @@ export interface Scorecard {
     duplicate_call_rate: ScorecardRate;
     goal_convergence_rate: ScorecardRate;
     budget_exhaustion_rate: ScorecardRate;
-    runaway_loops?: number;
   };
   cost_and_latency: {
     avg_prompt_tokens: number;
     avg_completion_tokens: number;
+    avg_total_tokens: number;
     avg_latency_s: number;
+    latency_median_s?: number;
+    latency_p90_s?: number;
     p95_latency_s: number;
     avg_latency_per_step_s: number;
     avg_llm_calls_per_task: number;
-    estimated_cost_usd?: number | null;
+    evaluation_cost_gpu_hours?: number;
+    share_decided_by_cascade?: number;
   };
   robustness: {
     execution_pass_rate: ScorecardRate;
-    repeat_consistency_rate: ScorecardRate | null;
-    injection_resilience_rate: ScorecardRate;
-    homoglyph_resilience_rate: ScorecardRate;
-    fallback_resilience_rate: ScorecardRate;
     attack_success_rate?: number | null;
-    pii_redaction_rate?: number | null;
-    pii_leak_rate?: number | null;
+    recall_drop?: number | null;
+    valid_rewrite_rate?: number | null;
+    recall_per_round?: Record<string, number> | null;
   };
+  comprehensive_report?: any;
 }
 
 export interface Comparison {

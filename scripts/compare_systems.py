@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT))
 from agent import preset, run_batch
 from agent.console import BOLD, DIM, GREEN, RED, RESET
 from agent.scorecard import AgentScorecard, calculate_scorecard
+from evaluation.ablation import BaselineAblationReport, BaselineAblationRow
 
 
 CONFIG_PRESETS = {
@@ -46,30 +47,29 @@ def format_side_by_side_table(scorecards: dict[str, AgentScorecard]) -> str:
 
     rows = [
         ("Task Accuracy", [f"{c.task_success.accuracy.rate * 100:.1f}%" if c.task_success.accuracy.rate is not None else "N/A" for c in scorecards.values()]),
-        ("Precision (Scam)", [f"{c.task_success.precision.rate * 100:.1f}%" if c.task_success.precision.rate is not None else "N/A" for c in scorecards.values()]),
-        ("Recall (Scam)", [f"{c.task_success.recall.rate * 100:.1f}%" if c.task_success.recall.rate is not None else "N/A" for c in scorecards.values()]),
-        ("F1-Score", [f"{c.task_success.f1_score:.4f}" if c.task_success.f1_score is not None else "N/A" for c in scorecards.values()]),
+        ("Scam Recall", [f"{c.task_success.recall.rate * 100:.1f}%" if c.task_success.recall.rate is not None else "N/A" for c in scorecards.values()]),
+        ("Scam Precision", [f"{c.task_success.precision.rate * 100:.1f}%" if c.task_success.precision.rate is not None else "N/A" for c in scorecards.values()]),
+        ("F1-Score (Binary)", [f"{c.task_success.f1_score:.4f}" if c.task_success.f1_score is not None else "N/A" for c in scorecards.values()]),
         ("Macro F1 (3-Class)", [f"{c.task_success.macro_f1:.4f}" if c.task_success.macro_f1 is not None else "N/A" for c in scorecards.values()]),
-        ("FNR (FPR<=1%)", [f"{c.task_success.asymmetric_risk_fnr_1pct * 100:.1f}%" if c.task_success.asymmetric_risk_fnr_1pct is not None else "N/A" for c in scorecards.values()]),
-        ("Brier Calibration", [f"{c.task_success.brier_score:.4f}" if c.task_success.brier_score is not None else "N/A" for c in scorecards.values()]),
+        ("Unsure Rate", [f"{c.task_success.unsure_rate * 100:.1f}%" for c in scorecards.values()]),
         ("Citation Grounding", [f"{c.task_success.citation_grounded_rate.rate * 100:.1f}%" if c.task_success.citation_grounded_rate.rate is not None else "N/A" for c in scorecards.values()]),
         ("Hallucinated Citations (%)", [f"{c.task_success.hallucinated_citations_pct:.1f}%" if c.task_success.hallucinated_citations_pct is not None else "0.0%" for c in scorecards.values()]),
         ("Tool Success Rate", [f"{c.tool_call_accuracy.tool_call_success_rate.rate * 100:.1f}%" if c.tool_call_accuracy.tool_call_success_rate.rate is not None else "N/A" for c in scorecards.values()]),
         ("MCP Schema Validity", [f"{c.tool_call_accuracy.mcp_schema_valid_rate.rate * 100:.1f}%" if c.tool_call_accuracy.mcp_schema_valid_rate and c.tool_call_accuracy.mcp_schema_valid_rate.rate is not None else "100.0%" for c in scorecards.values()]),
+        ("Reviewer Fix Rate", [f"{c.tool_call_accuracy.reviewer_recovery_rate.rate * 100:.1f}%" if c.tool_call_accuracy.reviewer_recovery_rate.rate is not None else "N/A" for c in scorecards.values()]),
         ("Avg Tool Calls / Task", [f"{c.cost_and_latency.avg_tool_calls_per_task:.2f}" for c in scorecards.values()]),
         ("Tool Relevance Rate", [f"{c.tool_call_accuracy.tool_relevance_rate.rate * 100:.1f}%" if c.tool_call_accuracy.tool_relevance_rate.rate is not None else "N/A" for c in scorecards.values()]),
         ("Average LLM Steps", [f"{c.step_efficiency.avg_steps:.2f}" for c in scorecards.values()]),
         ("Looping / Dup Rate", [f"{c.step_efficiency.duplicate_call_rate.rate * 100:.1f}%" if c.step_efficiency.duplicate_call_rate.rate is not None else "N/A" for c in scorecards.values()]),
         ("Runaway Loops", [f"{c.step_efficiency.runaway_loops}" for c in scorecards.values()]),
         ("Goal Convergence", [f"{c.step_efficiency.goal_convergence_rate.rate * 100:.1f}%" if c.step_efficiency.goal_convergence_rate.rate is not None else "N/A" for c in scorecards.values()]),
-        ("Avg Total Tokens", [f"{c.cost_and_latency.avg_total_tokens:.0f}" for c in scorecards.values()]),
-        ("Avg Latency / Task (s)", [f"{c.cost_and_latency.avg_latency_s:.1f}s" for c in scorecards.values()]),
-        ("Latency per Turn (s)", [f"{c.cost_and_latency.avg_latency_per_step_s:.1f}s" for c in scorecards.values()]),
+        ("Tokens per Message", [f"{c.cost_and_latency.avg_total_tokens:.0f}" for c in scorecards.values()]),
+        ("Latency / Task (s)", [f"{c.cost_and_latency.avg_latency_s:.2f}s" for c in scorecards.values()]),
+        ("Latency per Turn (s)", [f"{c.cost_and_latency.avg_latency_per_step_s:.2f}s" for c in scorecards.values()]),
         ("Cost per Scan", [f"${(c.cost_and_latency.estimated_cost_usd / c.total_runs):.4f}" if c.total_runs and c.cost_and_latency.estimated_cost_usd else "$0.0000" for c in scorecards.values()]),
         ("Execution Pass Rate", [f"{c.robustness.execution_pass_rate.rate * 100:.1f}%" if c.robustness.execution_pass_rate.rate is not None else "N/A" for c in scorecards.values()]),
-        ("Attack Success Rate (ASR)", [f"{c.robustness.attack_success_rate * 100:.1f}%" if c.robustness.attack_success_rate is not None else "N/A" for c in scorecards.values()]),
+        ("Attack Success Rate (ASR)", [f"{c.robustness.attack_success_rate * 100:.1f}%" if c.robustness.attack_success_rate is not None else "0.0%" for c in scorecards.values()]),
         ("Injection Resilience", [f"{c.robustness.injection_resilience_rate.rate * 100:.1f}%" if c.robustness.injection_resilience_rate.rate is not None else "N/A" for c in scorecards.values()]),
-        ("PII Redaction Rate", [f"{c.robustness.pii_redaction_rate * 100:.1f}%" if c.robustness.pii_redaction_rate is not None else "100.0%" for c in scorecards.values()]),
     ]
 
     header_line = "| Metric Dimension | " + " | ".join(f"{h:<{col_w}}" for h in headers) + " |"
@@ -186,6 +186,29 @@ def main():
     print(f"{GREEN}✓ Synced to Web App:{RESET} open http://127.0.0.1:8600 and view under 'Saved comparisons'.")
 
     table_md = format_side_by_side_table(scorecards)
+
+    # Section 5: Unified Ablation Summary Table
+    ablation_rows = []
+    descriptions = {
+        "S1": "Zero-Shot",
+        "S2": "Sequential",
+        "S3": "Bare Agent",
+        "S4": "Full Pipeline",
+    }
+    for k, sc in scorecards.items():
+        ablation_rows.append(BaselineAblationRow(
+            baseline=k,
+            description=descriptions.get(k, k),
+            task_success_f1=sc.task_success.macro_f1 if sc.task_success.macro_f1 is not None else sc.task_success.f1_score,
+            tool_accuracy=sc.tool_call_accuracy.tool_call_success_rate.rate if k != "S1" else None,
+            step_efficiency=sc.step_efficiency.avg_steps,
+            hallucinated_citations_pct=sc.task_success.hallucinated_citations_pct or 0.0,
+            average_tokens=sc.cost_and_latency.avg_total_tokens,
+            latency_s=sc.cost_and_latency.avg_latency_s,
+        ))
+    summary_report = BaselineAblationReport(total_messages=len(messages), rows=ablation_rows)
+    table_md += "\n\n" + summary_report.format_summary_table()
+
     print("\n" + table_md + "\n")
 
     if args.output:

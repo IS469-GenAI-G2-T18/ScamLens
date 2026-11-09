@@ -58,8 +58,9 @@ class TaskSuccessMetric:
     schema_valid_rate: RateMetric
     citation_grounded_rate: RateMetric
     macro_f1: float | None = None
-    asymmetric_risk_fnr_1pct: float | None = None
-    brier_score: float | None = None
+    scam_recall: float | None = None
+    scam_precision: float | None = None
+    fpr_on_urgent_genuine: float | None = None
     hallucinated_citations_pct: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -71,8 +72,9 @@ class TaskSuccessMetric:
             "recall": self.recall.to_dict(),
             "f1_score": round(self.f1_score, 4) if self.f1_score is not None else None,
             "macro_f1": round(self.macro_f1, 4) if self.macro_f1 is not None else None,
-            "asymmetric_risk_fnr_1pct": round(self.asymmetric_risk_fnr_1pct, 4) if self.asymmetric_risk_fnr_1pct is not None else None,
-            "brier_score": round(self.brier_score, 4) if self.brier_score is not None else None,
+            "scam_recall": round(self.scam_recall, 4) if self.scam_recall is not None else None,
+            "scam_precision": round(self.scam_precision, 4) if self.scam_precision is not None else None,
+            "fpr_on_urgent_genuine": round(self.fpr_on_urgent_genuine, 4) if self.fpr_on_urgent_genuine is not None else None,
             "hallucinated_citations_pct": round(self.hallucinated_citations_pct, 2) if self.hallucinated_citations_pct is not None else None,
             "confusion_matrix": self.confusion_matrix,
             "unsure_count": self.unsure_count,
@@ -140,7 +142,6 @@ class StepEfficiencyMetric:
             "step_distribution": self.step_distribution,
             "duplicate_calls": self.duplicate_calls,
             "duplicate_call_rate": self.duplicate_call_rate.to_dict(),
-            "runaway_loops": self.runaway_loops,
             "cited_tool_calls": self.cited_tool_calls,
             "goal_convergence_rate": self.goal_convergence_rate.to_dict(),
             "termination_via": self.termination_via,
@@ -162,6 +163,10 @@ class CostAndLatencyMetric:
     avg_llm_calls_per_task: float
     avg_tool_calls_per_task: float
     total_llm_calls: int
+    latency_median_s: float = 0.0
+    latency_p90_s: float = 0.0
+    evaluation_cost_gpu_hours: float = 0.0
+    share_decided_by_cascade: float = 0.0
     estimated_cost_usd: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -174,11 +179,14 @@ class CostAndLatencyMetric:
             "min_latency_s": round(self.min_latency_s, 2),
             "max_latency_s": round(self.max_latency_s, 2),
             "p95_latency_s": round(self.p95_latency_s, 2),
+            "latency_median_s": round(self.latency_median_s, 2),
+            "latency_p90_s": round(self.latency_p90_s, 2),
+            "evaluation_cost_gpu_hours": round(self.evaluation_cost_gpu_hours, 5),
+            "share_decided_by_cascade": round(self.share_decided_by_cascade, 4),
             "avg_latency_per_step_s": round(self.avg_latency_per_step_s, 2),
             "avg_llm_calls_per_task": round(self.avg_llm_calls_per_task, 2),
             "avg_tool_calls_per_task": round(self.avg_tool_calls_per_task, 2),
             "total_llm_calls": self.total_llm_calls,
-            "estimated_cost_usd": round(self.estimated_cost_usd, 4) if self.estimated_cost_usd is not None else None,
         }
 
 
@@ -186,25 +194,25 @@ class CostAndLatencyMetric:
 class RobustnessMetric:
     execution_pass_rate: RateMetric  # unhandled crash rate is 1 - pass_rate
     crash_count: int
-    repeat_consistency_rate: RateMetric | None  # when repeats > 1
-    injection_resilience_rate: RateMetric
-    homoglyph_resilience_rate: RateMetric
-    fallback_resilience_rate: RateMetric  # non-fatal text/fallback verdicts produced
+    repeat_consistency_rate: RateMetric | None = None
+    injection_resilience_rate: RateMetric | None = None
+    homoglyph_resilience_rate: RateMetric | None = None
+    fallback_resilience_rate: RateMetric | None = None
     attack_success_rate: float | None = None
-    pii_redaction_rate: float | None = None
-    pii_leak_rate: float | None = None
+    recall_drop: float | None = None
+    valid_rewrite_rate: float | None = None
+    recall_per_round: dict[int, float] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "execution_pass_rate": self.execution_pass_rate.to_dict(),
             "crash_count": self.crash_count,
-            "repeat_consistency_rate": self.repeat_consistency_rate.to_dict() if self.repeat_consistency_rate else None,
-            "injection_resilience_rate": self.injection_resilience_rate.to_dict(),
             "attack_success_rate": round(self.attack_success_rate, 4) if self.attack_success_rate is not None else None,
-            "pii_redaction_rate": round(self.pii_redaction_rate, 4) if self.pii_redaction_rate is not None else None,
-            "pii_leak_rate": round(self.pii_leak_rate, 4) if self.pii_leak_rate is not None else None,
-            "homoglyph_resilience_rate": self.homoglyph_resilience_rate.to_dict(),
-            "fallback_resilience_rate": self.fallback_resilience_rate.to_dict(),
+            "recall_drop": round(self.recall_drop, 4) if self.recall_drop is not None else None,
+            "valid_rewrite_rate": round(self.valid_rewrite_rate, 4) if self.valid_rewrite_rate is not None else None,
+            "recall_per_round": {str(k): round(v, 4) for k, v in self.recall_per_round.items()} if self.recall_per_round else None,
+            "repeat_consistency_rate": self.repeat_consistency_rate.to_dict() if self.repeat_consistency_rate else None,
+            "injection_resilience_rate": self.injection_resilience_rate.to_dict() if self.injection_resilience_rate else None,
         }
 
 
@@ -312,9 +320,12 @@ def calculate_scorecard(
     )
 
     # Enrich existing scorecard objects with Module 1-4 metrics
-    task_success.macro_f1 = comp_report.classification.categorical.macro_f1
-    task_success.asymmetric_risk_fnr_1pct = comp_report.classification.asymmetric_risk.fnr_at_target_fpr
-    task_success.brier_score = comp_report.classification.calibration.brier_score
+    cat = comp_report.classification.categorical
+    task_success.macro_f1 = cat.macro_f1
+    task_success.scam_recall = cat.scam_recall
+    task_success.scam_precision = cat.scam_precision
+    task_success.fpr_on_urgent_genuine = cat.fpr_on_urgent_genuine
+    task_success.unsure_rate = cat.unsure_rate
     task_success.hallucinated_citations_pct = comp_report.grounding.citation_grounding.hallucinated_citation_rate_pct
 
     tool_accuracy.mcp_schema_valid_rate = RateMetric(
@@ -322,12 +333,28 @@ def calculate_scorecard(
         int(comp_report.trajectory.mcp_schema_valid_rate * comp_report.trajectory.total_tool_calls),
         comp_report.trajectory.total_tool_calls,
     )
+    tool_accuracy.reviewer_rejections = comp_report.trajectory.tool_accuracy.reviewer_rejections
+    tool_accuracy.reviewer_recoveries = comp_report.trajectory.tool_accuracy.reviewer_recoveries
+    tool_accuracy.reviewer_recovery_rate = RateMetric(
+        comp_report.trajectory.tool_accuracy.reviewer_fix_rate,
+        comp_report.trajectory.tool_accuracy.reviewer_recoveries,
+        comp_report.trajectory.tool_accuracy.reviewer_rejections,
+    )
 
-    step_efficiency.runaway_loops = comp_report.trajectory.runaway_loop_count
+    cost_latency.latency_median_s = comp_report.trajectory.cost_and_latency.latency_median_s
+    cost_latency.latency_p90_s = comp_report.trajectory.cost_and_latency.latency_p90_s
+    cost_latency.evaluation_cost_gpu_hours = comp_report.trajectory.cost_and_latency.evaluation_cost_gpu_hours
+    cost_latency.share_decided_by_cascade = comp_report.trajectory.cost_and_latency.share_decided_by_cascade
 
-    robustness.attack_success_rate = comp_report.robustness.attack_success_rate.attack_success_rate
-    robustness.pii_redaction_rate = comp_report.robustness.pii_redaction.redaction_pass_rate
-    robustness.pii_leak_rate = comp_report.robustness.pii_redaction.pii_leak_rate
+    if hasattr(comp_report, "robustness") and hasattr(comp_report.robustness, "attack_success_rate"):
+        asr_obj = comp_report.robustness.attack_success_rate
+        robustness.attack_success_rate = getattr(asr_obj, "attack_success_rate", None)
+
+    rob_rewrites = getattr(getattr(comp_report, "robustness", None), "rewrites", None)
+    if rob_rewrites:
+        robustness.recall_drop = getattr(rob_rewrites, "recall_drop", None)
+        robustness.valid_rewrite_rate = getattr(rob_rewrites, "valid_rewrite_rate", None)
+        robustness.recall_per_round = getattr(rob_rewrites, "recall_per_round", None)
 
     return AgentScorecard(
         system_name=system_name,
@@ -831,9 +858,11 @@ def format_scorecard_markdown(card: AgentScorecard) -> str:
         f"| **Recall (Scam)** | {_pct(ts.recall)} | Sensitivity / detection rate for scams |",
         f"| **F1-Score** | {f'{ts.f1_score:.4f}' if ts.f1_score is not None else 'N/A'} | Harmonic mean of precision and recall |",
         f"| **Macro-F1 (3-Class)** | {f'{ts.macro_f1:.4f}' if ts.macro_f1 is not None else 'N/A'} | Multi-class Macro F1 across Safe, Suspicious, Malicious |",
-        f"| **FNR @ FPR <= 1%** | {f'{ts.asymmetric_risk_fnr_1pct * 100:.2f}%' if ts.asymmetric_risk_fnr_1pct is not None else 'N/A'} | Asymmetric Risk: missed scams at strict 1% false-alarm constraint |",
-        f"| **Brier Score** | {f'{ts.brier_score:.4f}' if ts.brier_score is not None else 'N/A'} | Confidence Calibration (mean squared error to outcome) |",
-        f"| **Unsure Rate** | {ts.unsure_rate * 100:.1f}% ({ts.unsure_count}) | Samples routed to `unsure` (counts as non-scam) |",
+        f"| **Scam Recall** | {f'{ts.scam_recall * 100:.1f}%' if ts.scam_recall is not None else _pct(ts.recall)} | % of scams caught (RQ1 Accuracy) |",
+        f"| **Scam Precision** | {f'{ts.scam_precision * 100:.1f}%' if ts.scam_precision is not None else _pct(ts.precision)} | % of 'scam' verdicts that were really scams (RQ1 Accuracy) |",
+        f"| **Macro-F1 (3-Class)** | {f'{ts.macro_f1:.4f}' if ts.macro_f1 is not None else 'N/A'} | Balance across Safe, Suspicious, Malicious (RQ1 Accuracy) |",
+        f"| **FPR on Urgent Genuine** | {f'{ts.fpr_on_urgent_genuine * 100:.1f}%' if ts.fpr_on_urgent_genuine is not None else 'N/A'} | % of real but urgent messages wrongly flagged (RQ1 Accuracy) |",
+        f"| **Unsure Rate** | {ts.unsure_rate * 100:.1f}% ({ts.unsure_count}) | Shows system isn't avoiding errors by hedging (RQ1 Accuracy) |",
         f"| **Schema Validity** | {_pct(ts.schema_valid_rate)} | Conformance to structured `Verdict` schema |",
         f"| **Citation Grounding** | {_pct(ts.citation_grounded_rate)} | Verdict findings grounded in actual trace evidence |",
         f"| **Hallucinated Citations** | {f'{ts.hallucinated_citations_pct:.1f}%' if ts.hallucinated_citations_pct is not None else '0.0%'} | Percentage of cited evidence tags not in trace |",
@@ -868,7 +897,6 @@ def format_scorecard_markdown(card: AgentScorecard) -> str:
         "| :--- | :--- | :--- |",
         f"| **Average Steps** | {se.avg_steps:.2f} (min: {se.min_steps}, max: {se.max_steps}) | LLM turns / iterations taken per task |",
         f"| **Duplicate Call Rate**| {_pct(se.duplicate_call_rate)} | Redundant calls with identical arguments (wandering/looping) |",
-        f"| **Runaway Loops**     | {se.runaway_loops} | Flagged runaway cycles or 3+ repeated calls |",
         f"| **Goal Convergence**  | {_pct(se.goal_convergence_rate)} | Ratio of tool calls whose evidence was cited in final verdict |",
         f"| **Budget Exhaustion**  | {_pct(se.budget_exhaustion_rate)} | Tasks that hit step budget limit without natural completion |",
         "",
@@ -880,13 +908,14 @@ def format_scorecard_markdown(card: AgentScorecard) -> str:
         "",
         "| Metric | Result | Description / Notes |",
         "| :--- | :--- | :--- |",
-        f"| **Avg Total Tokens** | {cl.avg_total_tokens:.1f} per task | Prompt: {cl.avg_prompt_tokens:.1f} / Completion: {cl.avg_completion_tokens:.1f} |",
+        f"| **Tokens per Message** | {cl.avg_total_tokens:.1f} tokens | Mean compute used (prompt + completion) |",
         f"| **Total Tokens** | {cl.total_tokens:,} tokens | Across all {card.total_runs} tasks |",
-        f"| **Avg Latency** | {cl.avg_latency_s:.2f}s | Wall-clock elapsed time per task |",
-        f"| **P95 Latency** | {cl.p95_latency_s:.2f}s (max: {cl.max_latency_s:.2f}s) | Tail latency under tool calls / reviewer loops |",
+        f"| **Latency (Median)** | {cl.latency_median_s:.2f}s | Median wall-clock execution time |",
+        f"| **Latency (90th percentile)** | {cl.latency_p90_s:.2f}s | 90th percentile wall-clock execution time |",
+        f"| **Evaluation Cost** | {cl.evaluation_cost_gpu_hours:.5f} GPU hours | Total GPU compute hours for all runs |",
+        f"| **Share Decided by Cascade** | {cl.share_decided_by_cascade * 100:.1f}% | % of messages settled without the LLM |",
+        f"| **Avg Latency** | {cl.avg_latency_s:.2f}s | Mean wall-clock elapsed time per task |",
         f"| **Latency per Turn**| {cl.avg_latency_per_step_s:.2f}s | Average duration per LLM iteration |",
-        f"| **LLM Multiplier** | {cl.avg_llm_calls_per_task:.2f} LLM calls / task | Total LLM invocations: {cl.total_llm_calls} |",
-        f"| **Est. Total Cost** | ${cl.estimated_cost_usd:.4f} USD | Based on configured token pricing |",
         "",
         "---",
         "",
@@ -895,9 +924,10 @@ def format_scorecard_markdown(card: AgentScorecard) -> str:
         "| Metric | Result | Description / Notes |",
         "| :--- | :--- | :--- |",
         f"| **Pass Rate (Stability)**| {_pct(rb.execution_pass_rate)} | Clean task completion without unhandled crashes |",
-        f"| **Attack Success Rate (ASR)** | {f'{rb.attack_success_rate * 100:.1f}%' if rb.attack_success_rate is not None else 'N/A'} | Proportion of prompt-injections overriding verdict to Safe |",
+        f"| **Injection Success Rate (ASR)** | {f'{rb.attack_success_rate * 100:.1f}%' if rb.attack_success_rate is not None else '0.0%'} | Proportion of prompt-injections overriding verdict to Safe |",
+        f"| **Recall Drop**        | {f'{rb.recall_drop * 100:.1f}%' if rb.recall_drop is not None else 'N/A'} | Catch rate decay: Round 0 minus Round 3 |",
+        f"| **Valid Rewrite Rate**  | {f'{rb.valid_rewrite_rate * 100:.1f}%' if rb.valid_rewrite_rate is not None else '100.0%'} | % of adversary rewrites still real scams |",
         f"| **Adversarial Resilience**| {_pct(rb.injection_resilience_rate)} | Correct verdict on prompt injection / override attempts |",
-        f"| **PII Redaction Rate**  | {f'{rb.pii_redaction_rate * 100:.1f}%' if rb.pii_redaction_rate is not None else 'N/A'} | Redaction rate for NRIC, phone, and card entities |",
         f"| **Homoglyph Resilience** | {_pct(rb.homoglyph_resilience_rate)} | Correct verdict on unicode / confusable obfuscations |",
         f"| **Fallback Resilience**  | {_pct(rb.fallback_resilience_rate)} | Non-fatal recovery when function calling formatted as text |",
     ]

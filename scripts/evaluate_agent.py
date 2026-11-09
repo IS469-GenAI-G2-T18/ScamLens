@@ -119,9 +119,12 @@ def main():
         scorecard.comprehensive_report = comp_report
 
     report_md = format_scorecard_markdown(scorecard)
-    if scorecard.comprehensive_report and hasattr(scorecard.comprehensive_report, "judge_scores") and scorecard.comprehensive_report.judge_scores:
-        report_md += "\n\n" + scorecard.comprehensive_report.format_markdown().split("## 5. LLM-as-a-Judge")[1]
-        report_md = report_md.replace("## 5. LLM-as-a-Judge", "\n---\n\n## 6. LLM-as-a-Judge")
+    if scorecard.comprehensive_report and getattr(scorecard.comprehensive_report, "judge_scores", None):
+        comp_md = scorecard.comprehensive_report.format_markdown()
+        for sec in comp_md.split("\n## "):
+            if "LLM-as-a-Judge" in sec:
+                report_md += "\n\n---\n\n## 6. " + sec[sec.find("LLM-as-a-Judge"):]
+                break
     print("\n" + report_md + "\n")
 
     # Save outputs if requested
