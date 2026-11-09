@@ -426,13 +426,24 @@ cd mcp && ../.venv/bin/python eval_advisories.py && cd ..
 .venv/bin/python scripts/train_quick_score.py --sg-weight 5
 `
 
-#### 6. Run Agent Evaluation Scorecard (Member 4)
+#### 6. Run Automated Evaluation Suite (Member 4)
 
-Run the full five-dimension Agent Evaluation Scorecard (Task Success, Tool-Call Accuracy, Step Efficiency, Cost & Latency, and Robustness) with 95% Wilson confidence intervals:
+ScamLens implements an end-to-end evaluation harness strictly adhering to the hierarchy:
+**Programmatic Checks → Verifiable Rewards → LLM-as-a-Judge → Human Evaluation** (no surface n-gram overlap metrics like BLEU or ROUGE are used for generative reasoning).
 
-`ash
-# Evaluate System S4 on the benchmark dataset
+##### Evaluation Modules:
+1. **Programmatic Checks & Verifiable Verification**: Deterministic validation of `submit_verdict` JSON schema adherence, Layer 1 deterministic citation verification (identifying phantom/hallucinated tags), and held-out 3-class classification metrics (`Safe`, `Suspicious`, `Malicious`).
+2. **Trajectory & Agentic Evaluation Scorecard**: End-to-end task success, tool-call accuracy (selection precision/recall, MCP schema validity, error recovery), step efficiency (6-step budget, loop & cycle detection), token cost & wall-clock latency, and output stability robustness under phrasing/formatting perturbations.
+3. **RAG Retrieval & Generation Metrics**: Evaluation of retriever and generator (`search_advisories`): Precision, Recall, and F1 against ground-truth source documents, claim faithfulness / groundedness, context & answer relevance, and retrieval trajectory loop detection.
+4. **LLM-as-a-Judge Protocol with Bias Controls**: Model-based judge for open-ended quality dimensions (**Helpfulness**, **Tone**, and **Reasoning Coherence**) using explicit 1–5 rubrics and mandatory justifications, position-swap bias control ($A \leftrightarrow B$ consistency check), and cross-family self-preference mitigation.
+5. **Baseline Comparison Suite (Ablation Study)**: Cross-system benchmarks across **S1 (Zero-Shot)**, **S2 (Sequential)**, **S3 (Bare Agent)**, and **S4 (Full Pipeline)**, aggregating results into a unified summary table reporting: `Task Success (F1)`, `Tool Accuracy`, `Step Efficiency`, `Hallucinated Citations (%)`, `Average Tokens`, and `Latency`.
+
+```bash
+# Evaluate System S4 on the benchmark dataset with scorecard metrics
 .venv/bin/python scripts/evaluate_agent.py --file data/sample_messages.jsonl --system S4
+
+# Run evaluation with cross-family LLM-as-a-Judge protocol (Helpfulness, Tone, Coherence)
+.venv/bin/python scripts/evaluate_agent.py --system S4 --run-judge
 
 # Run ablation comparison on System S3 (bare agent without guardrails/reviewer)
 .venv/bin/python scripts/evaluate_agent.py --system S3 --output results/eval_S3.json
@@ -440,8 +451,8 @@ Run the full five-dimension Agent Evaluation Scorecard (Task Success, Tool-Call 
 # Run multi-repeat consistency & robustness check (3 runs per message)
 .venv/bin/python scripts/evaluate_agent.py --repeats 3 --system S4
 
-# Run side-by-side comparative evaluation (e.g. S3 vs S4 vs S4 without RAG)
-.venv/bin/python scripts/compare_systems.py --systems S3,S4,S4_no_rag --output results/comparison.md
+# Run side-by-side comparative evaluation and generate unified ablation summary table
+.venv/bin/python scripts/compare_systems.py --systems S1,S2,S3,S4 --output results/comparison.md
 ```
 
 ---

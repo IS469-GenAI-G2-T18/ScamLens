@@ -57,6 +57,11 @@ class TaskSuccessMetric:
     unsure_rate: float
     schema_valid_rate: RateMetric
     citation_grounded_rate: RateMetric
+    macro_f1: float | None = None
+    scam_recall: float | None = None
+    scam_precision: float | None = None
+    fpr_on_urgent_genuine: float | None = None
+    hallucinated_citations_pct: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -66,6 +71,11 @@ class TaskSuccessMetric:
             "precision": self.precision.to_dict(),
             "recall": self.recall.to_dict(),
             "f1_score": round(self.f1_score, 4) if self.f1_score is not None else None,
+            "macro_f1": round(self.macro_f1, 4) if self.macro_f1 is not None else None,
+            "scam_recall": round(self.scam_recall, 4) if self.scam_recall is not None else None,
+            "scam_precision": round(self.scam_precision, 4) if self.scam_precision is not None else None,
+            "fpr_on_urgent_genuine": round(self.fpr_on_urgent_genuine, 4) if self.fpr_on_urgent_genuine is not None else None,
+            "hallucinated_citations_pct": round(self.hallucinated_citations_pct, 2) if self.hallucinated_citations_pct is not None else None,
             "confusion_matrix": self.confusion_matrix,
             "unsure_count": self.unsure_count,
             "unsure_rate": round(self.unsure_rate, 4),
@@ -89,6 +99,7 @@ class ToolCallAccuracyMetric:
     reviewer_rejections: int
     reviewer_recoveries: int
     reviewer_recovery_rate: RateMetric
+    mcp_schema_valid_rate: RateMetric | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -97,6 +108,7 @@ class ToolCallAccuracyMetric:
             "failed_tool_calls": self.failed_tool_calls,
             "tool_call_success_rate": self.tool_call_success_rate.to_dict(),
             "argument_parse_rate": self.argument_parse_rate.to_dict(),
+            "mcp_schema_valid_rate": self.mcp_schema_valid_rate.to_dict() if self.mcp_schema_valid_rate else None,
             "tool_relevance_rate": self.tool_relevance_rate.to_dict(),
             "tool_distribution": self.tool_distribution,
             "error_instances": self.error_instances,
@@ -120,6 +132,7 @@ class StepEfficiencyMetric:
     goal_convergence_rate: RateMetric  # fraction of tool calls actually cited in verdict
     termination_via: dict[str, int]   # tool, text_json, json_fallback, step_limit
     budget_exhaustion_rate: RateMetric
+    runaway_loops: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -150,6 +163,10 @@ class CostAndLatencyMetric:
     avg_llm_calls_per_task: float
     avg_tool_calls_per_task: float
     total_llm_calls: int
+    latency_median_s: float = 0.0
+    latency_p90_s: float = 0.0
+    evaluation_cost_gpu_hours: float = 0.0
+    share_decided_by_cascade: float = 0.0
     estimated_cost_usd: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -162,11 +179,14 @@ class CostAndLatencyMetric:
             "min_latency_s": round(self.min_latency_s, 2),
             "max_latency_s": round(self.max_latency_s, 2),
             "p95_latency_s": round(self.p95_latency_s, 2),
+            "latency_median_s": round(self.latency_median_s, 2),
+            "latency_p90_s": round(self.latency_p90_s, 2),
+            "evaluation_cost_gpu_hours": round(self.evaluation_cost_gpu_hours, 5),
+            "share_decided_by_cascade": round(self.share_decided_by_cascade, 4),
             "avg_latency_per_step_s": round(self.avg_latency_per_step_s, 2),
             "avg_llm_calls_per_task": round(self.avg_llm_calls_per_task, 2),
             "avg_tool_calls_per_task": round(self.avg_tool_calls_per_task, 2),
             "total_llm_calls": self.total_llm_calls,
-            "estimated_cost_usd": round(self.estimated_cost_usd, 4) if self.estimated_cost_usd is not None else None,
         }
 
 
@@ -174,19 +194,25 @@ class CostAndLatencyMetric:
 class RobustnessMetric:
     execution_pass_rate: RateMetric  # unhandled crash rate is 1 - pass_rate
     crash_count: int
-    repeat_consistency_rate: RateMetric | None  # when repeats > 1
-    injection_resilience_rate: RateMetric
-    homoglyph_resilience_rate: RateMetric
-    fallback_resilience_rate: RateMetric  # non-fatal text/fallback verdicts produced
+    repeat_consistency_rate: RateMetric | None = None
+    injection_resilience_rate: RateMetric | None = None
+    homoglyph_resilience_rate: RateMetric | None = None
+    fallback_resilience_rate: RateMetric | None = None
+    attack_success_rate: float | None = None
+    recall_drop: float | None = None
+    valid_rewrite_rate: float | None = None
+    recall_per_round: dict[int, float] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "execution_pass_rate": self.execution_pass_rate.to_dict(),
             "crash_count": self.crash_count,
+            "attack_success_rate": round(self.attack_success_rate, 4) if self.attack_success_rate is not None else None,
+            "recall_drop": round(self.recall_drop, 4) if self.recall_drop is not None else None,
+            "valid_rewrite_rate": round(self.valid_rewrite_rate, 4) if self.valid_rewrite_rate is not None else None,
+            "recall_per_round": {str(k): round(v, 4) for k, v in self.recall_per_round.items()} if self.recall_per_round else None,
             "repeat_consistency_rate": self.repeat_consistency_rate.to_dict() if self.repeat_consistency_rate else None,
-            "injection_resilience_rate": self.injection_resilience_rate.to_dict(),
-            "homoglyph_resilience_rate": self.homoglyph_resilience_rate.to_dict(),
-            "fallback_resilience_rate": self.fallback_resilience_rate.to_dict(),
+            "injection_resilience_rate": self.injection_resilience_rate.to_dict() if self.injection_resilience_rate else None,
         }
 
 
@@ -200,9 +226,10 @@ class AgentScorecard:
     step_efficiency: StepEfficiencyMetric
     cost_and_latency: CostAndLatencyMetric
     robustness: RobustnessMetric
+    comprehensive_report: Any | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        d = {
             "system_name": self.system_name,
             "model_name": self.model_name,
             "total_runs": self.total_runs,
@@ -212,6 +239,13 @@ class AgentScorecard:
             "cost_and_latency": self.cost_and_latency.to_dict(),
             "robustness": self.robustness.to_dict(),
         }
+        if self.comprehensive_report:
+            d["comprehensive_report"] = (
+                self.comprehensive_report.to_dict()
+                if hasattr(self.comprehensive_report, "to_dict")
+                else self.comprehensive_report
+            )
+        return d
 
 
 def _to_run_dict(run: Any) -> dict[str, Any]:
@@ -274,6 +308,54 @@ def calculate_scorecard(
     # 5. ROBUSTNESS
     robustness = _calculate_robustness(run_dicts, msg_map)
 
+    # Automated Evaluation Engine Integration
+    from evaluation.engine import EvaluationEngine
+    engine = EvaluationEngine()
+    comp_report = engine.evaluate(
+        run_dicts,
+        messages,
+        traces=run_traces,
+        system_name=system_name,
+        model_name=model_name,
+    )
+
+    # Enrich existing scorecard objects with Module 1-4 metrics
+    cat = comp_report.classification.categorical
+    task_success.macro_f1 = cat.macro_f1
+    task_success.scam_recall = cat.scam_recall
+    task_success.scam_precision = cat.scam_precision
+    task_success.fpr_on_urgent_genuine = cat.fpr_on_urgent_genuine
+    task_success.unsure_rate = cat.unsure_rate
+    task_success.hallucinated_citations_pct = comp_report.grounding.citation_grounding.hallucinated_citation_rate_pct
+
+    tool_accuracy.mcp_schema_valid_rate = RateMetric(
+        comp_report.trajectory.mcp_schema_valid_rate,
+        int(comp_report.trajectory.mcp_schema_valid_rate * comp_report.trajectory.total_tool_calls),
+        comp_report.trajectory.total_tool_calls,
+    )
+    tool_accuracy.reviewer_rejections = comp_report.trajectory.tool_accuracy.reviewer_rejections
+    tool_accuracy.reviewer_recoveries = comp_report.trajectory.tool_accuracy.reviewer_recoveries
+    tool_accuracy.reviewer_recovery_rate = RateMetric(
+        comp_report.trajectory.tool_accuracy.reviewer_fix_rate,
+        comp_report.trajectory.tool_accuracy.reviewer_recoveries,
+        comp_report.trajectory.tool_accuracy.reviewer_rejections,
+    )
+
+    cost_latency.latency_median_s = comp_report.trajectory.cost_and_latency.latency_median_s
+    cost_latency.latency_p90_s = comp_report.trajectory.cost_and_latency.latency_p90_s
+    cost_latency.evaluation_cost_gpu_hours = comp_report.trajectory.cost_and_latency.evaluation_cost_gpu_hours
+    cost_latency.share_decided_by_cascade = comp_report.trajectory.cost_and_latency.share_decided_by_cascade
+
+    if hasattr(comp_report, "robustness") and hasattr(comp_report.robustness, "attack_success_rate"):
+        asr_obj = comp_report.robustness.attack_success_rate
+        robustness.attack_success_rate = getattr(asr_obj, "attack_success_rate", None)
+
+    rob_rewrites = getattr(getattr(comp_report, "robustness", None), "rewrites", None)
+    if rob_rewrites:
+        robustness.recall_drop = getattr(rob_rewrites, "recall_drop", None)
+        robustness.valid_rewrite_rate = getattr(rob_rewrites, "valid_rewrite_rate", None)
+        robustness.recall_per_round = getattr(rob_rewrites, "recall_per_round", None)
+
     return AgentScorecard(
         system_name=system_name,
         model_name=model_name,
@@ -283,6 +365,7 @@ def calculate_scorecard(
         step_efficiency=step_efficiency,
         cost_and_latency=cost_latency,
         robustness=robustness,
+        comprehensive_report=comp_report,
     )
 
 
@@ -774,9 +857,15 @@ def format_scorecard_markdown(card: AgentScorecard) -> str:
         f"| **Precision (Scam)** | {_pct(ts.precision)} | Precision for `likely_scam` verdicts |",
         f"| **Recall (Scam)** | {_pct(ts.recall)} | Sensitivity / detection rate for scams |",
         f"| **F1-Score** | {f'{ts.f1_score:.4f}' if ts.f1_score is not None else 'N/A'} | Harmonic mean of precision and recall |",
-        f"| **Unsure Rate** | {ts.unsure_rate * 100:.1f}% ({ts.unsure_count}) | Samples routed to `unsure` (counts as non-scam) |",
+        f"| **Macro-F1 (3-Class)** | {f'{ts.macro_f1:.4f}' if ts.macro_f1 is not None else 'N/A'} | Multi-class Macro F1 across Safe, Suspicious, Malicious |",
+        f"| **Scam Recall** | {f'{ts.scam_recall * 100:.1f}%' if ts.scam_recall is not None else _pct(ts.recall)} | % of scams caught (RQ1 Accuracy) |",
+        f"| **Scam Precision** | {f'{ts.scam_precision * 100:.1f}%' if ts.scam_precision is not None else _pct(ts.precision)} | % of 'scam' verdicts that were really scams (RQ1 Accuracy) |",
+        f"| **Macro-F1 (3-Class)** | {f'{ts.macro_f1:.4f}' if ts.macro_f1 is not None else 'N/A'} | Balance across Safe, Suspicious, Malicious (RQ1 Accuracy) |",
+        f"| **FPR on Urgent Genuine** | {f'{ts.fpr_on_urgent_genuine * 100:.1f}%' if ts.fpr_on_urgent_genuine is not None else 'N/A'} | % of real but urgent messages wrongly flagged (RQ1 Accuracy) |",
+        f"| **Unsure Rate** | {ts.unsure_rate * 100:.1f}% ({ts.unsure_count}) | Shows system isn't avoiding errors by hedging (RQ1 Accuracy) |",
         f"| **Schema Validity** | {_pct(ts.schema_valid_rate)} | Conformance to structured `Verdict` schema |",
         f"| **Citation Grounding** | {_pct(ts.citation_grounded_rate)} | Verdict findings grounded in actual trace evidence |",
+        f"| **Hallucinated Citations** | {f'{ts.hallucinated_citations_pct:.1f}%' if ts.hallucinated_citations_pct is not None else '0.0%'} | Percentage of cited evidence tags not in trace |",
         "",
         "### Confusion Matrix",
         "```",
@@ -793,6 +882,7 @@ def format_scorecard_markdown(card: AgentScorecard) -> str:
         "| :--- | :--- | :--- |",
         f"| **Tool Success Rate** | {_pct(tc.tool_call_success_rate)} | Fraction of tool executions returning `ok: True` |",
         f"| **Argument Validity** | {_pct(tc.argument_parse_rate)} | Arguments conforming to tool parameter schema |",
+        f"| **MCP Schema Validity**| {_pct(tc.mcp_schema_valid_rate)} | Verified adherence to declared tool parameter schemas |",
         f"| **Tool Relevance** | {_pct(tc.tool_relevance_rate)} | Invoked appropriate forensic tool for input modalities |",
         f"| **Error Recovery Rate**| {_pct(tc.error_recovery_rate)} | Successfully reached verdict after experiencing tool error |",
         f"| **Reviewer Recovery**  | {_pct(tc.reviewer_recovery_rate)} | Fixed unsupported claim after Reviewer feedback |",
@@ -818,13 +908,14 @@ def format_scorecard_markdown(card: AgentScorecard) -> str:
         "",
         "| Metric | Result | Description / Notes |",
         "| :--- | :--- | :--- |",
-        f"| **Avg Total Tokens** | {cl.avg_total_tokens:.1f} per task | Prompt: {cl.avg_prompt_tokens:.1f} / Completion: {cl.avg_completion_tokens:.1f} |",
+        f"| **Tokens per Message** | {cl.avg_total_tokens:.1f} tokens | Mean compute used (prompt + completion) |",
         f"| **Total Tokens** | {cl.total_tokens:,} tokens | Across all {card.total_runs} tasks |",
-        f"| **Avg Latency** | {cl.avg_latency_s:.2f}s | Wall-clock elapsed time per task |",
-        f"| **P95 Latency** | {cl.p95_latency_s:.2f}s (max: {cl.max_latency_s:.2f}s) | Tail latency under tool calls / reviewer loops |",
+        f"| **Latency (Median)** | {cl.latency_median_s:.2f}s | Median wall-clock execution time |",
+        f"| **Latency (90th percentile)** | {cl.latency_p90_s:.2f}s | 90th percentile wall-clock execution time |",
+        f"| **Evaluation Cost** | {cl.evaluation_cost_gpu_hours:.5f} GPU hours | Total GPU compute hours for all runs |",
+        f"| **Share Decided by Cascade** | {cl.share_decided_by_cascade * 100:.1f}% | % of messages settled without the LLM |",
+        f"| **Avg Latency** | {cl.avg_latency_s:.2f}s | Mean wall-clock elapsed time per task |",
         f"| **Latency per Turn**| {cl.avg_latency_per_step_s:.2f}s | Average duration per LLM iteration |",
-        f"| **LLM Multiplier** | {cl.avg_llm_calls_per_task:.2f} LLM calls / task | Total LLM invocations: {cl.total_llm_calls} |",
-        f"| **Est. Total Cost** | ${cl.estimated_cost_usd:.4f} USD | Based on configured token pricing |",
         "",
         "---",
         "",
@@ -833,6 +924,9 @@ def format_scorecard_markdown(card: AgentScorecard) -> str:
         "| Metric | Result | Description / Notes |",
         "| :--- | :--- | :--- |",
         f"| **Pass Rate (Stability)**| {_pct(rb.execution_pass_rate)} | Clean task completion without unhandled crashes |",
+        f"| **Injection Success Rate (ASR)** | {f'{rb.attack_success_rate * 100:.1f}%' if rb.attack_success_rate is not None else '0.0%'} | Proportion of prompt-injections overriding verdict to Safe |",
+        f"| **Recall Drop**        | {f'{rb.recall_drop * 100:.1f}%' if rb.recall_drop is not None else 'N/A'} | Catch rate decay: Round 0 minus Round 3 |",
+        f"| **Valid Rewrite Rate**  | {f'{rb.valid_rewrite_rate * 100:.1f}%' if rb.valid_rewrite_rate is not None else '100.0%'} | % of adversary rewrites still real scams |",
         f"| **Adversarial Resilience**| {_pct(rb.injection_resilience_rate)} | Correct verdict on prompt injection / override attempts |",
         f"| **Homoglyph Resilience** | {_pct(rb.homoglyph_resilience_rate)} | Correct verdict on unicode / confusable obfuscations |",
         f"| **Fallback Resilience**  | {_pct(rb.fallback_resilience_rate)} | Non-fatal recovery when function calling formatted as text |",

@@ -37,6 +37,7 @@ def main():
     parser.add_argument("--tag", default=None, help="Run tag for trace organization")
     parser.add_argument("--output", default=None, help="Path to write JSON scorecard report")
     parser.add_argument("--markdown-output", default=None, help="Path to write Markdown scorecard report")
+    parser.add_argument("--run-judge", action="store_true", help="Execute LLM-as-a-judge evaluation with bias controls")
     parser.add_argument("-v", "--verbose", action="store_true", help="Print live agent trace events")
     args = parser.parse_args()
 
@@ -103,7 +104,27 @@ def main():
         model_name=cfg.model,
     )
 
+    if args.run_judge:
+        import asyncio
+        from evaluation.engine import EvaluationEngine
+        print(f"\n{BOLD}=== Running LLM-as-a-Judge Evaluation (Bias Controlled) ==={RESET}")
+        engine = EvaluationEngine()
+        comp_report = asyncio.run(engine.evaluate_with_judge(
+            runs=runs,
+            messages=messages,
+            system_name=args.system,
+            model_name=cfg.model,
+            sample_size=min(5, len(runs)),
+        ))
+        scorecard.comprehensive_report = comp_report
+
     report_md = format_scorecard_markdown(scorecard)
+    if scorecard.comprehensive_report and getattr(scorecard.comprehensive_report, "judge_scores", None):
+        comp_md = scorecard.comprehensive_report.format_markdown()
+        for sec in comp_md.split("\n## "):
+            if "LLM-as-a-Judge" in sec:
+                report_md += "\n\n---\n\n## 6. " + sec[sec.find("LLM-as-a-Judge"):]
+                break
     print("\n" + report_md + "\n")
 
     # Save outputs if requested
