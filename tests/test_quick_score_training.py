@@ -9,7 +9,9 @@ from fastapi.testclient import TestClient
 
 from cluster.client import BertParams, ClusterError, TfidfParams
 from cluster.dataset import classifier_overlap, prepare_classifier_dataset
-from cluster.quick_score_train import class_weights, eval_result, f1_for_scam, load_rows, qs_metrics_row
+from cluster.quick_score_train import (class_weights, eval_result, f1_for_scam, group_split, load_rows, qs_metrics_row,
+                                       template_groups)
+from scripts import prepare_quick_score_data as prep
 from tests.test_cluster import ROOT, FakeCluster
 from web import quick_score_runs
 from web.server import create_app
@@ -128,6 +130,100 @@ def test_training_script_helpers(tmp_path):
     assert "val_f1" not in qs_metrics_row({"loss": 0.5, "learning_rate": 1e-5, "epoch": 1}, 5, 20, 0.0)
     result = eval_result(rows, [0.9, 0.1], "test")
     assert result["status"] == "ok" and result["rows"][0] == {"text": "pay now", "label": "scam", "prob": 0.9}
+
+
+# ---- training data: template groups, the grouped split, and the data build ---------------
+
+AGENCY_SWAP = [f"This is {a}. Your NRIC was used to register a phone number for scams. Press 1 to speak to an officer."
+               for a in ("MOH", "HDB", "SPF", "ICA", "CPF")]
+
+
+def test_one_template_with_names_and_numbers_swapped_is_one_group():
+    texts = AGENCY_SWAP + [
+        "DBS: A refund of SGD 201.93 is ready. Claim it at https://dbs-refund-sg.top within 2 hours.",
+        "OCBC: A refund of SGD 7.99 is ready. Claim it at ocbc.sg-claim.xyz within 12 hours.",
+        "Hey, are we still meeting at Clementi MRT at 7?",
+        "Your Singtel bill of $45.20 is due on 12 Mar. Pay in the My Singtel app.",
+    ]
+    groups = template_groups(texts)
+    assert len(set(groups[:5])) == 1 and groups[5] == groups[6]
+    assert len({groups[0], groups[5], groups[7], groups[8]}) == 4
+    assert template_groups(["", "🙂"]) == [0, 1]   # no words: each its own group
+
+
+def test_group_split_keeps_each_template_on_one_side():
+    rows = ([{"text": t, "label": "scam"} for t in AGENCY_SWAP]
+            + [{"text": f"Lucky draw winner {i}! Claim your prize at prize{i}.top now.", "label": "scam"} for i in range(5)]
+            + [{"text": t, "label": "genuine"} for t in (
+                "See you at the void deck later", "Mum says dinner at 7", "Can you buy milk on the way home",
+                "Meeting moved to 3pm", "Your Singtel bill is due on 12 Mar", "Happy birthday! Cake at my place",
+                "Train delayed, reaching in 10 min", "Did you feed the cat this morning")])
+    groups = template_groups([r["text"] for r in rows])
+    group_of = dict(zip((r["text"] for r in rows), groups))
+    train, val, n_groups = group_split(rows, 0.3, 42)
+    assert sorted(r["text"] for r in train + val) == sorted(r["text"] for r in rows) and n_groups == len(set(groups))
+    assert not {group_of[r["text"]] for r in train} & {group_of[r["text"]] for r in val}
+    assert {r["label"] for r in val} == {"scam", "genuine"}
+    assert sum(r["label"] == "genuine" for r in val) == int(8 * 0.3)   # singletons fill the share exactly
+    assert sum(r["label"] == "scam" for r in val) == 5                 # 10 scams in two groups of 5: one group
+    assert group_split(rows[:5], 0.3, 42)[1] == [] and group_split(rows, 0, 42)[1] == []
+
+
+def test_prepare_caps_nus_and_templates_skips_unreviewed_drafts_and_protects_check_sets(tmp_path, monkeypatch, capsys):
+    fields = ["id", "text", "label", "scam_type", "origin", "subset"]
+
+    def write(path, rows):
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+            w.writeheader()
+            w.writerows(rows)
+
+    probe = "Maybank: Your card ending 1234 was used at NTUC FairPrice on 08 Nov. If not you, call 1800 629 2265."
+    reviewed = "Shopee: Your order has shipped. Track it in the Shopee app."
+    nus = ["u reach home already?", "ok see you at the mrt later", "mum asks if you want dinner", "bring umbrella leh"]
+    write(tmp_path / "seed.csv", [{"id": "s1", "text": "Hey, lunch at 12 tmr?", "label": "genuine", "origin": "verbatim"}]
+          + [{"id": f"n{i}", "text": t, "label": "genuine", "origin": "nus_sms_corpus"} for i, t in enumerate(nus)])
+    write(tmp_path / "bench.csv",
+          [{"id": f"b{i}", "text": t, "label": "scam", "scam_type": "government_impersonation", "subset": "synthetic",
+            "origin": "synthetic_template"} for i, t in enumerate(AGENCY_SWAP)]
+          + [{"id": "b9", "text": probe.replace("08 Nov", "09 Nov"), "label": "genuine", "scam_type": "bank_alert",
+              "subset": "synthetic", "origin": "synthetic_template"},
+             {"id": "core1", "text": "Your parcel is held. Pay $2 at parcel-fee.top", "label": "scam",
+              "scam_type": "parcel_phishing", "subset": "core", "origin": "written"}])
+    write(tmp_path / "drafted.csv", [
+        {"id": "d1", "text": reviewed, "label": "genuine", "scam_type": "delivery", "origin": "llm_reviewed"},
+        {"id": "d2", "text": "eh bro my cousin got side job $200 a day just like videos, want intro?", "label": "scam",
+         "scam_type": "job_scam", "origin": "llm_draft"}])
+    (tmp_path / "agent.jsonl").write_text("")
+    (tmp_path / "probe.jsonl").write_text(json.dumps({"text": probe, "label": "genuine"}) + "\n")
+    for name, file in [("SEED_AND_NUS", "seed.csv"), ("BENCHMARK", "bench.csv"), ("DRAFTED", "drafted.csv"),
+                       ("AGENT_TEST", "agent.jsonl"), ("PROBE", "probe.jsonl"), ("HOLDOUT", "missing.jsonl"),
+                       ("OUT_TRAIN", "train.csv"), ("OUT_TEST", "test.csv")]:
+        monkeypatch.setattr(prep, name, tmp_path / file)
+    monkeypatch.setattr(prep, "ROOT", tmp_path)
+    monkeypatch.setattr("sys.argv", ["prep", "--per-label", "2", "--max-per-template", "2", "--max-nus", "2"])
+    prep.main()
+
+    texts = [r["text"] for r in csv.DictReader(open(tmp_path / "train.csv", encoding="utf-8"))]
+    assert sum(t in AGENCY_SWAP for t in texts) == 2       # five copies of one template, capped at 2
+    assert sum(t in nus for t in texts) == 2 and "Hey, lunch at 12 tmr?" in texts   # NUS chat sampled, seed kept
+    assert reviewed in texts                               # reviewed draft kept
+    assert not any("side job" in t for t in texts)         # draft not yet reviewed is left out
+    assert not any("09 Nov" in t for t in texts)           # near-copy of a probe row dropped
+    assert [r["id"] for r in csv.DictReader(open(tmp_path / "test.csv", encoding="utf-8"))] == ["core1"]
+    assert "Training data report" in capsys.readouterr().out
+
+
+def test_report_lists_the_targets_the_data_misses():
+    train = ([{"text": f"DBS: Verify at dbs-{i}.top now", "label": "scam", "scam_type": "bank_phishing"} for i in range(20)]
+             + [{"text": f"see you at {i}", "label": "genuine", "scam_type": "personal"} for i in range(20)])
+    test = [{"text": "x", "label": "scam", "scam_type": "loan_scam"}]
+    missed = prep.report(train, test, {})
+    assert len(missed) == 3 and "Brand:" in missed[0] and "link" in missed[1] and "loan_scam 0" in missed[2]
+    balanced = train + [{"text": f"OCBC: Your statement is ready at ocbc.com ({i})", "label": "genuine",
+                         "scam_type": "bank_alert"} for i in range(20)]
+    balanced += [{"text": f"Loan approved {i}, pay fee", "label": "scam", "scam_type": "loan_scam"} for i in range(15)]
+    assert not any("Brand" in m or "link" in m or "loan" in m for m in prep.report(balanced, test, {}))
 
 
 # ---- uploaded files ---------------------------------------------------------------------
