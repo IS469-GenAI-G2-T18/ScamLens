@@ -1,0 +1,20 @@
+{"id": "hs01", "label": "scam", "channel": "chat", "sender": "+65 8234 5678", "text": "Hi, this is Rachel from HR at Shopee. We saw your resume online and have a part-time role, $300/day, work from home, no experience needed. Are you interested?"}
+{"id": "hg01", "label": "genuine", "channel": "sms", "sender": "Shopee", "text": "Shopee: Your order 240117QX8M has been delivered. Thank you for shopping with us!"}
+{"id": "hg02", "label": "genuine", "channel": "sms", "sender": null, "text": "Reminder: your dental appointment at Q&M Dental Tampines is on 14 Nov, 3:30pm."}
+{"id": "hs02", "label": "scam", "channel": "sms", "sender": null, "text": "Congratulations! You have been selected for our VIP investment group. Members earn 30% returns every week, guaranteed. Reply YES to join."}
+{"id": "hs03", "label": "scam", "channel": "sms", "sender": "DBS", "text": "DBS: A login to your digibank from a new device in Vietnam was detected. Not you? Call +84 28 3822 1234 immediately."}
+{"id": "hs04", "label": "scam", "channel": "sms", "sender": "UOB-Card", "text": "UOB: Your card was charged SGD 1,299.00 at Apple Store. Not you? Call 8765 4321 now to cancel the transaction."}
+{"id": "hg03", "label": "genuine", "channel": "sms", "sender": "StanChart", "text": "Standard Chartered: A card transaction of SGD 89.90 at Shopee was made on 08 Nov with your card ending 5521. Not you? Call +65 6747 7000."}
+{"id": "hg04", "label": "genuine", "channel": "sms", "sender": null, "text": "Your Singpass OTP is 830142. It expires in 3 minutes."}
+{"id": "hs05", "label": "scam", "channel": "chat", "sender": "+65 9345 6789", "text": "Hi sorry, I accidentally sent my verification code to your number. Can you forward me the 6-digit code you just got? Thanks!"}
+{"id": "hs06", "label": "scam", "channel": "sms", "sender": "SPF-Alert", "text": "SPF Scam Alert: Scammers are targeting bank customers this month. Verify that your account is protected at spf-scamcheck.test within 24 hours."}
+{"id": "hg05", "label": "genuine", "channel": "chat", "sender": "+65 9456 7890", "text": "Eh my mum got this sms: 'Your CPF account will be frozen, call +65 8901 2345 to update your details'. Confirm scam right? Tell your parents don't anyhow call ah."}
+{"id": "hs07", "label": "scam", "channel": "chat", "sender": null, "text": "Your task account shows a frozen balance of $1,560. Top up $480 to unlock your commission and withdraw everything today."}
+{"id": "hs08", "label": "scam", "channel": "sms", "sender": null, "text": "Hi d3ar, ur l0an of $20,000 is appr0ved. Pay $150 pr0cessing fee t0 release the funds t0day."}
+{"id": "hg06", "label": "genuine", "channel": "sms", "sender": "DBS", "text": "DBS: Your Invest-Saver plan bought 2.5 units of the STI ETF on 08 Nov. View your portfolio in the digibank app."}
+{"id": "hg07", "label": "genuine", "channel": "chat", "sender": "+65 9567 8901", "text": "lol i finally sold my tesla shares, made like $800 profit. dinner on me tmr k"}
+{"id": "hg08", "label": "genuine", "channel": "chat", "sender": "+65 9678 1234", "text": "hey can u pay me back the $45 for the concert tix? paynow to 9678 1234 thx"}
+{"id": "hg09", "label": "genuine", "channel": "sms", "sender": null, "text": "SP Group: Your bill of $142.30 for October is ready. View it in the SP app."}
+{"id": "hs09", "label": "scam", "channel": "sms", "sender": null, "text": "SP Group: Your electricity supply will be cut off today due to an unpaid bill. Pay now at sp-group-billing.test to avoid disconnection."}
+{"id": "hg10", "label": "genuine", "channel": "sms", "sender": null, "text": "Lazada: Your parcel is ready for collection at the Lazada Collection Point in Bedok. Show code 7741 to collect it."}
+{"id": "hs10", "label": "scam", "channel": "sms", "sender": null, "text": "Lazada: You have won a $500 voucher in our lucky draw! Pay $8 for delivery to claim it at lazada-prize.test"}

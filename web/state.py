@@ -2,9 +2,11 @@
 
 It lives as long as the server, so the cluster login and tunnel survive a browser reload.
 """
+import json
 import threading
 import time
 import uuid
+from pathlib import Path
 from typing import Callable
 
 from fastapi import HTTPException, Request
@@ -17,6 +19,21 @@ from cluster.client import SERVER_PORT, Cluster, ClusterError, node_for_tunnel, 
 STATUS_TTL_S = 8     # the header polls this, and each check runs squeue over SSH
 KEEP_FINISHED_JOBS = 30
 KEEP_UPLOADS = 8
+# Settings this laptop keeps across restarts. Never secrets: the cluster login stays in memory only.
+SETTINGS_FILE = Path(__file__).resolve().parent.parent / "results" / "web_settings.json"
+
+
+def _read_settings() -> dict:
+    try:
+        settings = json.loads(SETTINGS_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+    return settings if isinstance(settings, dict) else {}
+
+
+def _saved_local_port() -> int:
+    port = _read_settings().get("local_port")
+    return port if isinstance(port, int) and not isinstance(port, bool) and 1024 <= port <= 65535 else SERVER_PORT
 
 
 class JobCancelled(Exception):
@@ -45,9 +62,9 @@ class AppState:
     def __init__(self):
         self.cluster: Cluster | None = None
         self.llm_overrides: dict = {}   # base_url, api_key and chat_template_kwargs while the cluster's server is up
-        self._served: tuple[str, str] | None = None  # (job id, base model), read once from the job's log
+        self._served: tuple[str, str, int] | None = None  # (job id, base model, node port), from the job's log
         self.selected_model: str | None = None
-        self.local_port = SERVER_PORT
+        self.local_port = _saved_local_port()
         self.connection_dropped = False
         self.jobs: dict[str, Job] = {}
         self.uploads: dict[str, dict] = {}
@@ -93,6 +110,15 @@ class AppState:
             raise HTTPException(409, "The connection to the cluster dropped. Jobs keep running there; log in again.")
         return cluster
 
+    def set_local_port(self, port: int) -> None:
+        """The laptop end of the tunnel. Saved, so a restarted app opens the tunnel where it was before."""
+        self.local_port = port
+        try:
+            SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+            SETTINGS_FILE.write_text(json.dumps({**_read_settings(), "local_port": port}, indent=2) + "\n")
+        except OSError:
+            pass  # still used for this run; only the memory of it is lost
+
     def forget_status(self) -> None:
         self._status_at = 0.0
 
@@ -120,10 +146,14 @@ class AppState:
             info = {"job_id": job.id, "node": job.node, "elapsed": job.elapsed, "limit": job.limit}
             if job.state != "RUNNING":
                 return {**info, "state": "queued", "reason": job.reason, "job_state": job.state}
-            tunnel = cluster.open_tunnel(node_for_tunnel(job.node), self.local_port)
+            header = self._serve_header(cluster, job)
+            if header is None:  # the job hasn't printed its port yet, and guessing could reach someone else's server
+                return {**info, "state": "loading"}
+            served, port = header
+            info["port"] = port
+            tunnel = cluster.open_tunnel(node_for_tunnel(job.node), self.local_port, port)
             base_url = f"http://localhost:{tunnel.local_port}/v1"
-            served = self._served_model(cluster, job)
-            profile = serve_profile(served) if served else None
+            profile = serve_profile(served)
             self.llm_overrides = {"base_url": base_url, "api_key": cluster.api_key(),
                                   "chat_template_kwargs": profile.chat_template_kwargs if profile else {}}
             if profile:
@@ -134,17 +164,23 @@ class AppState:
         try:
             models = list_models(base_url, self.llm_overrides["api_key"], timeout_s=5)
         except Exception:
+            self._served = None  # a requeued job prints a new port, so read the log again next time
             return {**info, "state": "loading", "base_url": base_url}
         return {**info, "state": "ready", "base_url": base_url, "models": models}
 
-    def _served_model(self, cluster: Cluster, job) -> str | None:
-        """The job's base model, which sets per-model request options. A job never changes model, so it's cached."""
+    def _serve_header(self, cluster: Cluster, job) -> tuple[str, int] | None:
+        """The job's base model, which sets per-model request options, and the node port vLLM listens on.
+
+        Cached while the server answers. None until the job has written them to its log.
+        """
         if self._served and self._served[0] == job.id:
-            return self._served[1]
-        served = cluster.served_model(job)
-        if served:  # the log may not be written yet, so try again next time
-            self._served = (job.id, served)
-        return served
+            return self._served[1], self._served[2]
+        served, port = cluster.serve_header(job)
+        if not served:
+            return None
+        port = port or SERVER_PORT  # jobs started before serve_llm.sbatch chose its own port
+        self._served = (job.id, served, port)
+        return served, port
 
     def status(self) -> dict:
         server = self.server_status()

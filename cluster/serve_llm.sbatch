@@ -1,5 +1,6 @@
 #!/bin/bash
-# Serves an open LLM with tool calling on one GPU, as an OpenAI-compatible API on port 8000.
+# Serves an open LLM with tool calling on one GPU, as an OpenAI-compatible API on a free port.
+# The port is printed in the log ("Port: N"), and the web app's tunnel reads it from there.
 # Submit from the cluster login node:   sbatch cluster/serve_llm.sbatch
 #
 # CHECK SMU's cluster docs and adjust: partition/account names, GPU type, time limit,
@@ -46,9 +47,14 @@ MODEL="${MODEL:-Qwen/Qwen3-14B}"
 TOOL_PARSER="${TOOL_PARSER:-hermes}"
 read -r -a EXTRA_ARGS <<< "${VLLM_EXTRA_ARGS:-}"
 
-echo "Node: $(hostname)  Model: $MODEL"
+# GPU nodes are shared, and a fixed port like 8000 may already belong to someone else's server.
+# Then the tunnel would reach their server, which refuses our key. So take a port that is free right now.
+# A requeued job runs this again and may get another port; the web app reads the last "Node:" line.
+PORT="${VLLM_PORT:-$(python -c 'import socket; s = socket.socket(); s.bind(("", 0)); print(s.getsockname()[1])')}"
+
+echo "Node: $(hostname)  Model: $MODEL  Port: $PORT"
 echo "Tool parser: $TOOL_PARSER  Extra vLLM settings: ${EXTRA_ARGS[*]:-none}"
-echo "Tunnel from your laptop:  ssh -N -L 8000:$(hostname):8000 <you>@<login-node>"
+echo "Tunnel from your laptop:  ssh -N -L 8000:$(hostname):$PORT <you>@<login-node>"
 
 # Optional fine-tuned adapters, served next to the base model: LORA_MODULES="name=/path/to/adapter name2=/path/2".
 # Requests pick one by sending its name as the model. Adapters must be trained on $MODEL.
@@ -60,7 +66,7 @@ if [ -n "${LORA_MODULES:-}" ]; then
 fi
 
 vllm serve "$MODEL" \
-  --host 0.0.0.0 --port 8000 \
+  --host 0.0.0.0 --port "$PORT" \
   --api-key "$VLLM_API_KEY" \
   --max-model-len 16384 \
   --enable-auto-tool-choice --tool-call-parser "$TOOL_PARSER" \

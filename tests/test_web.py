@@ -52,6 +52,14 @@ def no_real_llm_server(monkeypatch):
     monkeypatch.setattr("web.state.list_models", unreachable)
 
 
+@pytest.fixture(autouse=True)
+def own_settings_file(tmp_path, monkeypatch):
+    """Tests never read or write this laptop's real saved settings."""
+    path = tmp_path / "web_settings.json"
+    monkeypatch.setattr("web.state.SETTINGS_FILE", path)
+    return path
+
+
 @pytest.fixture
 def state():
     s = AppState()
@@ -614,23 +622,27 @@ def test_server_status_follows_the_job(client, state):
 
 
 class ServingCluster(AliveCluster):
-    """A running server job whose log names its base model, with the tunnel and key stubbed."""
+    """A running server job whose log names its base model and port, with the tunnel and key stubbed."""
 
-    def __init__(self, model, **kwargs):
+    def __init__(self, model, port=None, **kwargs):
         super().__init__(jobs="7|scamlens-llm|RUNNING|1:00|8:00:00|lucas|lucas\n", **kwargs)
-        self.model, self.heads = model, 0
+        self.model, self.port, self.heads, self.tunnels = model, port, 0, []
 
     def run(self, command, timeout=60):
-        if command.startswith("head "):
+        if command.startswith("grep -a '^Node: '"):
             self.heads += 1
-            return 0, f"Node: lucas  Model: {self.model}\n", ""
+            if not self.model:
+                return 0, "", ""
+            return 0, f"Node: lucas  Model: {self.model}" + (f"  Port: {self.port}" if self.port else "") + "\n", ""
         return super().run(command, timeout)
 
-    def open_tunnel(self, node, local_port=8000):
+    def open_tunnel(self, node, local_port=8000, remote_port=8000):
+        self.tunnels.append((node, local_port, remote_port))
+
         class T:
             pass
         t = T()
-        t.local_port, t.node = local_port, node
+        t.local_port, t.node, t.remote_port = local_port, node, remote_port
         return t
 
     def api_key(self):
@@ -651,6 +663,57 @@ def test_requests_get_the_served_models_options(client, state, monkeypatch, mode
     state.forget_status()
     client.get("/api/status")
     assert state.cluster.heads == 1  # the log is read once per job
+
+
+def test_tunnel_goes_to_the_port_the_job_printed(client, state, monkeypatch):
+    monkeypatch.setattr("web.state.list_models", lambda *a, **k: [{"id": "Qwen/Qwen3-14B", "parent": None}])
+    state.cluster = ServingCluster("Qwen/Qwen3-14B", port=41234)
+    state.local_port = 8001
+    state.forget_status()
+    server = client.get("/api/status").json()["server"]
+    assert server["state"] == "ready" and server["port"] == 41234 and server["base_url"] == "http://localhost:8001/v1"
+    assert state.cluster.tunnels == [("lucas", 8001, 41234)]
+
+
+def test_a_job_from_before_the_port_line_uses_8000(client, state):
+    state.cluster = ServingCluster("Qwen/Qwen3-14B")
+    state.forget_status()
+    client.get("/api/status")
+    assert state.cluster.tunnels == [("lucas", 8000, 8000)]
+
+
+def test_no_tunnel_until_the_job_has_printed_its_port(client, state):
+    state.cluster = ServingCluster(None)
+    state.forget_status()
+    assert client.get("/api/status").json()["server"]["state"] == "loading"
+    assert state.cluster.tunnels == [] and state.llm_overrides == {}
+
+
+def test_the_log_is_read_again_while_the_server_does_not_answer(client, state):
+    """A requeued job keeps its id but prints a new port, and the old tunnel then reaches nothing."""
+    state.cluster = ServingCluster("Qwen/Qwen3-14B", port=41234)
+    for _ in range(2):
+        state.forget_status()
+        assert client.get("/api/status").json()["server"]["state"] == "loading"
+    assert state.cluster.heads == 2
+
+
+def test_the_local_port_is_remembered_across_restarts(client, state, own_settings_file):
+    assert client.get("/api/cluster/defaults").json()["local_port"] == 8000
+    state.cluster = AliveCluster()
+    response = client.post("/api/cluster/server/start", json={"model": "Qwen/Qwen3-14B", "local_port": 8001})
+    assert response.status_code == 200, response.text
+    assert json.loads(own_settings_file.read_text()) == {"local_port": 8001}
+    restarted = AppState()
+    assert restarted.local_port == 8001
+    with TestClient(create_app(restarted), base_url=BASE) as c:
+        assert c.get("/api/cluster/defaults").json()["local_port"] == 8001
+
+
+@pytest.mark.parametrize("saved", ['{"local_port": 80}', '{"local_port": true}', "not json", '["x"]'])
+def test_a_bad_saved_port_falls_back_to_8000(own_settings_file, saved):
+    own_settings_file.write_text(saved)
+    assert AppState().local_port == 8000
 
 
 def test_chat_template_options_are_sent_only_when_set(monkeypatch):

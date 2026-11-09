@@ -9,8 +9,8 @@ import pytest
 
 from cluster import client as client_module
 
-from cluster.client import (Cluster, ClusterError, FinetuneParams, merge_metrics, model_folder, node_for_tunnel,
-                            parse_jobs, parse_metrics, parse_model_sizes, serve_profile)
+from cluster.client import (Cluster, ClusterError, FinetuneParams, Job, Tunnel, merge_metrics, model_folder,
+                            node_for_tunnel, parse_jobs, parse_metrics, parse_model_sizes, serve_profile)
 from cluster.dataset import CLASSIFIER_SYSTEM, count_overlap, prepare_dataset, prepare_test_set
 from cluster.finetune import (cadence, encode_example, label_of, metrics_row, parse_args, parse_risk, split,
                               template_options, total_steps)
@@ -261,7 +261,7 @@ class CacheCluster(FakeCluster):
             return 0, self.cache, ""
         if "setup.ok" in command:
             return 0, self.setup + "\n", ""
-        if command.startswith("head "):
+        if command.startswith("grep -a '^Node: '"):
             return 0, self.serve_head, ""
         return super().run(command, timeout)
 
@@ -566,3 +566,57 @@ def test_a_bad_model_name_stops_setup_before_the_token_is_saved():
     with pytest.raises(ClusterError):
         c.start_setup("x;rm -rf ~", hf_token=TOKEN)
     assert not c.uploads and not c.commands
+
+
+# ---- the server job's port ---------------------------------------------------------------
+
+class LocalLogCluster(FakeCluster):
+    """Runs the log-reading commands in a local shell, against a log file in a temp folder."""
+
+    def __init__(self, workspace):
+        super().__init__()
+        self.workspace = str(workspace)
+
+    def run(self, command, timeout=60):
+        done = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=timeout)
+        return done.returncode, done.stdout, done.stderr
+
+
+SERVE_JOB_7 = Job("7", "scamlens-llm", "RUNNING", "1:00", "8:00:00", "avenue", "avenue")
+
+
+@pytest.mark.parametrize("log, header", [
+    # A requeued job appends a new header with a new port; the last one counts.
+    ("Node: avenue  Model: gpt2  Port: 41234\nINFO: ...\nNode: lucas  Model: gpt2  Port: 52001\nINFO: ...\n",
+     ("gpt2", 52001)),
+    ("Node: avenue  Model: Qwen/Qwen3-14B\nTunnel from your laptop: ...\n", ("Qwen/Qwen3-14B", None)),  # an older job
+    ("", (None, None)),  # not started yet
+])
+def test_server_header_gives_the_last_model_and_port(tmp_path, log, header):
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "serve-7.log").write_text(log)
+    assert LocalLogCluster(tmp_path).serve_header(SERVE_JOB_7) == header
+
+
+def test_server_header_of_a_missing_log_is_empty(tmp_path):
+    assert LocalLogCluster(tmp_path).serve_header(SERVE_JOB_7) == (None, None)
+
+
+def test_tunnel_forwards_to_the_jobs_port_on_the_node():
+    asked = []
+
+    class Transport:
+        def open_channel(self, kind, dest, src):
+            asked.append((kind, dest))
+            raise paramiko.SSHException("nothing there")  # the tunnel then just closes the connection
+
+    tunnel = Tunnel(Transport(), "avenue", 0, 41234)
+    try:
+        with socket.create_connection(tunnel._server.server_address, timeout=2):
+            for _ in range(200):
+                if asked:
+                    break
+                threading.Event().wait(0.01)
+    finally:
+        tunnel.close()
+    assert asked == [("direct-tcpip", ("avenue", 41234))]
