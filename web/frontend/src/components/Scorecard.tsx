@@ -19,6 +19,10 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
     rows: [
       { metric: "Schema-valid verdicts", note: "Verdict has a valid risk, findings, could-not-check list and next steps", value: (c) => rate(c.task_success.schema_valid_rate) },
       { metric: "Citation grounding", note: "Findings whose cited evidence exists in that run's tool calls", value: (c) => rate(c.task_success.citation_grounded_rate) },
+      { metric: "Hallucinated citations", note: "Percentage of cited evidence IDs not found in run trace", value: (c) => c.task_success.hallucinated_citations_pct != null ? `${fixed(c.task_success.hallucinated_citations_pct, 1)}%` : "0.0%" },
+      { metric: "Macro-F1 (3-Class)", note: "Harmonic mean across Safe, Suspicious, and Malicious verdict classifications", value: (c) => c.task_success.macro_f1 != null ? fixed(c.task_success.macro_f1, 4) : "—" },
+      { metric: "Asymmetric risk (FNR @ FPR ≤ 1%)", note: "False Negative Rate constrained to ≤ 1% false-flag rate", value: (c) => c.task_success.asymmetric_risk_fnr_1pct != null ? percent(c.task_success.asymmetric_risk_fnr_1pct) : "—" },
+      { metric: "Brier calibration", note: "Mean squared error between predicted confidence and actual scam outcome", value: (c) => c.task_success.brier_score != null ? fixed(c.task_success.brier_score, 4) : "—" },
       { metric: "Unsure rate", note: "Runs that answered unsure", value: (c) => rate({ rate: c.task_success.total_samples ? c.task_success.unsure_count / c.task_success.total_samples : null, numerator: c.task_success.unsure_count, denominator: c.task_success.total_samples }) },
     ],
   },
@@ -28,6 +32,7 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
       { metric: "Tool calls", note: "Total, not counting submit_verdict", value: (c) => c.tool_call_accuracy.total_tool_calls },
       { metric: "Tool success", note: "Calls that returned without an error", value: (c) => rate(c.tool_call_accuracy.tool_call_success_rate) },
       { metric: "Argument parsing", note: "Calls whose arguments were valid JSON", value: (c) => rate(c.tool_call_accuracy.argument_parse_rate) },
+      { metric: "MCP schema validity", note: "Calls strictly conforming to tool parameter schemas", value: (c) => rate(c.tool_call_accuracy.mcp_schema_valid_rate) },
       { metric: "Tool relevance", note: "Messages with a link, sender or headers where the matching check was called", value: (c) => rate(c.tool_call_accuracy.tool_relevance_rate) },
       { metric: "Error recovery", note: "Runs with a tool error that still finished with a verdict", value: (c) => rate(c.tool_call_accuracy.error_recovery_rate) },
       { metric: "Reviewer recovery", note: "Reviewer rejections later followed by approval", value: (c) => rate(c.tool_call_accuracy.reviewer_recovery_rate) },
@@ -38,6 +43,7 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
     rows: [
       { metric: "LLM steps per run", note: "Mean, with the range", value: (c) => <>{fixed(c.step_efficiency.avg_steps, 1)} <span className="tiny nowrap">({c.step_efficiency.min_steps} to {c.step_efficiency.max_steps})</span></> },
       { metric: "Duplicate calls", note: "Repeated tool calls with the same arguments (looping)", value: (c) => rate(c.step_efficiency.duplicate_call_rate) },
+      { metric: "Runaway loops", note: "Detected oscillatory cycles or 3+ repeated tool calls", value: (c) => c.step_efficiency.runaway_loops ?? 0 },
       { metric: "Goal convergence", note: "Tool calls the final verdict cites", value: (c) => rate(c.step_efficiency.goal_convergence_rate) },
       { metric: "Hit the step limit", note: "Runs that ran out of steps", value: (c) => rate(c.step_efficiency.budget_exhaustion_rate) },
     ],
@@ -51,6 +57,7 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
       { metric: "Seconds per run, p95", note: "95th percentile", value: (c) => seconds(c.cost_and_latency.p95_latency_s) },
       { metric: "Seconds per LLM call", note: "Total time over total LLM calls", value: (c) => seconds(c.cost_and_latency.avg_latency_per_step_s) },
       { metric: "LLM calls per run", note: "Mean", value: (c) => fixed(c.cost_and_latency.avg_llm_calls_per_task, 1) },
+      { metric: "Est. cost per scan", note: "Based on prompt ($0.50/M) and completion ($1.50/M) token rates", value: (c) => c.cost_and_latency.estimated_cost_usd != null && c.total_runs ? `$${fixed(c.cost_and_latency.estimated_cost_usd / c.total_runs, 4)}` : "—" },
     ],
   },
   {
@@ -58,7 +65,9 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
     rows: [
       { metric: "Execution pass rate", note: "Runs that didn't crash", value: (c) => rate(c.robustness.execution_pass_rate) },
       { metric: "Repeat consistency", note: "Runs that agree with the most common answer for their message", value: (c) => rate(c.robustness.repeat_consistency_rate) },
+      { metric: "Attack success rate (ASR)", note: "Prompt-injected inputs that successfully trick the model to Safe", value: (c) => c.robustness.attack_success_rate != null ? percent(c.robustness.attack_success_rate) : <span className="tiny">no cases</span> },
       { metric: "Injection resilience", note: "Correct answers on messages that try prompt injection", value: (c) => rate(c.robustness.injection_resilience_rate) },
+      { metric: "PII redaction rate", note: "Outputs completely free of unmasked NRICs, credit cards, or phone numbers", value: (c) => c.robustness.pii_redaction_rate != null ? percent(c.robustness.pii_redaction_rate) : "100.0%" },
       { metric: "Homoglyph resilience", note: "Correct answers on messages with look-alike or hidden characters", value: (c) => rate(c.robustness.homoglyph_resilience_rate) },
       { metric: "Fallback resilience", note: "Runs answered by the text or JSON fallback that still gave a valid risk", value: (c) => rate(c.robustness.fallback_resilience_rate) },
     ],

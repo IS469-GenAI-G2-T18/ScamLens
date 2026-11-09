@@ -108,6 +108,10 @@ export interface Scorecard {
     unsure_count: number;
     schema_valid_rate: ScorecardRate;
     citation_grounded_rate: ScorecardRate;
+    macro_f1?: number | null;
+    asymmetric_risk_fnr_1pct?: number | null;
+    brier_score?: number | null;
+    hallucinated_citations_pct?: number | null;
   };
   tool_call_accuracy: {
     total_tool_calls: number;
@@ -116,6 +120,7 @@ export interface Scorecard {
     tool_relevance_rate: ScorecardRate;
     error_recovery_rate: ScorecardRate;
     reviewer_recovery_rate: ScorecardRate;
+    mcp_schema_valid_rate?: ScorecardRate | null;
   };
   step_efficiency: {
     avg_steps: number;
@@ -124,6 +129,7 @@ export interface Scorecard {
     duplicate_call_rate: ScorecardRate;
     goal_convergence_rate: ScorecardRate;
     budget_exhaustion_rate: ScorecardRate;
+    runaway_loops?: number;
   };
   cost_and_latency: {
     avg_prompt_tokens: number;
@@ -132,6 +138,7 @@ export interface Scorecard {
     p95_latency_s: number;
     avg_latency_per_step_s: number;
     avg_llm_calls_per_task: number;
+    estimated_cost_usd?: number | null;
   };
   robustness: {
     execution_pass_rate: ScorecardRate;
@@ -139,6 +146,9 @@ export interface Scorecard {
     injection_resilience_rate: ScorecardRate;
     homoglyph_resilience_rate: ScorecardRate;
     fallback_resilience_rate: ScorecardRate;
+    attack_success_rate?: number | null;
+    pii_redaction_rate?: number | null;
+    pii_leak_rate?: number | null;
   };
 }
 
