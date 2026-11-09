@@ -13,6 +13,7 @@ import shutil
 import socketserver
 import stat
 import threading
+from collections.abc import Collection
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path, PurePosixPath
 
@@ -723,14 +724,6 @@ class Cluster:
              f"--gres=gpu:{params.gpu}:1"],
             f"{self.workspace}/scripts/quick_score.sbatch")
 
-    def qs_models(self) -> dict[str, dict]:
-        """Finished quick_score models: name -> metrics.json."""
-        out = {}
-        for name in self.list_dir(f"{self.workspace}/qs_models"):
-            if NAME_RE.match(name) and (raw := self.read_text(f"{self.workspace}/qs_models/{name}/metrics.json")) is not None:
-                out[name] = _load_json(raw) or {}
-        return out
-
     def delete_quick_score_run(self, name: str) -> None:
         """Delete a quick_score run's folders on the cluster: its settings, logs and charts, and its trained model.
         Refused while its job is queued or running, because the job would write the folders back."""
@@ -742,16 +735,56 @@ class Cluster:
         self.check(f"rm -rf -- {q(f'{self.workspace}/qs_runs/{name}')} {q(f'{self.workspace}/qs_models/{name}')}",
                    timeout=120)
 
-    def qs_runs(self) -> list[dict]:
+    def qs_runs(self, with_files: bool = False, known: Collection[str] = ()) -> list[dict]:
+        """Every quick_score run: name, state ("FINISHED" once qs_models/<name>/metrics.json exists), Slurm job.
+
+        Two round trips however many runs there are: squeue, then one command that lists both folders. With
+        `with_files`, that command also prints each run's params.json and its model's metrics.json, except for the
+        runs in `known` (the laptop already has them), as "params" and "metrics"; otherwise those are None.
+        """
         active = {j.name.removeprefix(f"{QSCORE_JOB}-"): j for j in self.jobs() if j.name.startswith(f"{QSCORE_JOB}-")}
-        finished = self.qs_models()
+        listing = self._qs_listing(with_files, {n for n in known if NAME_RE.match(n)})
         out = []
-        for name in sorted(set(self.list_dir(f"{self.workspace}/qs_runs")) | set(finished) | set(active)):
+        for name in sorted(listing["runs"] | listing["finished"] | set(active)):
             if not NAME_RE.match(name):
                 continue
             job = active.get(name)
-            state = job.state if job else "FINISHED" if name in finished else "STOPPED"
-            out.append({"name": name, "state": state, "job": job, "metrics": finished.get(name)})
+            state = job.state if job else "FINISHED" if name in listing["finished"] else "STOPPED"
+            out.append({"name": name, "state": state, "job": job, "metrics": listing["metrics"].get(name),
+                        "params": listing["params"].get(name)})
+        return out
+
+    def _qs_listing(self, with_files: bool, known: set[str]) -> dict:
+        """One shell command over qs_runs/ and qs_models/. Each file goes between "@@FILE <kind> <name>" and "@@END"
+        lines; anything else a login script prints is ignored."""
+        script = f"""
+cd {shlex.quote(self.workspace)} 2>/dev/null || exit 0
+files={"yes" if with_files else "no"}
+skip={shlex.quote(" " + " ".join(sorted(known)) + " ")}
+show() {{
+  [ "$files" = yes ] && [ -f "$3" ] || return 0
+  case "$skip" in *" $2 "*) return 0;; esac
+  echo "@@FILE $1 $2"; cat "$3"; echo; echo "@@END"
+}}
+for d in qs_runs/*/; do [ -d "$d" ] || continue; n=$(basename "$d"); echo "@@RUN $n"; show params "$n" "$d/params.json"; done
+for d in qs_models/*/; do [ -f "$d/metrics.json" ] || continue; n=$(basename "$d"); echo "@@FINISHED $n"; show metrics "$n" "$d/metrics.json"; done
+"""
+        out = {"runs": set(), "finished": set(), "params": {}, "metrics": {}}
+        block: tuple[str, str] | None = None
+        lines: list[str] = []
+        for line in self.check(script, timeout=120).splitlines():
+            if block:
+                if line == "@@END":
+                    out[block[0]][block[1]] = _load_json("\n".join(lines)) or {}
+                    block, lines = None, []
+                else:
+                    lines.append(line)
+            elif line.startswith("@@RUN "):
+                out["runs"].add(line[6:].strip())
+            elif line.startswith("@@FINISHED "):
+                out["finished"].add(line[11:].strip())
+            elif line.startswith("@@FILE ") and len(parts := line.split()) == 3 and parts[1] in ("params", "metrics"):
+                block = (parts[1], parts[2])
         return out
 
     def qs_run_log(self, name: str, lines: int = 60) -> str:

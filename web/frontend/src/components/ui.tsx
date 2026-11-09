@@ -67,13 +67,25 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
 }
 
 /** Calls fn now and every ms, while enabled. The latest fn is always used. */
-export function usePoll(fn: () => void, ms: number, enabled = true) {
+export function usePoll(fn: () => void | Promise<unknown>, ms: number, enabled = true) {
   const latest = useRef(fn);
   latest.current = fn;
+  // When fn returns a promise, a tick is skipped while the last one is still waiting, so a slow server
+  // (the cluster, over SSH) doesn't get a pile of requests for the same thing.
+  const waiting = useRef(false);
   useEffect(() => {
     if (!enabled) return;
-    latest.current();
-    const id = setInterval(() => latest.current(), ms);
+    const tick = () => {
+      if (waiting.current) return;
+      const result = latest.current();
+      if (result instanceof Promise) {
+        waiting.current = true;
+        const done = () => { waiting.current = false; };
+        result.then(done, done);   // not .finally(), which would report a failed request as unhandled
+      }
+    };
+    tick();
+    const id = setInterval(tick, ms);
     return () => clearInterval(id);
   }, [ms, enabled]);
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { get, post, postFile, QsCompare, QsLive, QsRun, Status } from "../api";
 import { ChartCard, Confusion, Lines, MetricsTable, seriesColor } from "../components/charts";
-import { ErrorNote, fixed, Log, Note, percent, Segmented, useAction, usePoll, Warnings } from "../components/ui";
+import { ErrorNote, fixed, Log, Note, Pager, percent, Segmented, useAction, usePage, usePoll, Warnings } from "../components/ui";
 import { epochMarkers, Progress, useLiveMetrics } from "./Finetune";
 
 type Kind = "bert" | "tfidf";
@@ -17,6 +17,7 @@ interface Checked {
 }
 
 const API = "/api/quick-score";
+const RUNS_PER_PAGE = 10;
 const KIND_LABEL: Record<Kind, string> = { bert: "BERT (cluster GPU)", tfidf: "TF-IDF (this laptop)" };
 const KIND_BY_LABEL = Object.fromEntries(Object.entries(KIND_LABEL).map(([k, v]) => [v, k])) as Record<string, Kind>;
 const WHOLE = new Set(["batch_size", "max_length", "seed", "hours", "max_word_features", "max_char_features", "steps"]);
@@ -410,6 +411,14 @@ export default function QuickScoreTrain({ active, status }: { active: boolean; s
   usePoll(load, busy ? 4000 : 15000, active);
 
   const run = runs.find((r) => r.name === selected);
+  const runPage = usePage(runs, RUNS_PER_PAGE);
+  // A run picked from outside the table (just submitted) may be on another page: show the page it's on.
+  const selectedIndex = runs.findIndex((r) => r.name === selected);
+  const { page: shownPage, setPage: showPage } = runPage;
+  useEffect(() => {
+    if (selectedIndex >= 0 && Math.floor(selectedIndex / RUNS_PER_PAGE) !== shownPage) showPage(Math.floor(selectedIndex / RUNS_PER_PAGE));
+    // Only when the selection or its position changes, so Previous/Next can still move away from it.
+  }, [selected, selectedIndex]);
   return (
     <div className="stack">
       <LiveBanner live={live} onChanged={load} />
@@ -425,7 +434,7 @@ export default function QuickScoreTrain({ active, status }: { active: boolean; s
                 <tr><th>Name</th><th>Type</th><th>State</th><th className="num">Test accuracy</th><th className="num">Test F1</th><th className="num">Genuine flagged</th><th></th></tr>
               </thead>
               <tbody>
-                {runs.map((r) => (
+                {runPage.rows.map((r) => (
                   <tr key={r.name} className={`clickable ${r.name === selected ? "selected" : ""}`} onClick={() => setSelected(r.name)}>
                     <td><button className="link" onClick={() => setSelected(r.name)}>{r.name}</button></td>
                     <td>{r.kind === "bert" ? "BERT" : "TF-IDF"}</td>
@@ -440,6 +449,7 @@ export default function QuickScoreTrain({ active, status }: { active: boolean; s
             </table>
           </div>
         )}
+        <Pager {...runPage} label="quick_score runs pages" />
       </div>
       {run && <RunDetail key={run.name} run={run} live={live} active={active} onChanged={load} />}
     </div>

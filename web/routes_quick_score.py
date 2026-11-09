@@ -1,4 +1,5 @@
 """quick_score training: BERT on the cluster, TF-IDF on the laptop, scoring against the live model, and going live."""
+import time
 from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -133,7 +134,9 @@ def submit(body: Submit, state: AppState = Depends(get_state)):
         params = BertParams.from_dict(body.params)
         cluster = state.require_cluster()
         job_id = cluster.start_quick_score(name, _jsonl(rows), params, _jsonl(test.rows) if test else None)
-        store.set_meta(name, kind="bert", status="cluster", job_id=job_id, **notes)
+        # A stopped run that is resubmitted resumes, so it keeps the time it was first submitted.
+        created = (store.meta(name) or {}).get("created") or time.time()
+        store.set_meta(name, kind="bert", status="cluster", job_id=job_id, created=created, **notes)
         return {"kind": "bert", "name": name, "job_id": job_id}
 
     params = TfidfParams.from_dict(body.params)
@@ -165,11 +168,11 @@ def _check_reuse(state: AppState, store, name: str, kind: str) -> None:
             raise HTTPException(400, taken)
 
 
-def _cluster_runs(state: AppState) -> tuple[list[dict], str | None]:
+def _cluster_runs(state: AppState, known: set[str]) -> tuple[list[dict], str | None]:
     if state.cluster is None:
         return [], None
     try:
-        return state.require_cluster().qs_runs(), None
+        return state.require_cluster().qs_runs(with_files=True, known=known), None
     except (ClusterError, HTTPException, OSError, EOFError) as e:
         return [], f"Couldn't list the cluster's quick_score runs: {getattr(e, 'detail', e)}"
 
@@ -179,8 +182,12 @@ def runs(state: AppState = Depends(get_state)):
     store = _store()
     live = store.live()
     local = {c["name"]: c for c in store.list()}
-    remote, problem = _cluster_runs(state)
+    copies = store.cluster_copies()
+    remote, problem = _cluster_runs(state, copies)
     remote_by_name = {r["name"]: r for r in remote}
+    for r in remote:
+        if r["state"] == "FINISHED" and r["name"] not in copies:
+            store.keep_cluster_copy(r["name"], r["params"], r["metrics"])
     downloading = {j.title.removeprefix("Download ") for j in state.running("qs-download")}
     training = {j.title.removeprefix("TF-IDF ") for j in state.running("qs-train")}
     out = []
@@ -199,13 +206,17 @@ def runs(state: AppState = Depends(get_state)):
         compare = quick_score_runs.read_json(store.candidate(name) / "eval_compare.json")
         out.append({
             "name": name, "kind": kind, "state": state_, "job": asdict(run["job"]) if run and run["job"] else None,
-            "params": meta.get("params") or (state.require_cluster().qs_run_params(name) if run else None),
+            "params": meta.get("params") or (run or {}).get("params")
+                      or quick_score_runs.read_json(store.candidate(name) / "params.json"),
             "metrics": (run or {}).get("metrics") or quick_score_runs.read_json(store.candidate(name) / "metrics.json"),
             "files": meta.get("files"), "test_file": meta.get("test_file"), "error": meta.get("error"),
             "downloaded": bool(meta.get("has_model")), "downloading": name in downloading,
-            "live": live["name"] == name,
+            "live": live["name"] == name, "created": meta.get("created"),
             "summary": {k: compare["candidate"][k] for k in ("accuracy", "f1", "false_positives")} if compare else None,
         })
+    # Newest first. Runs only on the cluster (no laptop folder, so no time) go last, by name.
+    out.sort(key=lambda r: r["name"], reverse=True)
+    out.sort(key=lambda r: r["created"] or 0, reverse=True)
     return {"runs": out, "live": live, "problem": problem}
 
 

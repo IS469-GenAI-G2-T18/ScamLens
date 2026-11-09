@@ -253,6 +253,8 @@ export interface QsRun {
   downloaded: boolean;
   downloading: boolean;
   live: boolean;
+  /** When the run was submitted (seconds since 1970); null for a run only on the cluster. The list is newest first. */
+  created: number | null;
   summary: { accuracy: Rate; f1: number | null; false_positives: { count: number; of: number } } | null;
 }
 
