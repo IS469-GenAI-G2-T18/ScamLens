@@ -11,17 +11,26 @@ Files for the web app:
 """
 import argparse
 import json
+import math
+import random
+import re
 import shutil
 import time
+from collections import Counter
 from pathlib import Path
 
 try:  # on the cluster this file sits next to finetune.py; in the repo's tests it is a package module
-    from finetune import cadence, metrics_row, split, total_steps, write_json
+    from finetune import cadence, metrics_row, total_steps, write_json
 except ImportError:  # pragma: no cover - exercised by the tests' import path
-    from cluster.finetune import cadence, metrics_row, split, total_steps, write_json
+    from cluster.finetune import cadence, metrics_row, total_steps, write_json
 
 LABELS = {"genuine": 0, "scam": 1}
 EVAL_MAX_ROWS = 5000
+TEMPLATE_OVERLAP = 0.6   # word-set Jaccard at which two messages count as the same template
+
+_LINK = re.compile(r"https?://\S+|\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,6}\b\S*")
+_NUMBER = re.compile(r"\d[\d,.:]*")
+_WORD = re.compile(r"[a-z]+|URL|N")
 
 
 def load_rows(path: Path) -> list[dict]:
@@ -34,6 +43,78 @@ def load_rows(path: Path) -> list[dict]:
         if isinstance(row.get("text"), str) and row["text"].strip() and row.get("label") in LABELS:
             rows.append({"text": row["text"], "label": row["label"]})
     return rows
+
+
+def template_words(text: str) -> frozenset[str]:
+    """The words of a message with links and numbers blanked, so "SGD 41.51 ... dbs-verify.site" and
+    "SGD 8.91 ... ocbc-cancel.top" look the same."""
+    text = _LINK.sub(" URL ", text.lower())
+    return frozenset(_WORD.findall(_NUMBER.sub(" N ", text)))
+
+
+def template_groups(texts: list[str], overlap: float = TEMPLATE_OVERLAP) -> list[int]:
+    """A group number for each text. A text joins the first group whose first text shares at least `overlap`
+    of their combined words (Jaccard), so one template with the agency or amount swapped is one group.
+
+    Uses a prefix filter: two word sets with Jaccard >= t must share one of their rarest |X| - ceil(t|X|) + 1 words,
+    so each text is only compared with the groups indexed under those words. That keeps 10k rows to seconds."""
+    sets = [template_words(t) for t in texts]
+    frequency = Counter(w for words in sets for w in words)
+
+    def prefix(words: frozenset[str]) -> list[str]:
+        rare_first = sorted(words, key=lambda w: (frequency[w], w))
+        return rare_first[:len(words) - math.ceil(overlap * len(words)) + 1]
+
+    firsts: list[frozenset[str]] = []
+    index: dict[str, list[int]] = {}
+    groups = []
+    for words in sets:
+        found = None
+        if words:
+            for g in dict.fromkeys(g for w in prefix(words) for g in index.get(w, ())):
+                shared = len(words & firsts[g])
+                if shared / (len(words) + len(firsts[g]) - shared) >= overlap:
+                    found = g
+                    break
+        if found is None:
+            found = len(firsts)
+            firsts.append(words)
+            for w in prefix(words):
+                index.setdefault(w, []).append(found)
+        groups.append(found)
+    return groups
+
+
+def group_split(rows: list[dict], val_ratio: float, seed: int) -> tuple[list[dict], list[dict], int]:
+    """(train, validation, number of template groups). Like finetune.split, per class, but a template group is never
+    split between train and validation, so validation can't be passed by remembering a near-copy.
+    A group goes with the label of its first row; each class with two or more groups gets at least one in validation."""
+    group_of = template_groups([r["text"] for r in rows])
+    members: dict[int, list[dict]] = {}
+    for row, g in zip(rows, group_of):
+        members.setdefault(g, []).append(row)
+    if len(rows) < 10 or val_ratio <= 0:
+        return rows[:], [], len(members)
+    rng = random.Random(seed)
+    by_label: dict = {}
+    for group in members.values():
+        by_label.setdefault(group[0].get("label"), []).append(group)
+    train, val = [], []
+    for groups in by_label.values():
+        rng.shuffle(groups)
+        target = int(sum(len(g) for g in groups) * val_ratio)
+        taken, chosen = 0, set()
+        for i, group in enumerate(groups):
+            if taken + len(group) <= target:
+                chosen.add(i)
+                taken += len(group)
+        if not chosen and len(groups) >= 2 and len(by_label) > 1:
+            chosen.add(min(range(len(groups)), key=lambda i: len(groups[i])))
+        for i, group in enumerate(groups):
+            (val if i in chosen else train).extend(group)
+    rng.shuffle(train)
+    rng.shuffle(val)
+    return train, val, len(members)
 
 
 def class_weights(labels: list[str], mode: str) -> list[float] | None:
@@ -118,8 +199,9 @@ def main() -> None:
     rows = load_rows(args.dataset)
     if len({r["label"] for r in rows}) < 2:
         raise SystemExit("The training data needs both scam and genuine rows.")
-    train_rows, val_rows = split(rows, args.val_ratio, args.seed)
-    print(f"{len(rows)} rows: {len(train_rows)} to train, {len(val_rows)} to validate", flush=True)
+    train_rows, val_rows, n_groups = group_split(rows, args.val_ratio, args.seed)
+    print(f"{len(rows)} rows in {n_groups} template groups: {len(train_rows)} to train, {len(val_rows)} to validate "
+          "(whole groups, so near-copies stay on one side)", flush=True)
 
     # A job requeued during the final scoring already has its model, so it only needs to finish scoring.
     if (args.model_dir / "config.json").exists():
@@ -130,7 +212,7 @@ def main() -> None:
             model.to("cuda")
     else:
         tokenizer = AutoTokenizer.from_pretrained(args.base_model)
-        model = train(args, tokenizer, train_rows, val_rows, len(rows))
+        model = train(args, tokenizer, train_rows, val_rows, len(rows), n_groups)
 
     eval_file = args.model_dir / "eval.json"
     if not eval_file.exists():
@@ -152,7 +234,7 @@ def main() -> None:
         print(f"Evaluation: {result['status']}", flush=True)
 
 
-def train(args, tokenizer, train_rows, val_rows, n_rows):
+def train(args, tokenizer, train_rows, val_rows, n_rows, n_groups):
     """Train and save the model. Returns it, still on the GPU."""
     import torch
     from transformers import (AutoModelForSequenceClassification, DataCollatorWithPadding, Trainer, TrainerCallback,
@@ -231,7 +313,8 @@ def train(args, tokenizer, train_rows, val_rows, n_rows):
     result = trainer.train(resume_from_checkpoint=resume_from)
 
     metrics = {"base_model": args.base_model, "examples": n_rows, "train_examples": len(train_data),
-               "val_examples": len(val_data), "epochs": args.epochs, "lr": args.lr, "max_length": args.max_length,
+               "val_examples": len(val_data), "split": "template_group", "template_groups": n_groups,
+               "epochs": args.epochs, "lr": args.lr, "max_length": args.max_length,
                "class_weights": args.class_weights, "train_loss": result.training_loss}
     if val_data:
         final = trainer.evaluate()  # the best checkpoint, which load_best_model_at_end restored

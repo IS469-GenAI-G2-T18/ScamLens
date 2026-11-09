@@ -1,0 +1,593 @@
+id,text,label,scam_type,origin
+dA001,DBS: Your Visa Debit Card ending 4471 expires end-Jan. A replacement card has been mailed to your registered address. Activate it in the digibank app when it arrives.,genuine,bank_alert,llm_reviewed
+dA002,OCBC: Your replacement 365 Credit Card is on its way and should reach you within 7 working days. Your old card will stop working once the new one is activated.,genuine,bank_alert,llm_reviewed
+dA003,UOB: Your new UOB One Card ending 2290 has been activated. Remember to update any recurring payments with the new card details.,genuine,bank_alert,llm_reviewed
+dA004,Citibank: We've renewed your Citi Rewards Card. The new card arrives by post this month; the expiry date and CVV will change but the card number stays the same.,genuine,bank_alert,llm_reviewed
+dA005,HSBC: Your card ending 5503 was reported lost and has been cancelled. A replacement will be sent to your mailing address in 5-7 working days.,genuine,bank_alert,llm_reviewed
+dA006,"Maybank: Your Platinum Visa card has been dispatched by registered mail. If you do not receive it by 20 Nov, please call 1800 629 2265.",genuine,bank_alert,llm_reviewed
+dA007,Standard Chartered: Your Smart Credit Card is ready. Activate it in SC Mobile under Cards > Activate card. Do not share your card PIN with anyone.,genuine,bank_alert,llm_reviewed
+dA008,POSB: You've requested a new ATM card. Collect it at the POSB Tampines Central branch from 14 Nov with your NRIC.,genuine,bank_alert,llm_reviewed
+dA009,Trust: Your physical Trust card has been shipped. Track the delivery in the Trust app under Card > Track my card.,genuine,bank_alert,llm_reviewed
+dA010,GXS: Your GXS FlexiCard is now frozen as requested. You can unfreeze it anytime in the GXS app.,genuine,bank_alert,llm_reviewed
+dA011,"DBS: You have unfrozen your card ending 8812 in digibank. If you didn't do this, call 1800 111 1111 right away.",genuine,bank_alert,llm_reviewed
+dA012,UOB: Your card ending 6637 was temporarily locked by you in UOB TMRW at 10:42pm. Unlock it in the app when you're ready to use it.,genuine,bank_alert,llm_reviewed
+dA013,"OCBC: Your OCBC app access is suspended because the wrong access code was entered too many times. Reset it in the app with Singpass, or call 1800 363 3333.",genuine,account_notice,llm_reviewed
+dA014,DBS: Your digibank login was temporarily disabled for your security. Reset your PIN in the digibank app using Singpass Face Verification.,genuine,account_notice,llm_reviewed
+dA015,"UOB: Your Personal Internet Banking password was reset successfully at 3:15pm today. If this wasn't you, call 1800 222 2121.",genuine,account_notice,llm_reviewed
+dA016,"Citibank: Your Citi Mobile password was changed on 06 Nov 21:03. If you did not change it, please call 6225 5225 immediately.",genuine,account_notice,llm_reviewed
+dA017,HSBC: Your digital Secure Key was activated on a new phone. Your Secure Key on the previous device no longer works.,genuine,account_notice,llm_reviewed
+dA018,"Maybank: Your Secure2u has been registered on a new device on 02 Nov 09:11. If you did not do this, call us at 1800 629 2265.",genuine,account_notice,llm_reviewed
+dA019,"Standard Chartered: For your security, SC Mobile will log you out after 5 minutes of inactivity from 1 Dec.",genuine,account_notice,llm_reviewed
+dA020,POSB: Your digital token has been set up on your new phone. Your digital token on your old phone has been deactivated.,genuine,account_notice,llm_reviewed
+dA021,"Trust: You've signed in to the Trust app on a new Samsung device. If this wasn't you, tap 'Lock my account' in the app or call 6011 3888.",genuine,account_notice,llm_reviewed
+dA022,"GXS: Your GXS account has a 12-hour cooling period after the new device login. You can still receive money, but transfers out are paused until 10:30am.",genuine,account_notice,llm_reviewed
+dA023,DBS: A 12-hour cooling period applies after you set up your digital token on a new device. Some transactions will be unavailable during this time.,genuine,account_notice,llm_reviewed
+dA024,OCBC: Your account has been restricted because we couldn't verify recent activity. Please visit any OCBC branch with your NRIC so we can help you.,genuine,account_notice,llm_reviewed
+dA025,UOB: Your account is temporarily restricted pending document checks. Our branch staff can assist; bring your NRIC to any UOB branch.,genuine,account_notice,llm_reviewed
+dA026,HSBC: Your online banking was locked after you used the 'emergency lock' feature. Call 1800 227 8889 to have it reviewed and unlocked.,genuine,account_notice,llm_reviewed
+dA027,Citibank: You have been signed out of Citi Mobile on all devices following your request. Sign in again with your user ID and password.,genuine,account_notice,llm_reviewed
+dA028,Maybank: Your Maybank2u access will be restored within 1 working day after our review. No action is needed from you.,genuine,account_notice,llm_reviewed
+dA029,DBS: It's time to review your personal particulars. Log in to digibank and go to More > Update Personal Details. This takes about 2 minutes.,genuine,account_notice,llm_reviewed
+dA030,"OCBC: Your NRIC details on record are outdated. Update them in the OCBC app via Singpass MyInfo, or at any branch.",genuine,account_notice,llm_reviewed
+dA031,UOB: Please update your employment and income details in UOB TMRW > Profile by 31 Dec as part of our periodic review.,genuine,account_notice,llm_reviewed
+dA032,"Standard Chartered: As part of a regular review, we need your latest tax residency information. Submit it in SC Mobile under Profile > Tax Residency.",genuine,account_notice,llm_reviewed
+dA033,Citibank: We sent a letter about your account information review. You can also complete it by signing in to Citi Mobile. We will never ask for your password.,genuine,account_notice,llm_reviewed
+dA034,HSBC: Your Customer Due Diligence review is due. Complete the form in the HSBC Singapore app under Profile > Review my details.,genuine,account_notice,llm_reviewed
+dA035,Maybank: Your mailing address has been updated to the one you submitted at our branch on 30 Oct.,genuine,account_notice,llm_reviewed
+dA036,"Trust: Your email address was changed in the Trust app at 11:58am. If you didn't make this change, contact us through the in-app chat.",genuine,account_notice,llm_reviewed
+dA037,GXS: We've received your updated passport details. Our team will verify them within 3 working days and let you know in the app.,genuine,account_notice,llm_reviewed
+dA038,"POSB: Your mobile number for SMS alerts has been updated. If you didn't request this, visit a POSB branch or call 1800 111 1111.",genuine,account_notice,llm_reviewed
+dA039,"DBS: Scammers are sending fake SMS that look like they're from DBS. We never send clickable links by SMS. If unsure, call 1800 111 1111.",genuine,scam_lookalike_genuine,llm_reviewed
+dA040,OCBC: Beware of calls from people claiming to be OCBC staff or the police. We will never ask you to transfer money to a 'safe account'.,genuine,scam_lookalike_genuine,llm_reviewed
+dA041,"UOB: Reminder - UOB will never ask for your OTP, password or card PIN by phone, SMS or email. Report suspicious messages via 1800 222 2121.",genuine,scam_lookalike_genuine,llm_reviewed
+dA042,"Standard Chartered: Malware scams are on the rise. Only download apps from the official App Store or Google Play, never from links in messages.",genuine,scam_lookalike_genuine,llm_reviewed
+dA043,Citibank: Phishing alert - fake websites ending in '-citi-verify' are being circulated. Always type citibank.com.sg into your browser yourself.,genuine,scam_lookalike_genuine,llm_reviewed
+dA044,"HSBC: If someone you met online asks you to invest through a new app, it may be a scam. Check the MAS Investor Alert List before you transfer.",genuine,scam_lookalike_genuine,llm_reviewed
+dA045,Maybank: Did you know? You can activate the Kill Switch in Maybank2u to freeze your accounts if you suspect your details have been compromised.,genuine,scam_lookalike_genuine,llm_reviewed
+dA046,POSB: Job ads paying $300 a day for liking videos are scams. Never let anyone use your bank account to receive money.,genuine,scam_lookalike_genuine,llm_reviewed
+dA047,Trust: We'll never call to ask you to install an app or share your screen. Hang up and contact us through the Trust app if a caller says they're from Trust.,genuine,scam_lookalike_genuine,llm_reviewed
+dA048,GXS: Scam tip - be wary of 'friends' messaging from new numbers asking for money. Call them on their old number first.,genuine,scam_lookalike_genuine,llm_reviewed
+dA049,DBS: Heard of the Money Lock? Lock a portion of your savings so it can't be transferred out digitally. Set it up in digibank > Pay & Transfer > Money Lock.,genuine,scam_lookalike_genuine,llm_reviewed
+dA050,OCBC: Thanks for reporting the suspicious SMS. Our team will look into it. Please do not click any links in that message.,genuine,scam_lookalike_genuine,llm_reviewed
+dA051,DBS: You are setting up digibank on a new iPad. Key in 559102 within 3 minutes to continue. Bank staff will never call you for this number.,genuine,otp,llm_reviewed
+dA052,OCBC: 774319 is your One-Time Password to log in on a new device. OCBC will never ask for it. Do not share it.,genuine,otp,llm_reviewed
+dA053,UOB: Use 208845 to authorise your funds transfer of SGD 350.00 to TAN WEI MING. Do not reveal this OTP to anyone.,genuine,otp,llm_reviewed
+dA054,Citibank: Your verification code is 613378. Valid for 5 minutes. Citibank staff will never ask you for this code.,genuine,otp,llm_reviewed
+dA055,"HSBC: Your security code for card activation is 920144. If you did not request this, please ignore this message.",genuine,otp,llm_reviewed
+dA056,"Maybank: TAC 485210 for increasing your daily transfer limit to SGD 5,000. If you did not request this, call 1800 629 2265.",genuine,otp,llm_reviewed
+dA057,Standard Chartered: OTP 330971 to confirm your purchase of SGD 89.90 at ZALORA. Never share this OTP.,genuine,otp,llm_reviewed
+dA058,POSB: Your OTP is 846602. Only key it in on the POSB digibank app or website. Never give it to anyone over the phone.,genuine,otp,llm_reviewed
+dA059,"Trust: Confirming your card PIN change? Your code is 118374. If you aren't changing your PIN, ignore this and lock your card in the app.",genuine,otp,llm_reviewed
+dA060,GXS: Your one-time PIN is 703519 for resetting your app passcode. GXS staff will never ask for this PIN.,genuine,otp,llm_reviewed
+dA061,Your Bank of China verification code is 286401. Valid for 300 seconds. Please do not disclose it to others.,genuine,otp,llm_reviewed
+dA062,"CIMB: OTP 451982 for your Clicks login. Do not share this code with anyone, including CIMB staff.",genuine,otp,llm_reviewed
+dA063,DBS: Your October eStatement for account ending 3021 is ready. View it in digibank > More > eStatements.,genuine,bank_alert,llm_reviewed
+dA064,OCBC: Your 360 Account bonus interest of SGD 42.18 for October has been credited.,genuine,bank_alert,llm_reviewed
+dA065,"UOB: Your fixed deposit of SGD 20,000.00 matures on 15 Nov. It will be renewed automatically for 6 months at the prevailing rate unless you instruct otherwise.",genuine,bank_alert,llm_reviewed
+dA066,Standard Chartered: Your credit card statement for November is available in SC Mobile. Minimum payment of SGD 50.00 is due on 25 Nov.,genuine,bank_alert,llm_reviewed
+dA067,"Citibank: Your monthly statement is ready. Total amount due SGD 1,284.65, payment due date 02 Dec.",genuine,bank_alert,llm_reviewed
+dA068,"HSBC: Your time deposit has matured and SGD 10,187.50 including interest has been credited to your Everyday Global Account.",genuine,bank_alert,llm_reviewed
+dA069,Maybank: The interest rate for your iSAVvy Savings Account will change from 1 Dec. Details are on maybank2u.com.sg under Announcements.,genuine,bank_alert,llm_reviewed
+dA070,POSB: Your Smart Buddy watch was topped up with SGD 20.00 from your POSB Savings Account.,genuine,bank_alert,llm_reviewed
+dA071,GXS: You've earned SGD 3.41 interest in your Saving Pockets this month. Keep saving!,genuine,bank_alert,llm_reviewed
+dA072,Trust: Your monthly cashback of SGD 12.60 from FairPrice purchases has been credited to your Trust card account.,genuine,bank_alert,llm_reviewed
+dA073,"DBS: Your Singapore Savings Bonds application of SGD 5,000 was successful. The bonds will be credited to your CDP account on 2 Dec.",genuine,bank_alert,llm_reviewed
+dA074,OCBC: Your Blue Chip Investment Plan purchase of SGD 100.00 for November has been completed.,genuine,bank_alert,llm_reviewed
+dA075,"UOB: Your SRS contribution of SGD 2,000.00 has been received and will be reflected in your next statement.",genuine,bank_alert,llm_reviewed
+dA076,DBS: Reminder - your credit card payment of SGD 642.30 is due on 18 Nov. Pay via digibank or set up GIRO to avoid late fees.,genuine,bill,llm_reviewed
+dA077,OCBC: Your payment for OCBC Rewards Card is overdue. Please make payment through the OCBC app or AXS. Ignore this if you've already paid.,genuine,bill,llm_reviewed
+dA078,"UOB: Your home loan instalment of SGD 2,315.00 will be deducted from your account on 1 Dec. Please ensure sufficient funds.",genuine,bill,llm_reviewed
+dA079,Citibank: Your GIRO deduction for your Ready Credit account failed due to insufficient funds. Please make payment by 30 Nov.,genuine,bill,llm_reviewed
+dA080,Standard Chartered: We have not received your minimum payment. A late payment charge may apply. Please pay in SC Mobile or at any SAM kiosk.,genuine,bill,llm_reviewed
+dA081,Maybank: Your car loan instalment of SGD 812.00 is due on 05 Dec. You can pay via Maybank2u or at our branches.,genuine,bill,llm_reviewed
+dA082,"HSBC: Your Personal Line of Credit has an outstanding amount of SGD 1,050.00. Please make payment by the due date shown on your statement.",genuine,bill,llm_reviewed
+dA083,POSB: GIRO arrangement for SP SERVICES has been approved. Deductions will start from your next bill.,genuine,bill,llm_reviewed
+dA084,DBS: Your GIRO application for IRAS was rejected because the account name did not match. Please submit a new application in digibank.,genuine,bill,llm_reviewed
+dA085,DBS: Your mobile number has been linked to PayNow. Friends can now send money to your DBS account using this number.,genuine,account_notice,llm_reviewed
+dA086,OCBC: You've removed your NRIC from PayNow. You can link it again anytime in the OCBC app.,genuine,account_notice,llm_reviewed
+dA087,"UOB: Your daily PayNow transfer limit has been lowered to SGD 1,000 as requested.",genuine,account_notice,llm_reviewed
+dA088,"Standard Chartered: You've added LIM HUI XIN as a new payee. For your safety, transfers to new payees above SGD 1,000 will be available after 12 hours.",genuine,account_notice,llm_reviewed
+dA089,Maybank: Overseas card usage has been switched OFF for your debit card ending 7715. You can switch it on anytime in the Maybank2u SG app.,genuine,account_notice,llm_reviewed
+dA090,Citibank: Overseas ATM withdrawals have been enabled on your card ending 3390 from 10 Nov to 24 Nov.,genuine,account_notice,llm_reviewed
+dA091,HSBC: Your transaction alert threshold has been set to SGD 0.01. You'll now get an alert for every card transaction.,genuine,account_notice,llm_reviewed
+dA092,"GXS: Your transfer limit increase to SGD 10,000 will take effect after a 12-hour cooling period.",genuine,account_notice,llm_reviewed
+dA093,"UOB: We declined a transaction of SGD 2,980.00 at an overseas merchant on your card ending 1146. Reply Y if it was you or N if not. Your card is safe.",genuine,bank_alert,llm_reviewed
+dA094,"Citibank: Did you attempt a purchase of USD 412.00 at AMAZON MKTPLACE? Reply YES or NO. If NO, we'll block the card and send you a new one.",genuine,bank_alert,llm_reviewed
+dA095,OCBC: For your protection we have put a temporary hold on your card ending 9902. Please call the number on the back of your card to confirm recent transactions.,genuine,bank_alert,llm_reviewed
+dA096,DBS: Your card ending 2045 has been blocked as it may have been compromised at a merchant. A replacement is on the way. You won't be liable for unauthorised charges.,genuine,bank_alert,llm_reviewed
+dA097,Maybank: We noticed unusual sign-in activity and have logged you out of Maybank2u. Sign in again in the official app to continue.,genuine,bank_alert,llm_reviewed
+dA098,HSBC: We've blocked your old card details after a data breach at a third-party merchant. Your new card will arrive within 7 working days.,genuine,bank_alert,llm_reviewed
+dA099,Standard Chartered: Your dispute for SGD 159.00 at ONLINE STORE has been received. We'll update you within 14 working days.,genuine,bank_alert,llm_reviewed
+dA100,POSB: Your dispute for the charge of SGD 48.00 has been resolved and the amount has been credited back to your card.,genuine,bank_alert,llm_reviewed
+dA101,DBS: Your home loan application has been approved in principle. Our mortgage specialist will email you the letter of offer within 3 working days.,genuine,bank_alert,llm_reviewed
+dA102,OCBC: Your car loan has been fully repaid. Thank you for banking with us. The ownership documents will be sent to LTA.,genuine,bank_alert,llm_reviewed
+dA103,"UOB: Your personal loan of SGD 8,000.00 has been disbursed to your UOB One Account.",genuine,bank_alert,llm_reviewed
+dA104,"Citibank: Your balance transfer of SGD 3,000.00 has been approved. The amount will be credited to your account within 2 working days.",genuine,bank_alert,llm_reviewed
+dA105,"Maybank: Your appointment with a Personal Financial Consultant is confirmed for 21 Nov 2:30pm at Maybank Tower, Battery Road.",genuine,bank_alert,llm_reviewed
+dA106,"HSBC: Your Premier relationship manager, Ms Rachel Koh, is now on leave until 30 Nov. For urgent help, call 1800 227 8889.",genuine,bank_alert,llm_reviewed
+dA107,Standard Chartered: Your insurance premium of SGD 186.40 for policy ending 4412 has been charged to your card.,genuine,bank_alert,llm_reviewed
+dA108,POSB: Your cheque of SGD 450.00 deposited on 05 Nov has cleared and the funds are now available.,genuine,bank_alert,llm_reviewed
+dA109,"DBS: Your cheque ending 001234 for SGD 2,200.00 was returned due to a signature mismatch. A $40 charge applies. Please contact the payee.",genuine,bank_alert,llm_reviewed
+dA110,"OCBC: Your foreign currency transfer of USD 1,500.00 to HSBC HONG KONG was sent on 07 Nov. It may take 2-3 working days to arrive.",genuine,bank_alert,llm_reviewed
+dA111,"UOB: Your remittance to INDIA (INR 60,000.00) has been credited to the recipient's account.",genuine,bank_alert,llm_reviewed
+dA112,"Citibank: Your Citi PayAll payment of SGD 2,100.00 to your landlord has been scheduled for 01 Dec.",genuine,bank_alert,llm_reviewed
+dA113,"DBS: digibank will be unavailable from 2am to 6am on Sunday, 17 Nov for scheduled maintenance. ATMs and card payments are not affected.",genuine,service_notice,llm_reviewed
+dA114,OCBC: We're experiencing intermittent issues with the OCBC app. Our team is fixing it. Card payments and ATMs are working as usual.,genuine,service_notice,llm_reviewed
+dA115,UOB: Our Raffles Place branch will close at 12pm on 24 Dec. Our other branches operate at normal hours.,genuine,service_notice,llm_reviewed
+dA116,"Standard Chartered: From 1 Jan, SMS OTPs will be replaced by SC Mobile Key for most online transactions. Set it up in SC Mobile now.",genuine,service_notice,llm_reviewed
+dA117,Citibank: Citi Mobile will no longer support Android 8 and below from 15 Dec. Please update your phone's software.,genuine,service_notice,llm_reviewed
+dA118,Maybank: Our hotline is experiencing high call volumes. You can also chat with us in the Maybank2u SG app.,genuine,service_notice,llm_reviewed
+dA119,HSBC: The HSBC Singapore app has been updated with a new look. Update it from the App Store or Google Play to continue.,genuine,service_notice,llm_reviewed
+dA120,POSB: Coin deposit machines at Toa Payoh branch are under maintenance until 22 Nov.,genuine,service_notice,llm_reviewed
+dA121,Trust: Scheduled maintenance tonight 1am-3am. You may not be able to use the Trust app during this window.,genuine,service_notice,llm_reviewed
+dA122,GXS: We're making changes to our terms and conditions from 1 Jan. Read the summary in the GXS app under Help > Updates.,genuine,service_notice,llm_reviewed
+dA123,Welcome to DBS! Your Multiplier Account ending 7730 is ready. Your debit card will arrive by mail in 5 working days.,genuine,account_notice,llm_reviewed
+dA124,OCBC: Your Frank Account has been closed as requested. The remaining balance of SGD 23.60 has been transferred to your 360 Account.,genuine,account_notice,llm_reviewed
+dA125,UOB: Your joint account application with TAN SU LING is being processed. We'll SMS you when it's approved.,genuine,account_notice,llm_reviewed
+dA126,"Maybank: Your SaveUp Account has been dormant for 12 months. Make any transaction to keep it active, or visit a branch if you need help.",genuine,account_notice,llm_reviewed
+dA127,Trust: Your account is now set up. Add money with PayNow to start using your Trust card.,genuine,account_notice,llm_reviewed
+dA128,GXS: Your account opening is pending. We need a clearer photo of your NRIC. Re-upload it in the GXS app.,genuine,account_notice,llm_reviewed
+dA129,HSBC: Your account will be closed on 30 Nov as requested. Any remaining credit will be paid by cheque to your mailing address.,genuine,account_notice,llm_reviewed
+dA130,Citibank: Your account has been unclaimed for 7 years. Please contact us at 6225 5225 before 31 Dec to keep it open.,genuine,account_notice,llm_reviewed
+dA131,Your POSB eSavings Account balance is below SGD 500. A fall-below fee of $2 may apply this month.,genuine,bank_alert,llm_reviewed
+dA132,"Your salary of SGD 3,850.00 has been credited to your DBS account. - DBS",genuine,bank_alert,llm_reviewed
+dA133,"You've reached 80% of your monthly credit card spending alert of SGD 2,000. - UOB",genuine,bank_alert,llm_reviewed
+dA134,A GIRO deduction of SGD 98.40 to SP SERVICES will be made from your OCBC account on 13 Nov.,genuine,bank_alert,llm_reviewed
+dA135,Your UOB card ending 4410 was charged SGD 15.98 by SPOTIFY. Reply STOP to stop receiving alerts for this merchant.,genuine,bank_alert,llm_reviewed
+dA136,"Reminder from Maybank: your fixed deposit placement of SGD 15,000 matures tomorrow.",genuine,bank_alert,llm_reviewed
+dA137,Your HSBC Secure Key PIN was entered incorrectly 3 times. Reset it in the HSBC Singapore app using your passcode.,genuine,account_notice,llm_reviewed
+dA138,Notice from Citibank: our mailing address for cheque deposits has changed. Please refer to citibank.com.sg > Contact Us.,genuine,account_notice,llm_reviewed
+dA139,DBS PayLah!: Your wallet has been linked to your new DBS card. You can continue to pay as usual.,genuine,account_notice,llm_reviewed
+dA140,OCBC: You've set up Face ID for faster login on your iPhone. You can turn it off anytime in Settings.,genuine,account_notice,llm_reviewed
+dA141,"Standard Chartered: Your rewards points of 12,000 were successfully redeemed for KrisFlyer miles. Miles will be credited within 10 working days.",genuine,bank_alert,llm_reviewed
+dA142,"UOB: Your 0% instalment plan of SGD 1,499.00 at COURTS over 12 months has been set up. First instalment appears on your next statement.",genuine,bank_alert,llm_reviewed
+dA143,"DBS: Your Vickers trade of 1,000 SINGTEL shares at SGD 3.02 was executed on 08 Nov. Contract note available in digibank.",genuine,bank_alert,llm_reviewed
+dA144,"OCBC: Your 360 Account didn't meet the salary criteria in October, so only base interest was paid. Find out more in the OCBC app.",genuine,bank_alert,llm_reviewed
+dA145,"Citibank: Thank you for your payment of SGD 1,284.65 received on 28 Nov.",genuine,bank_alert,llm_reviewed
+dA146,HSBC: Your contactless payment limit has been increased to SGD 300 as requested.,genuine,bank_alert,llm_reviewed
+dA147,Maybank: Your Maybank card annual fee of SGD 196.20 has been waived for this year.,genuine,bank_alert,llm_reviewed
+dA148,POSB: Your Child Development Account received a government matching contribution of SGD 600.00.,genuine,bank_alert,llm_reviewed
+dB001,gov.sg: Your CDC Vouchers worth $300 are ready. Claim them with Singpass at go.gov.sg/cdcv. Never share your Singpass details with anyone.,genuine,government_notice,llm_reviewed
+dB002,IRAS: Your 2026 Notice of Assessment is ready. View it at mytax.iras.gov.sg. IRAS will never ask you to make payment by SMS.,genuine,government_notice,llm_reviewed
+dB003,"IRAS: Your income tax of $1,284.50 will be deducted by GIRO in 12 instalments from 6 Jun. No action is needed.",genuine,government_notice,llm_reviewed
+dB004,"CPF: Your monthly CPF LIFE payout of $1,120 has been credited to your bank account. Check your statement at cpf.gov.sg/member.",genuine,government_notice,llm_reviewed
+dB005,CPF Board: Your nomination has been successfully made on 3 Nov. View it anytime on the CPF website or app.,genuine,government_notice,llm_reviewed
+dB006,CPF: You turned 55 this month. Find out what happens to your CPF savings at cpf.gov.sg/turning55.,genuine,government_notice,llm_reviewed
+dB007,HDB: Your HDB flat application for the Nov BTO exercise has been received. Check its status on the HDB Flat Portal at homes.hdb.gov.sg.,genuine,government_notice,llm_reviewed
+dB008,"HDB: Your key collection appointment is on 14 Jan at 10:00am at HDB Hub, Toa Payoh. Please bring your NRIC and the original documents listed in your letter.",genuine,government_notice,llm_reviewed
+dB009,HDB: Your Season Parking for Carpark TP12 will expire on 30 Nov. Renew it on the Parking.sg app or at hdb.gov.sg.,genuine,government_notice,llm_reviewed
+dB010,ICA: Your passport application has been approved. Book an appointment to collect it at go.gov.sg/ica-eappointment.,genuine,government_notice,llm_reviewed
+dB011,ICA: Your passport will expire within 6 months. You can apply for a new one online at ica.gov.sg. Do not reply to this SMS.,genuine,government_notice,llm_reviewed
+dB012,MOH: Your Healthier SG enrolment is confirmed with Bukit Batok Family Clinic. See your health plan on the HealthHub app or at healthhub.sg.,genuine,government_notice,llm_reviewed
+dB013,"HealthHub: Reminder - your polyclinic appointment is on 19 Nov 9:30am at Clementi Polyclinic. To reschedule, use the HealthHub app.",genuine,government_notice,llm_reviewed
+dB014,SPF: Thank you for handing in the wallet you found at Ang Mo Kio Neighbourhood Police Centre. The owner has been informed.,genuine,government_notice,llm_reviewed
+dB015,SPF: Your application for a Certificate of No Criminal Conviction is ready for collection at Police Cantonment Complex. Bring your NRIC.,genuine,government_notice,llm_reviewed
+dB016,LTA: Your Vehicle Parking Certificate application has been approved. You can view the certificate on OneMotoring.,genuine,government_notice,llm_reviewed
+dB017,LTA: Your vehicle has passed inspection. Your road tax can now be renewed online.,genuine,government_notice,llm_reviewed
+dB018,"Singpass: You logged in to CPF Board's digital services using Singpass on 09 Nov 10:42. If this was not you, visit singpass.gov.sg/support.",genuine,government_notice,llm_reviewed
+dB019,"Singpass: Your Singpass account details were updated on 08 Nov. If you did not do this, call the Singpass helpdesk at 6335 3533.",genuine,government_notice,llm_reviewed
+dB020,"Singpass: Face verification was used to set up Singpass on a new device. If you did not do this, reset your password at singpass.gov.sg.",genuine,government_notice,llm_reviewed
+dB021,gov.sg: The Majulah Package payment of $200 has been credited to your bank account linked to your NRIC via PayNow.,genuine,government_notice,llm_reviewed
+dB022,gov.sg: You have been selected for jury duty screening. Details have been mailed to your registered address. Learn more at go.gov.sg/jury.,genuine,government_notice,llm_reviewed
+dB023,MOM: Your work pass application for your helper has been approved. Print the In-Principle Approval letter at mom.gov.sg/eservices.,genuine,government_notice,llm_reviewed
+dB024,MOM: Reminder - your foreign domestic worker's medical examination is due by 30 Nov. Details at mom.gov.sg.,genuine,government_notice,llm_reviewed
+dB025,ELD: You are registered to vote at Bedok North Secondary School. Check your polling station at eld.gov.sg.,genuine,government_notice,llm_reviewed
+dB026,NLB: Your reserved book 'The Little Prince' is ready for collection at Jurong Regional Library. Collect it by 16 Nov.,genuine,government_notice,llm_reviewed
+dB027,NLB: The item 'Atomic Habits' is due on 12 Nov. Renew it in the NLB Mobile app or at nlb.gov.sg.,genuine,government_notice,llm_reviewed
+dB028,ActiveSG: Your booking for Badminton Court 3 at Bishan Sport Hall on 15 Nov 7pm is confirmed. View it in the ActiveSG app.,genuine,government_notice,llm_reviewed
+dB029,SkillsFuture: $500 SkillsFuture Credit top-up has been credited. Explore courses at myskillsfuture.gov.sg.,genuine,government_notice,llm_reviewed
+dB030,MSF: Your ComCare application has been received. A social service officer will call you within 5 working days. We will not ask for bank passwords.,genuine,government_notice,llm_reviewed
+dB031,Town Council: Lift upgrading works at Blk 512 will take place from 18 Nov to 22 Nov. We apologise for the inconvenience.,genuine,government_notice,llm_reviewed
+dB032,PUB: Water supply to Blk 23 Jalan Membina will be temporarily disrupted on 20 Nov from 9am to 1pm for maintenance works.,genuine,government_notice,llm_reviewed
+dB033,NEA: Dengue cases have been reported in your area. Do the Mozzie Wipeout. Learn more at nea.gov.sg/dengue.,genuine,government_notice,llm_reviewed
+dB034,SCDF: This is a test of the public warning system. No action is required.,genuine,government_notice,llm_reviewed
+dB035,"gov.sg: Government agencies will never ask you to transfer money, disclose bank log-in details, or install apps from unofficial sources over a call.",genuine,government_notice,llm_reviewed
+dB036,Singtel: Your bill of $56.80 for account 1-23456789 is ready. View and pay at singtel.com/mysingtel or in the My Singtel app.,genuine,service_notice,llm_reviewed
+dB037,Singtel: You're roaming in Malaysia. Your ReadyRoam plan gives you 3GB for 7 days. Check usage in the My Singtel app.,genuine,service_notice,llm_reviewed
+dB038,Singtel: Your fibre broadband installation is scheduled for 21 Nov between 9am and 1pm. Our installer will call you before arriving.,genuine,service_notice,llm_reviewed
+dB039,StarHub: Your mobile plan has been successfully renewed. Your next bill date is 5 Dec. Details at starhub.com/myaccount.,genuine,service_notice,llm_reviewed
+dB040,StarHub: Heads up! You've used 100% of your local data. Additional usage is charged at $5 per GB. Buy a data add-on in the StarHub app.,genuine,service_notice,llm_reviewed
+dB041,StarHub: Your new SIM card has been activated. Your old SIM will stop working within the next hour.,genuine,service_notice,llm_reviewed
+dB042,M1: Your bill of $32.10 is due on 18 Nov. Pay via the MyM1 app or at m1.com.sg. Ignore if you've paid.,genuine,service_notice,llm_reviewed
+dB043,M1: Your port-in from another telco is complete. Restart your phone to start using M1.,genuine,service_notice,llm_reviewed
+dB044,"SIMBA: You've topped up $15. Your new balance is $21.40, valid until 12 Jan.",genuine,service_notice,llm_reviewed
+dB045,giga: Your plan will renew on 20 Nov and $20 will be charged to your saved card. Manage your plan at giga.com.sg.,genuine,service_notice,llm_reviewed
+dB046,Circles.Life: Your roaming pass for Japan has been activated. Enjoy 5GB for 7 days.,genuine,service_notice,llm_reviewed
+dB047,SP Group: Your utilities bill of $118.40 for Oct is ready. View it in the SP app or at spgroup.com.sg. GIRO deduction is on 23 Nov.,genuine,service_notice,llm_reviewed
+dB048,SP Group: Your account has been opened for 45 Tampines St 21. Your first bill will be issued next month.,genuine,service_notice,llm_reviewed
+dB049,Geneco: Your electricity contract ends on 31 Dec. Renew it at geneco.sg before then to keep your rate.,genuine,service_notice,llm_reviewed
+dB050,Keppel Electric: Your direct debit for $97.20 was successful. Thank you.,genuine,service_notice,llm_reviewed
+dB051,City Energy: Your gas meter reading is scheduled on 25 Nov. Our staff will carry an official City Energy staff pass.,genuine,service_notice,llm_reviewed
+dB052,Singtel: Your number has been registered for Scam Shield. You can block suspicious calls and SMS in the Singtel ScamShield app.,genuine,service_notice,llm_reviewed
+dB053,ScamShield: Thanks for reporting. The message you reported has been shared with the authorities. You may block the sender.,genuine,service_notice,llm_reviewed
+dB054,SingPost: Your item was delivered to your letterbox on 9 Nov. See past deliveries at singpost.com.,genuine,delivery,llm_reviewed
+dB055,SingPost: We missed you! Your registered article is at Toa Payoh Central Post Office. Collect it within 7 days with your ID and the notice card.,genuine,delivery,llm_reviewed
+dB056,SingPost: Your parcel has been delivered to POPStation at Bukit Panjang Plaza. Collection PIN 438102. Collect by 14 Nov.,genuine,delivery,llm_reviewed
+dB057,Ninja Van: Your parcel from SHEIN is arriving today between 2pm and 6pm. Track it at ninjavan.co/en-sg.,genuine,delivery,llm_reviewed
+dB058,Ninja Van: Your parcel was delivered and left at your door. Photo proof is available in the Ninja Van app.,genuine,delivery,llm_reviewed
+dB059,J&T Express: Your parcel 6301234567 is on its way. Estimated delivery: tomorrow. Track at jtexpress.sg.,genuine,delivery,llm_reviewed
+dB060,Qxpress: Your Qoo10 parcel has arrived at the Qxpress pickup point at Jurong East MRT. Collect it with order code QX88123.,genuine,delivery,llm_reviewed
+dB061,DHL Express: Your shipment 1234567890 from Japan is scheduled for delivery on 13 Nov. Change delivery options at dhl.com/sg-en.,genuine,delivery,llm_reviewed
+dB062,DHL: Your shipment 4598012233 was delivered to the condo concierge at 3:12pm. Thank you for shipping with DHL.,genuine,delivery,llm_reviewed
+dB063,FedEx: Your package is delayed due to weather conditions. New estimated delivery: 15 Nov. Track at fedex.com.,genuine,delivery,llm_reviewed
+dB064,UPS: Your package was delivered at 11:24am and signed for by TAN. Thank you for choosing UPS.,genuine,delivery,llm_reviewed
+dB065,Lalamove: Your driver Ahmad (SLA1234B) has picked up your item and is heading to the drop-off point.,genuine,delivery,llm_reviewed
+dB066,GrabExpress: Your parcel has been delivered. Rate your delivery in the Grab app.,genuine,delivery,llm_reviewed
+dB067,Pick Locker: Your parcel is ready at the Pick locker at Hougang Mall. Collection code 772019. Available for 48 hours.,genuine,delivery,llm_reviewed
+dB068,Park N Parcel: Your parcel is ready for collection at Cheers Clementi Ave 2. Show this SMS and your ID.,genuine,delivery,llm_reviewed
+dB069,Aramex: Your shipment is at our Changi facility awaiting customs clearance. No action needed; we'll update you.,genuine,delivery,llm_reviewed
+dB070,Shopee: Your order 2611093XKD has been shipped. Track your order in the Shopee app or at shopee.sg.,genuine,ecommerce_notice,llm_reviewed
+dB071,Shopee: Your refund of $23.90 for order 2611023ABX has been credited to your ShopeePay wallet.,genuine,ecommerce_notice,llm_reviewed
+dB072,Shopee: 11.11 Big Sale starts at midnight! Check out the vouchers in the Shopee app. T&Cs apply.,genuine,ecommerce_notice,llm_reviewed
+dB073,"Shopee: Your ShopeePay password was changed. If you did not make this change, contact Shopee Customer Service through the app.",genuine,ecommerce_notice,llm_reviewed
+dB074,Lazada: Your order #380112294 has been delivered. Tell us about your experience at lazada.sg.,genuine,ecommerce_notice,llm_reviewed
+dB075,Lazada: Your return request for order #380077110 has been approved. Drop the item at any Ninja Van point within 7 days.,genuine,ecommerce_notice,llm_reviewed
+dB076,Lazada: Your LazWallet has been topped up with $50.00.,genuine,ecommerce_notice,llm_reviewed
+dB077,Amazon.sg: Your order of 'Philips Air Fryer' has shipped and will arrive on Thursday. Track it at amazon.sg/orders.,genuine,ecommerce_notice,llm_reviewed
+dB078,Amazon: Your Prime membership will renew on 20 Nov for $2.99. Manage it at amazon.sg/prime.,genuine,ecommerce_notice,llm_reviewed
+dB079,Carousell: You've received an offer of $80 for 'IKEA study table'. Reply in the Carousell app. Never deal outside Carousell or pay through links sent by buyers.,genuine,ecommerce_notice,llm_reviewed
+dB080,Carousell: Your item 'Nintendo Switch' has been marked as sold. Remember to leave a review.,genuine,ecommerce_notice,llm_reviewed
+dB081,Carousell Protection: The buyer has confirmed receipt. $250.00 will be released to your bank account in 1-3 working days.,genuine,ecommerce_notice,llm_reviewed
+dB082,Qoo10: Your order 870012345 has been confirmed by the seller and will be shipped within 3 days.,genuine,ecommerce_notice,llm_reviewed
+dB083,Zalora: Your order ZA-SG-8801 is on its way. Track it at zalora.sg/myaccount.,genuine,ecommerce_notice,llm_reviewed
+dB084,Taobao: Your order has arrived at the Singapore warehouse and will be delivered within 3 working days.,genuine,ecommerce_notice,llm_reviewed
+dB085,RedMart: Your groceries will arrive between 6pm and 8pm today. Our driver will call when nearby.,genuine,ecommerce_notice,llm_reviewed
+dB086,FairPrice: Your online order FP221093 is ready for collection at FairPrice Xtra Ang Mo Kio. Collect it by 9pm.,genuine,ecommerce_notice,llm_reviewed
+dB087,FairPrice: You earned 230 Linkpoints from your purchase today. Check your balance in the FairPrice app.,genuine,ecommerce_notice,llm_reviewed
+dB088,"Courts: Your delivery of 'Samsung 55"" TV' is scheduled for 16 Nov, 2pm-6pm. Reschedule at courts.com.sg.",genuine,ecommerce_notice,llm_reviewed
+dB089,IKEA: Your order is ready for click & collect at IKEA Tampines. Bring your order number 1234-5678.,genuine,ecommerce_notice,llm_reviewed
+dB090,Apple: Your order W123456789 has been dispatched. Track it at apple.com/sg/order.,genuine,ecommerce_notice,llm_reviewed
+dB091,Uniqlo: Your online order is ready for pickup at Uniqlo ION Orchard. Show your QR code in the app.,genuine,ecommerce_notice,llm_reviewed
+dB092,Grab: Your GrabFood order from Mcdonald's is on the way. Track your rider in the Grab app.,genuine,service_notice,llm_reviewed
+dB093,Grab: Your ride receipt for $14.30 from Tampines to Paya Lebar is available in the Grab app.,genuine,service_notice,llm_reviewed
+dB094,Grab: Your GrabPay balance is running low ($3.20). Top up in the Grab app.,genuine,service_notice,llm_reviewed
+dB095,"Gojek: Your driver Lim (SKV1234X, white Toyota Prius) is arriving in 3 minutes.",genuine,service_notice,llm_reviewed
+dB096,foodpanda: Your order from Ya Kun has been delivered. Enjoy your meal!,genuine,service_notice,llm_reviewed
+dB097,Deliveroo: Your refund of $6.50 for a missing item has been processed to your original payment method.,genuine,service_notice,llm_reviewed
+dB098,SimplyGo: Your card ending 4452 was charged $12.80 for public transport trips on 08 Nov. View trips at simplygo.com.sg.,genuine,service_notice,llm_reviewed
+dB099,"EZ-Link: Your EZ-Link Wallet is now linked to your Mastercard ending 2291. You can use it on buses, trains and at selected shops.",genuine,service_notice,llm_reviewed
+dB100,TransitLink: Your concession card is ready for collection at the Bishan MRT ticket office.,genuine,service_notice,llm_reviewed
+dB101,SBS Transit: Service 851 is diverted due to road works along Upper Thomson Road from 10pm to 5am tonight.,genuine,service_notice,llm_reviewed
+dB102,SMRT: Train services on the East-West Line between Jurong East and Boon Lay are delayed. Free bus services are available.,genuine,service_notice,llm_reviewed
+dB103,Changi Airport: Your flight SQ322 to London is now boarding at Gate B6. Have your boarding pass ready.,genuine,service_notice,llm_reviewed
+dB104,Singapore Airlines: Your flight SQ211 on 22 Nov has been rescheduled to depart at 9:35am. Manage your booking at singaporeair.com.,genuine,service_notice,llm_reviewed
+dB105,Scoot: Online check-in for TR868 is now open. Check in at flyscoot.com up to 1 hour before departure.,genuine,service_notice,llm_reviewed
+dB106,ComfortDelGro: Your taxi SH1234A (blue Hyundai Ioniq) is arriving in 2 minutes. Driver: Mr Tan.,genuine,service_notice,llm_reviewed
+dB107,BlueSG: Your rental has ended. Total charge: $8.40. Receipt is in the BlueSG app.,genuine,service_notice,llm_reviewed
+dB108,Raffles Medical: Your appointment with Dr Lim is confirmed for 18 Nov 3pm at Raffles Holland V. Reply C to confirm or call 6311 1111 to reschedule.,genuine,appointment,llm_reviewed
+dB109,Parkway Shenton: Your health screening is on 25 Nov at 8am. Please fast for 8 hours before your appointment.,genuine,appointment,llm_reviewed
+dB110,Q&M Dental: Reminder - your dental check-up is tomorrow at 10:30am at Q&M Tampines.,genuine,appointment,llm_reviewed
+dB111,Guardian: Your prescription is ready for collection at Guardian Jurong Point.,genuine,appointment,llm_reviewed
+dB112,AIA: Your premium of $210.40 for policy L12345678 has been received. Thank you. Manage your policy in AIA+.,genuine,service_notice,llm_reviewed
+dB113,Prudential: Your claim for outpatient treatment of $85.00 has been approved and will be paid to your bank account.,genuine,service_notice,llm_reviewed
+dB114,Great Eastern: Your policy anniversary is on 1 Dec. Review your coverage at greateasternlife.com/sg.,genuine,service_notice,llm_reviewed
+dB115,NTUC Income: Your car insurance for SKP1234A is due for renewal on 30 Nov. Renew at income.com.sg.,genuine,service_notice,llm_reviewed
+dB116,"Income Insurance: Your travel insurance for Japan, 12-20 Dec, has been issued. Your policy document is in your email.",genuine,service_notice,llm_reviewed
+dB117,Netflix: Your payment method was declined. Update it in the Netflix app under Account. We'll try again in a few days.,genuine,account_notice,llm_reviewed
+dB118,Spotify: Your Premium plan renews on 15 Nov. Manage it at spotify.com/account.,genuine,account_notice,llm_reviewed
+dB119,"Google: Your Google Account was signed in on a new Windows device. If this was you, no action is needed. Check activity at myaccount.google.com.",genuine,account_notice,llm_reviewed
+dB120,"Apple: Your Apple ID was used to sign in on a Mac in Singapore. If this wasn't you, change your password at appleid.apple.com.",genuine,account_notice,llm_reviewed
+dB121,Microsoft: Your Microsoft 365 Family subscription will renew on 1 Dec for SGD 139. Manage it at account.microsoft.com.,genuine,account_notice,llm_reviewed
+dB122,"WhatsApp: Your two-step verification PIN was changed. If you didn't do this, go to Settings > Account > Two-step verification.",genuine,account_notice,llm_reviewed
+dB123,"Telegram: New login from Chrome on Windows in Singapore. If this wasn't you, end the session in Settings > Devices.",genuine,account_notice,llm_reviewed
+dB124,Facebook: 228819 is your Facebook confirmation code. Don't share it.,genuine,account_notice,llm_reviewed
+dB125,"Instagram: We noticed a login from a new device in Singapore. If this was you, you can ignore this message.",genuine,account_notice,llm_reviewed
+dB126,Sistic: Your e-ticket for 'The Phantom of the Opera' on 28 Nov is ready. View it in your SISTIC account.,genuine,account_notice,llm_reviewed
+dB127,"Golden Village: Booking confirmed: Wicked, GV Plaza, 16 Nov 7:30pm, Seats F12-F13.",genuine,account_notice,llm_reviewed
+dB128,Klook: Your Universal Studios Singapore tickets for 22 Nov are confirmed. Show the QR code in the Klook app at the gate.,genuine,account_notice,llm_reviewed
+dB129,"Agoda: Your booking at Hotel Indigo Bangkok, 12-15 Dec, is confirmed. Booking ID 1234567890.",genuine,account_notice,llm_reviewed
+dB130,Trip.com: Your flight booking to Taipei has been issued. E-ticket number 618-1234567890.,genuine,account_notice,llm_reviewed
+dB131,MOE: Your child's Primary 1 registration result is available on the P1 Internet System at moe.gov.sg/primary/p1-registration.,genuine,service_notice,llm_reviewed
+dB132,Parents Gateway: You have a new consent form from Rosyth School - Learning Journey to the Science Centre. Reply by 15 Nov in the app.,genuine,service_notice,llm_reviewed
+dB133,NUS: Your exam timetable for Semester 1 is now available on EduRec.,genuine,service_notice,llm_reviewed
+dB134,SUSS: Your course registration for January has been confirmed. Fee invoice is available in the student portal.,genuine,service_notice,llm_reviewed
+dB135,Your job application for Marketing Executive at FairPrice Group has been received. Shortlisted candidates will be contacted within 2 weeks.,genuine,service_notice,llm_reviewed
+dB136,MyCareersFuture: 3 new jobs match your profile. View them at mycareersfuture.gov.sg.,genuine,service_notice,llm_reviewed
+dB137,Jobstreet: An employer viewed your profile. See which companies are interested at jobstreet.com.sg.,genuine,service_notice,llm_reviewed
+dB138,People's Association: Registration for the Chinese New Year Lohei dinner at Bedok CC opens on 1 Dec at onepa.gov.sg.,genuine,service_notice,llm_reviewed
+dB139,Your condo management: The swimming pool will be closed for maintenance on 20-21 Nov. Thank you for your understanding.,genuine,service_notice,llm_reviewed
+dB140,Kidzania: Your child's birthday party booking on 30 Nov is confirmed. Final guest numbers due 1 week before.,genuine,service_notice,llm_reviewed
+dD001,heyy u free to earn some extra $$? my friend's company paying $80-$200 a day just to rate hotels online. can do from phone,scam,job_scam,llm_reviewed
+dD002,"hi dear, are you still looking for part time? the job is simple, just help merchants boost sales by completing orders. commission 5-10% each task",scam,job_scam,llm_reviewed
+dD003,"Bro my colleague introduce me this side job, i already withdraw $350 this week. you just need to top up first then complete the tasks, money come back with profit",scam,job_scam,llm_reviewed
+dD004,"Hello! I got your number from JobStreet. We are hiring online assistants, 30 mins a day, pay $50-$300 daily. Add my WhatsApp to know more ya",scam,job_scam,llm_reviewed
+dD005,"Hi, this is Mandy recruiter. Our client need people to follow TikTok accounts. $5 per follow, paid same day. Interested? Reply 1",scam,job_scam,llm_reviewed
+dD006,"eh u want earn money while watching youtube? like 3 videos get $15 lor, my auntie do every night",scam,job_scam,llm_reviewed
+dD007,"good evening, the training task is done and $30 has been credited. to unlock the next level you need to do a merchant task of $500, it will be refunded with 30% commission",scam,job_scam,llm_reviewed
+dD008,"hi dear, the platform says your credit score dropped to 80 because you delayed today's task. need to pay $500 to restore it before you can withdraw",scam,job_scam,llm_reviewed
+dD009,"Hi sis, I'm hiring for remote data entry, no experience needed. Just need to pay $68 for the training kit first, after that you earn $2k a month easy",scam,job_scam,llm_reviewed
+dD010,"hello, I'm Kelvin from an e-commerce agency. we need people to place fake orders to boost store rating, all money refunded + $20 per order. u keen?",scam,job_scam,llm_reviewed
+dD011,Hi! Want a WFH job? We pay you to review apps on Google Play. Each review $8. Message me on Telegram @reviewjob_sg,scam,job_scam,llm_reviewed
+dD012,Congrats you have been selected for our online job! Daily salary $150-$500. Click to chat with the HR on WhatsApp: wa.me/6581234567,scam,job_scam,llm_reviewed
+dD013,"hey i saw your carousell profile, u looking for job? my boss need someone to receive and transfer company payments, just use your bank account, $300 per week",scam,job_scam,llm_reviewed
+dD014,"Hiring: parcel reshipper. We send parcels to your address, you repack and send overseas. $50 per parcel. No interview, start tmr",scam,job_scam,llm_reviewed
+dD015,"hi i got a job for students, need to open a new bank account and pass us the card and pin, we pay $800 one time. totally legal one dont worry",scam,job_scam,llm_reviewed
+dD016,"Your task group mentor here. Today's VIP task: deposit $2,000 and get $2,800 back in 1 hour. Only 3 slots left, confirm fast",scam,job_scam,llm_reviewed
+dD017,"Hello, we are looking for 'mystery shoppers' in Singapore. You will be paid $400 per assignment. Reply with your full name, NRIC and bank account to register.",scam,job_scam,llm_reviewed
+dD018,"hi do you have time to chat? I'm Grace from a recruitment company. we got simple online job, earn $100-$1000 per day, flexible hours",scam,job_scam,llm_reviewed
+dD019,"dear you completed 38/40 tasks. the last 2 are lucky orders, need recharge $3,600 first. after that can withdraw total $9,450 into your bank",scam,job_scam,llm_reviewed
+dD020,"Weekend job: just like and share posts for our clients' shops. $2 per post, minimum 100 posts a day. Need to register with $30 deposit first.",scam,job_scam,llm_reviewed
+dD021,"hi there! we need help to buy Apple gift cards for our company clients, you get 10% cash back. first round pay with your own card, we refund tonight",scam,job_scam,llm_reviewed
+dD022,"my cousin works for a crypto company, they need part time 'wallet testers', u just transfer some USDT and test the withdrawal, they pay you $150 each test",scam,job_scam,llm_reviewed
+dD023,"Hello, your resume was shortlisted for the Amazon Online Seller Assistant role. Salary $3,000-$8,000. Please contact our manager on Telegram for the next step.",scam,job_scam,llm_reviewed
+dD024,"u doing anything now? got quick job, just help me collect cash from someone at Jurong East and bank in to account i give you. $200 for 1 hour",scam,job_scam,llm_reviewed
+dD025,"Hi there, I'm from a marketing firm. We pay $10 for every Google review you post for our clients. Payment via PayNow daily. Keen? Just reply YES",scam,job_scam,llm_reviewed
+dD026,Hiring now! Easy job for housewives and retirees. No skill. Earn $60/hour by clicking ads on your phone. Join our group to start.,scam,job_scam,llm_reviewed
+dD027,you have been invited to our part-time team. after registration fee $50 you will get your first assignment. 100% guaranteed income every day,scam,job_scam,llm_reviewed
+dD028,"Hey, my agency needs people to sign up for bank accounts and digital wallets in their name. We pay $500 per account. Totally safe, many people do already.",scam,job_scam,llm_reviewed
+dD029,"Hello I'm Jessica, HR at an online travel company. We offer part time 'hotel booking optimisation' tasks, $200-$600 daily. You can try for free today!",scam,job_scam,llm_reviewed
+dD030,"eh bro u still need cash? got a job delivering envelopes to customers' homes, they pass u cash and u transfer to my boss. pay good one",scam,job_scam,llm_reviewed
+dD031,"hey long time no see! I've been trading gold with this mentor, made 40% last month. Want me to add you to the group?",scam,investment_scam,llm_reviewed
+dD032,"Not financial advice but i joined this stock group, the teacher very power, every pick go up 20% in a few days. Free to join, u want?",scam,investment_scam,llm_reviewed
+dD033,"Hi dear, my uncle works in a big fund. He gave me insider tips for this crypto coin, will 10x before end of the month. Buy before it's too late!",scam,investment_scam,llm_reviewed
+dD034,"bro the app i told u about, i withdraw $5k profit already. minimum $500 to start. send me ur email i invite you",scam,investment_scam,llm_reviewed
+dD035,Good morning! Welcome to the Smart Investors Club. Today's AI trading signal has 95% win rate. Deposit via our platform to follow the signal.,scam,investment_scam,llm_reviewed
+dD036,Exclusive for our VIP members: IPO shares at 50% discount before listing. Only for this week. Transfer to our custody account to reserve your lot.,scam,investment_scam,llm_reviewed
+dD037,"hi aunty, I'm the assistant of Professor Lim. He is sharing his stock picks free of charge in our WhatsApp group. Many members earned 300% already",scam,investment_scam,llm_reviewed
+dD038,"My bf works at a bank, he say this forex robot guaranteed 8% weekly return, no risk. I already put in $10k, u want to try a small amount first?",scam,investment_scam,llm_reviewed
+dD039,"sis i found the best passive income, staking USDT on this platform gives 2% daily. withdraw anytime. i send u link ok",scam,investment_scam,llm_reviewed
+dD040,"Hello, you were randomly selected to join our Singapore stock education programme. Our analyst gives daily picks with average 30% return.",scam,investment_scam,llm_reviewed
+dD041,"yo i got this crypto mining pool, just need to put $1,000 then it earns 5% every day. my whole family joined liao",scam,investment_scam,llm_reviewed
+dD042,"Hi, I'm Daniel, a financial planner. I can help you invest your CPF in a high-yield overseas fund that pays 18% a year, government approved.",scam,investment_scam,llm_reviewed
+dD043,"Dear investor, your account has made a profit of $23,580. To withdraw, please pay the 15% tax of $3,537 first.",scam,investment_scam,llm_reviewed
+dD044,"dear your withdrawal is frozen because the system detected an abnormal operation. pay the unfreezing fee of $2,000 and the funds will be released in 24h",scam,investment_scam,llm_reviewed
+dD045,"Congrats! You've qualified for our gold savings plan. Lock in $5,000 for 3 months and receive $7,500. Limited slots.",scam,investment_scam,llm_reviewed
+dD046,"eh my friend in malaysia doing property crowdfunding, monthly payout 6%, capital guaranteed. wanna intro you, very solid one",scam,investment_scam,llm_reviewed
+dD047,"Hello, I am Mr Wong's secretary. He will be teaching a free class on how to make money with 'dark pool' stocks tonight. Join the group link to attend.",scam,investment_scam,llm_reviewed
+dD048,"hey u heard of this new token? listing on binance next week sure huat. buy through my agent at presale price, he only take usdt",scam,investment_scam,llm_reviewed
+dD049,"My investment advisor helped me turn $3k into $45k in two months. He's taking 5 new students this week, should I pass him your number?",scam,investment_scam,llm_reviewed
+dD050,"Hi! Our platform lets you earn by investing in wine and whisky. Guaranteed 25% return in 6 months. Minimum $2,000.",scam,investment_scam,llm_reviewed
+dD051,your trading account will be closed if the margin is not topped up within 2 hours. transfer to the account below to avoid losing your profit,scam,investment_scam,llm_reviewed
+dD052,"hi i'm Sophia, I accidentally added you. But since we're chatting, do you invest? I'm doing very well with crypto arbitrage, can share my method",scam,investment_scam,llm_reviewed
+dD053,Greetings from the trading desk. We're offering a one-time opportunity to buy SGX blue chips at 30% below market price through our private channel.,scam,investment_scam,llm_reviewed
+dD054,"bro u wan make quick money? i know a guy can double your money in 1 week through betting syndicate, never lose one",scam,investment_scam,llm_reviewed
+dD055,"Hi! This is your mentor Rachel. Today's live session we will buy together at 2:30pm. Please make sure your account has at least $5,000.",scam,investment_scam,llm_reviewed
+dD056,"uncle you can earn more than fixed deposit. our company gives 12% per year interest, money safe in trust account. i can visit your house to explain",scam,investment_scam,llm_reviewed
+dD057,"your friend Jason invited you to the Global Elite Investors app. Register now and get $100 trading bonus, withdrawable after first deposit",scam,investment_scam,llm_reviewed
+dD058,"Dear member, our pre-IPO round for the EV startup closes tonight. Shares will list at 5x price. Send your subscription amount to the escrow account.",scam,investment_scam,llm_reviewed
+dD059,"Good morning my dear, I dreamt of you last night. When I finish this contract on the oil rig we can finally meet. Can you help me pay the customs fee for my package?",scam,romance_scam,llm_reviewed
+dD060,"hi handsome, sorry wrong number. but your profile pic very nice, can we be friends? i'm from taiwan working in sg",scam,romance_scam,llm_reviewed
+dD061,"Baby I'm stuck at the airport in Istanbul, my bank card got blocked. Please send me $1,500 via Western Union, I will pay you back when I land",scam,romance_scam,llm_reviewed
+dD062,"My love, I sent you a gift box with jewellery and $50,000 cash. The courier says you need to pay $2,800 clearance fee to receive it.",scam,romance_scam,llm_reviewed
+dD063,"Darling, I want to marry you and move to Singapore. But my late father's inheritance is held by lawyers, I need $5,000 for the legal fee.",scam,romance_scam,llm_reviewed
+dD064,"hi dear, we've been talking for 3 months already. I trust you. can you lend me $800 for my mum's surgery? i will return when my salary comes",scam,romance_scam,llm_reviewed
+dD065,"I'm a US army doctor on a UN mission in Syria. I really like talking to you. I want to send you my savings for safekeeping, but first need a small shipping fee.",scam,romance_scam,llm_reviewed
+dD066,honey my investment account has $200k profit but i can't withdraw from here. can you help me open an account and receive it? i'll share with you,scam,romance_scam,llm_reviewed
+dD067,"Hi sweetie, can you buy me some Google Play cards? $500 total. My phone is restricted here, I'll explain later. Please hurry",scam,romance_scam,llm_reviewed
+dD068,"Dear, my flight to Singapore is booked but immigration says I need to show $3,000 in cash. Can you transfer to my agent? I will return it when we meet",scam,romance_scam,llm_reviewed
+dD069,"u are so different from other men. i want to build a future with u. my uncle taught me how to make money with this app, let me show u how",scam,romance_scam,llm_reviewed
+dD070,"hey stranger, saw u on the dating app. i'm not on it much, add me on telegram @lily_sg88 so we can chat more",scam,romance_scam,llm_reviewed
+dD071,"My love, the hospital won't release me until the bill is paid. I'm so ashamed to ask, but can you send $2,400? You're all I have",scam,romance_scam,llm_reviewed
+dD072,"I'm a widower with a daughter, working as an engineer overseas. I feel a connection with you. Can I call you my girlfriend? Also, I need help with a small payment",scam,romance_scam,llm_reviewed
+dD073,"dear i'm sending you a parcel for your birthday, but the delivery company called and said there's a tax to pay. please pay them so you can get my gift",scam,romance_scam,llm_reviewed
+dD074,"Baby, I lost my wallet in Bangkok. Please send money to my friend's bank account, he will pass to me. I love you",scam,romance_scam,llm_reviewed
+dD075,Hi! I saw your post in the hiking group. I'm new to SG and looking for friends. Do you use WhatsApp? Here's my number: +65 9123 8876,scam,romance_scam,llm_reviewed
+dD076,sweetheart i booked our hotel in bali but the booking needs a deposit and my card got declined. can you pay first? i'll transfer back tonight,scam,romance_scam,llm_reviewed
+dD077,"I know we only met online but I feel so close to you. My business shipment is stuck at customs, I need $6,000 urgently or I'll lose everything",scam,romance_scam,llm_reviewed
+dD078,"Hey gorgeous! Your smile in your profile made my day. I'm a pilot so I travel a lot. Let's chat on Line instead, it's more private",scam,romance_scam,llm_reviewed
+dD079,"my dear, my visa is expiring and the agent needs $1,200 to process the renewal. please help me, i'll repay you double when i get my bonus",scam,romance_scam,llm_reviewed
+dD080,"Hi friend, I'm Anna from Shanghai. I make extra money with a gold trading platform. Since we're friends I can teach you, but don't tell anyone ok",scam,romance_scam,llm_reviewed
+dD081,"ma, this is my new number. old phone spoil already. can u help me pay a bill first? i transfer back tonight",scam,impersonation_friend_family,llm_reviewed
+dD082,"hi dad, I'm using my friend's phone. I need $600 urgently for my school laptop repair, can you PayNow to this number?",scam,impersonation_friend_family,llm_reviewed
+dD083,"Hey it's me, Wei Jie. Lost my phone so using this number. Can you help me buy 2 Steam cards, $100 each? Will pay you back tmr",scam,impersonation_friend_family,llm_reviewed
+dD084,guess who? haha. i change number liao. save this one ok. btw u free now? need small favour,scam,impersonation_friend_family,llm_reviewed
+dD085,"Aunty, it's Kumar. My car broke down on the highway and I left my wallet at home. Can you send $350 to the tow truck guy? I'll pay you later.",scam,impersonation_friend_family,llm_reviewed
+dD086,"Sis, please don't tell mum. I got into trouble with some people and need $2,000 by tonight. Transfer to this account, I'll explain later",scam,impersonation_friend_family,llm_reviewed
+dD087,"Hi uncle, I'm your nephew from Penang. Remember me? I'm in Singapore now and lost my bag. Can you lend me $500 for a few days?",scam,impersonation_friend_family,llm_reviewed
+dD088,"hey bro it's me, using colleague phone. i'm at the hospital with my wife, need to pay deposit $1,800, my card cannot work. pls help",scam,impersonation_friend_family,llm_reviewed
+dD089,"Boss, I'm in a meeting now can't talk. Please buy 5 iTunes gift cards $200 each for a client and send me the codes. Urgent.",scam,impersonation_friend_family,llm_reviewed
+dD090,"Hi, this is your manager Jenny. I need you to make a transfer to a new supplier today. Details below. Keep this confidential until I'm back.",scam,impersonation_friend_family,llm_reviewed
+dD091,"Mum it's me, I dropped my phone in the toilet. this is my temporary number. can you send the OTP you just got? my bank wants to verify",scam,impersonation_friend_family,llm_reviewed
+dD092,"hi grandpa, i'm in trouble with the police. they say if i pay $3,000 bail now i can go home. please don't tell daddy",scam,impersonation_friend_family,llm_reviewed
+dD094,"yo this is jason, my number changed. can u lend me 200 bucks? my paynow got limit today, i return friday sure",scam,impersonation_friend_family,llm_reviewed
+dD095,"Hi Mrs Tan, this is your son's teacher. He had an accident in school and is in the hospital. Please transfer $1,500 for the treatment first.",scam,impersonation_friend_family,llm_reviewed
+dD096,Dad i'm overseas and my card kena blocked. hotel wants to chase me out. can u send money to my friend's account? here's the details,scam,impersonation_friend_family,llm_reviewed
+dD097,"Hey, it's your cousin Mei. I'm stuck in JB, my phone dying. Can you pay my Grab driver $80? I'll send you his PayNow.",scam,impersonation_friend_family,llm_reviewed
+dD098,"hi it's me, lost my phone and this is my new whatsapp. i'm buying concert tickets for us, can you pay your share $250 now? sell out fast",scam,impersonation_friend_family,llm_reviewed
+dD099,"Hi, this is your neighbour from #08-12. My son is sick and I can't get to the bank. Can you lend me $300? I'll repay tomorrow",scam,impersonation_friend_family,llm_reviewed
+dD100,"Hey! It's Michelle from secondary school. Long time! I'm raising funds for my mum's cancer treatment, can you help even $50? Here's the account",scam,impersonation_friend_family,llm_reviewed
+dD101,"hi it's Rachel from tuition, using my mum's phone so dunno if u saved this. can u top up my phone $30 first? i pass u cash on monday",scam,impersonation_friend_family,llm_reviewed
+dD102,"Hi ah boy, it's grandma using neighbour phone. I need you to buy some cards from 7-Eleven for me and send me the numbers on the back.",scam,impersonation_friend_family,llm_reviewed
+dD103,"This is your director, please do not call me, I'm with the auditors. Process the attached invoice payment of $18,600 today without fail.",scam,impersonation_friend_family,llm_reviewed
+dD104,"hi! did u change your number? oh wait i think u got the wrong person. anyway since we're chatting, can i ask a favour?",scam,impersonation_friend_family,llm_reviewed
+dD105,"hi is your sofa still available? i want to buy, can pay now. please click this link to receive the payment from carousell guarantee",scam,ecommerce_scam,llm_reviewed
+dD106,"Selling PS5 brand new sealed, $350 only cos moving overseas. Deposit $100 via PayNow to hold, rest upon delivery",scam,ecommerce_scam,llm_reviewed
+dD107,"Hello, I paid for your item but Carousell says you need to verify your bank account first. Here's the link they sent me, can you check?",scam,ecommerce_scam,llm_reviewed
+dD108,"Got Taylor Swift tickets Cat 1, selling at cost price because I can't go. Pay first then I transfer the tickets to you via the app",scam,ecommerce_scam,llm_reviewed
+dD109,bro i ordered from you but the courier says you need to pay the insurance fee first $45. here's their whatsapp,scam,ecommerce_scam,llm_reviewed
+dD110,"Hi, I'm interested in your iPhone. My courier will collect it. I've paid through DBS, but you need to confirm receipt at the link to release the money",scam,ecommerce_scam,llm_reviewed
+dD111,"Common room at Bedok for rent, $650 incl. utilities. Owner is working overseas, transfer 2 months' deposit to secure it and the keys will be couriered to you",scam,ecommerce_scam,llm_reviewed
+dD112,"Durian sale! Musang King $15/kg, delivery tonight. Order and pay via PayNow first, limited stock",scam,ecommerce_scam,llm_reviewed
+dD113,"Hi, i'm selling my Rolex Submariner, 2023 model, full set, $4,500 urgent sale. Can meet after payment confirm, my dad is in hospital",scam,ecommerce_scam,llm_reviewed
+dD114,Selling Labubu Big Into Energy full set sealed $180. Very limited. PayNow first then I post by registered mail,scam,ecommerce_scam,llm_reviewed
+dD115,"Hi, your Shopee order has a problem with payment. Please contact our customer service on WhatsApp +65 8456 2210 to get a refund",scam,ecommerce_scam,llm_reviewed
+dD116,"Puppies for adoption, free, just pay $380 for vaccination and transport. Very cute, can send more pics",scam,ecommerce_scam,llm_reviewed
+dD117,"hi sorry, the buyer i sold to cancelled, can you help me? I'll sell to you at $50 cheaper but must transfer within 10 mins",scam,ecommerce_scam,llm_reviewed
+dD118,Hello I want to buy your bicycle. I'm overseas so I'll pay $200 extra for shipping. Send me your card number and expiry so I can transfer.,scam,ecommerce_scam,llm_reviewed
+dD119,"Universal Studios tickets 50% off, my company got extra. $45 per ticket, PayNow and I send QR code instantly",scam,ecommerce_scam,llm_reviewed
+dD120,"Hi, I'm from Carousell customer support. Your listing has been reported. To avoid suspension, please verify your account on the page I'm sending",scam,ecommerce_scam,llm_reviewed
+dD121,"selling staycation voucher Marina Bay Sands 2D1N, only $150. got many buyers asking, first to pay get it",scam,ecommerce_scam,llm_reviewed
+dD122,"Hey I'm keen on the camera. Can u send to my address in Malaysia? I'll pay via 'Lalamove Pay', just key in your bank login on their page to receive",scam,ecommerce_scam,llm_reviewed
+dD123,"Pre-order BTS concert merch, 30% cheaper than official. Full payment first, ships in 2 weeks",scam,ecommerce_scam,llm_reviewed
+dD124,"Hi, I'm selling my late husband's golf set, Titleist, $400. I can't meet because I'm in hospital, but my nephew will deliver after you transfer",scam,ecommerce_scam,llm_reviewed
+dD125,"hi i see you're selling air con. i'm a property agent, need 10 units. Can you send a quote and register on our supplier portal with your Singpass?",scam,ecommerce_scam,llm_reviewed
+dD126,"Brand new Dyson V15 at $199, warehouse clearance. Only 5 left, order now via our Instagram page, payment by bank transfer only",scam,ecommerce_scam,llm_reviewed
+dD127,"eh i got cheap Starbucks gift cards, $100 value sell you $60. Pay first i send code",scam,ecommerce_scam,llm_reviewed
+dD128,"Hi, I accidentally paid you twice for the dress. Can you refund the extra $85 to this account? Thanks dear",scam,ecommerce_scam,llm_reviewed
+dD129,"Need cash fast? Licensed moneylender here, approve in 10 mins, no documents needed, 1% interest only. WhatsApp me now",scam,loan_scam,llm_reviewed
+dD130,"Hi boss, loan $5k-$50k, bad credit also can. Just pay $300 admin fee first, money in your bank tonight",scam,loan_scam,llm_reviewed
+dD131,"Your loan of $8,000 is approved! To release the funds, please pay the stamp duty of $480 to our account first.",scam,loan_scam,llm_reviewed
+dD132,hi bro need money? my company can lend u $10k without checking credit bureau. just send ur IC front and back and bank login,scam,loan_scam,llm_reviewed
+dD133,"Dear customer, your loan application failed due to wrong bank details. Pay $200 correction fee to process again.",scam,loan_scam,llm_reviewed
+dD134,"Fast cash for foreign workers! Work permit holders can borrow up to $3,000. Low interest. Contact Ah Seng on Telegram",scam,loan_scam,llm_reviewed
+dD135,"Loan approved $15,000. Before disbursement you need to show repayment ability by transferring $1,500 to the account below. It will be refunded.",scam,loan_scam,llm_reviewed
+dD136,"hi i'm from the licensed moneylender u enquired. we need u to buy $500 of Google Play cards as security deposit, then we release the loan",scam,loan_scam,llm_reviewed
+dD137,"Need money for CNY? We lend instantly, no guarantor, no income proof. Interest only 0.5% per month. Call 8812 4467",scam,loan_scam,llm_reviewed
+dD138,"Congratulations, you're pre-approved for a $20,000 personal loan from a government scheme. Reply with your NRIC and bank account to receive",scam,loan_scam,llm_reviewed
+dD139,"Hello Sir, your loan has been frozen because your credit score is too low. Pay $650 to unfreeze and get your money today",scam,loan_scam,llm_reviewed
+dD141,Hi! Want to clear all your debts at once? We consolidate credit card and moneylender loans. Pay our processing fee $399 and we handle everything,scam,loan_scam,llm_reviewed
+dD142,"Dear borrower, your repayment was not received. To avoid legal action, transfer $1,280 to the new account below today.",scam,loan_scam,llm_reviewed
+dD143,"Licensed lender here, special promo for students: borrow up to $2,000, return after you graduate. Just need your Singpass to register",scam,loan_scam,llm_reviewed
+dD144,hi i see u need money. my friend can help but u need to let him use ur bank account for 1 week. after that he give u $3k,scam,loan_scam,llm_reviewed
+dD145,"Your application for the MAS Emergency Loan Fund is approved. Pay the $250 insurance fee to the officer to receive $10,000.",scam,loan_scam,llm_reviewed
+dD146,"Bad credit? Bankrupt? We can still help. Instant approval up to $30,000. Just pay 10% upfront as goodwill. WhatsApp +65 9876 1102",scam,loan_scam,llm_reviewed
+dD147,"Hi, this is Mr Lee from the loan company. Our system shows you are eligible for $25,000 at 0% interest for 6 months. Click to apply now",scam,loan_scam,llm_reviewed
+dD148,"We approved your $6,000 loan but your bank account number was keyed wrongly. To fix it you need to deposit $600 to verify the new account.",scam,loan_scam,llm_reviewed
+dE001,"Congratulations! Your number was drawn as 2nd prize winner of $8,888 in the NTUC Anniversary Draw. Call our prize officer at 8341 2276 to claim.",scam,prize_scam,llm_reviewed
+dE002,hi u won the Shopee 11.11 lucky spin! prize is an iPhone 17. just pay $19.90 delivery fee and send ur address,scam,prize_scam,llm_reviewed
+dE003,"Dear customer, you are selected for our year-end appreciation reward of $500 cash. Reply with your bank account number to receive it today.",scam,prize_scam,llm_reviewed
+dE004,"Singapore Pools: Your 4D ticket won $2,000! To collect, transfer the $120 processing fee to our agent. Prize expires in 48h.",scam,prize_scam,llm_reviewed
+dE005,"CONGRATS!!! You have won a Toyota Corolla in the Grab Rewards Lucky Draw. Pay the COE transfer fee of $1,500 to take ownership.",scam,prize_scam,llm_reviewed
+dE006,"hello! i'm from the TikTok giveaway team, u won $1,000 for commenting on our live. need u to verify with a $50 refundable deposit",scam,prize_scam,llm_reviewed
+dE007,You have unclaimed FairPrice vouchers worth $300. Claim before midnight at fairprice-rewards.top,scam,prize_scam,llm_reviewed
+dE008,"Your mobile number has won GBP 750,000 in the Coca-Cola international lottery. Contact our claims agent at claims.cocacola@gmail.com with your details.",scam,prize_scam,llm_reviewed
+dE009,Hi! You've won a free staycation at Marina Bay Sands from our Instagram contest. Just pay the $88 booking tax to confirm your stay.,scam,prize_scam,llm_reviewed
+dE010,"Dear Singtel customer, your loyalty points have won you a Samsung Galaxy. Call 9022 7715 within 24 hours to arrange delivery.",scam,prize_scam,llm_reviewed
+dE011,"Wah u lucky! ur name came out in our CNY angbao draw, $688 cash. Send ur PayNow number and the OTP we send u to receive",scam,prize_scam,llm_reviewed
+dE012,You've been chosen for a $250 Lazada shopping spree survey reward. Complete the 2-minute survey and enter your card for the $1 verification,scam,prize_scam,llm_reviewed
+dE013,"Final notice: your Changi Rewards prize of 50,000 points will be forfeited. Contact our redemption desk on WhatsApp +65 8710 2234.",scam,prize_scam,llm_reviewed
+dE014,"Hi this is Mediacorp, you're the lucky caller of the week! $3,000 prize. Please give us your Singpass login so we can credit it",scam,prize_scam,llm_reviewed
+dE015,"Congratulations, you won a Dyson Airwrap in our mall birthday draw! Collection requires a $45 admin fee paid via PayNow to 9123 5560.",scam,prize_scam,llm_reviewed
+dE016,Microsoft Security: Your computer has been infected with a virus and your bank details are at risk. Call our support at 8001 2345 now. Do not shut down.,scam,tech_support_scam,llm_reviewed
+dE017,"Hi, this is Singtel technical department. Your internet line has been hacked and will be cut off today. Please install AnyDesk so we can fix it.",scam,tech_support_scam,llm_reviewed
+dE018,"Apple Support: Your iCloud has been compromised. To secure your photos, call our Apple Care agent at +65 8456 0921 and follow their instructions.",scam,tech_support_scam,llm_reviewed
+dE019,"hello sir, I'm calling from StarHub. Your router is sending illegal signals. Please download TeamViewer and give me the code on the screen",scam,tech_support_scam,llm_reviewed
+dE020,WARNING: Your Windows license expired. Your files will be deleted in 2 hours. Call Windows helpdesk 9087 6612 to renew.,scam,tech_support_scam,llm_reviewed
+dE021,"Hi, we detected that your phone has malware from a fake app. Our engineer can remove it for you remotely. Install the 'Security Shield' APK we send you.",scam,tech_support_scam,llm_reviewed
+dE022,Your Netflix account has been hacked by someone in Russia. Our security team will call you to help secure it. Please keep your phone nearby.,scam,tech_support_scam,llm_reviewed
+dE023,"This is Amazon Security. Someone bought a $1,299 laptop with your account. Press 1 to speak to our fraud team, who will refund you remotely.",scam,tech_support_scam,llm_reviewed
+dE024,"hi i'm from M1 IT team, your sim card got duplicated by scammers. need you to tell me the 6-digit code we send to stop them",scam,tech_support_scam,llm_reviewed
+dE025,"Google: Unusual activity on your Gmail. To prevent permanent deletion, call our recovery line at 8932 1044 and provide your verification code.",scam,tech_support_scam,llm_reviewed
+dE026,"Your antivirus Norton subscription auto-renewed for $499. If you didn't authorise, call 6514 2219 to cancel and we'll refund via remote access.",scam,tech_support_scam,llm_reviewed
+dE027,"Hi, this is the IT department. We need to update your work laptop's security. Please click 'Allow' when the remote session pops up and share your login.",scam,tech_support_scam,llm_reviewed
+dE028,Your WhatsApp will be banned for spamming. Our support team needs to verify you. Share your screen with us on the call so we can fix it.,scam,tech_support_scam,llm_reviewed
+dE029,"Dear user, your PayPal account was used for an illegal transfer. Download the support tool at paypal-helpdesk.app and an agent will reverse it.",scam,tech_support_scam,llm_reviewed
+dE030,This is your fibre provider. Our technician found that your modem is outdated. Pay $35 for a remote firmware upgrade via the link we SMS you.,scam,tech_support_scam,llm_reviewed
+dE031,"DBS: A PayNow transfer of SGD 1,980.00 to LIM KAH WAI is pending. If you did not authorise it, call our fraud desk at 8723 5521 immediately.",scam,bank_phishing,llm_reviewed
+dE032,OCBC: Your card ending 4402 was charged SGD 899.00 at APPLE.COM/SG. Not you? Speak to our card security team at +65 9178 3320.,scam,bank_phishing,llm_reviewed
+dE033,UOB: We have suspended your account for unusual activity. Call our customer officer Mr Tan at 8865 1402 to reactivate it.,scam,bank_phishing,llm_reviewed
+dE034,Standard Chartered: Your new device login was flagged. Reply with the 6-digit code we just sent to confirm it's you.,scam,bank_phishing,llm_reviewed
+dE035,Maybank: Your account is linked to a suspicious transaction. Our officer will call you from 8912 3456. Please follow his instructions to protect your funds.,scam,bank_phishing,llm_reviewed
+dE036,Citibank: Your credit limit will be reduced unless you confirm your income today. Call 9065 4421 with your card number ready.,scam,bank_phishing,llm_reviewed
+dE037,HSBC: We noticed your card details were exposed in a breach. Our team will issue a new card once you confirm your current card number and CVV with us at 8234 9910.,scam,bank_phishing,llm_reviewed
+dE038,"POSB: Your fixed deposit is maturing. To roll it over at a promotional 6% rate, call our relationship manager on 9786 1123.",scam,bank_phishing,llm_reviewed
+dE039,CPF Board: Your CPF account shows irregular withdrawals. Call our investigation officer at 8901 6623 within 24 hours to avoid a freeze.,scam,government_impersonation,llm_reviewed
+dE040,MOH: You have been identified as a close contact of an infectious disease case. Call our officer at 9213 4410 to arrange testing and pay the $80 fee.,scam,government_impersonation,llm_reviewed
+dE041,ICA: Your passport renewal has a problem. Please contact our officer on WhatsApp +65 8023 1167 with a photo of your NRIC.,scam,government_impersonation,llm_reviewed
+dE042,"IRAS: You have an outstanding tax penalty of $2,340. Pay to our officer's account to avoid court action. Call 8412 9907 for details.",scam,government_impersonation,llm_reviewed
+dE043,HDB: Your flat has been selected for a compulsory safety inspection. Pay the $150 inspection fee to our officer at 9645 3018 before he visits.,scam,government_impersonation,llm_reviewed
+dE044,This is the Supreme Court. You missed your hearing and a warrant has been issued. Call the registrar at 8761 2245 to settle the fine.,scam,government_impersonation,llm_reviewed
+dE045,MOM: Your employment pass has been flagged for review. Our officer needs to verify your bank account. Call 9312 0567 today.,scam,government_impersonation,llm_reviewed
+dE046,Singtel: Your mobile line will be terminated today due to an unpaid bill of $86.40. Call our billing team at 8193 4402 to avoid disconnection.,scam,telco_phishing,llm_reviewed
+dE047,StarHub: You're entitled to a $120 rebate for overcharged roaming. Reply with your card number and expiry to receive it.,scam,telco_phishing,llm_reviewed
+dE048,M1: Your number will be suspended because your SIM registration is incomplete. Send a photo of your NRIC to our agent on WhatsApp +65 9871 2230.,scam,telco_phishing,llm_reviewed
+dE049,SingPost: Your parcel could not be delivered. Our driver will call you from 8456 1199 to collect the $3.50 redelivery fee by PayNow.,scam,parcel_phishing,llm_reviewed
+dE050,Ninja Van: Your parcel contains prohibited items and has been handed to customs. Call the customs officer at 9023 1185 immediately.,scam,parcel_phishing,llm_reviewed
+dE051,"DHL: Your package is held at the warehouse. Reply with your full name, address and card details to release it today.",scam,parcel_phishing,llm_reviewed
+dE052,"Shopee: Your account was charged $399 for a VIP membership. To cancel, contact our customer service agent at 8934 2201.",scam,ecommerce_scam,llm_reviewed
+dE053,Lazada: Your refund of $129 failed. Please call our refund team at 9165 4408 and share the OTP you receive to process it.,scam,ecommerce_scam,llm_reviewed
+dE054,"Grab: Your account has been used for illegal rides. To avoid suspension, call our safety team at 8790 3341 and verify your payment details.",scam,ecommerce_scam,llm_reviewed
+dE055,Your POSB digital token needs to be updated. Download the new version from the link our staff will WhatsApp you.,scam,malware_scam,llm_reviewed
+dE056,FairPrice: Order our Christmas hampers at 50% off! Download our member app from fairprice-deals.apk to order.,scam,malware_scam,llm_reviewed
+dE057,"Hi! For faster check-in to your polyclinic appointment, install the 'HealthCheck SG' app from the link we sent. Allow all permissions.",scam,malware_scam,llm_reviewed
+dE058,Singpass: Your Singpass is about to expire. Approve the login request on your Singpass app now to keep your account active.,scam,account_takeover,llm_reviewed
+dE059,"Hi, I'm from Carousell. To get the blue verified tick, please share the 6-digit code we just SMSed you.",scam,account_takeover,llm_reviewed
+dE060,"Hi, I'm an admin of your condo residents' WhatsApp group. We're moving everyone to a new group, please send me the verification code that just came to your phone.",scam,account_takeover,llm_reviewed
+dC001,"eh dinner just now $86 total, i paid first. u and jia hui each paynow me $28.70 ok",genuine,personal,llm_reviewed
+dC002,"Ma I transferred the $500 for the aircon servicing already, check your POSB account",genuine,personal,llm_reviewed
+dC003,bro u still owe me $15 for the movie last week haha no rush,genuine,personal,llm_reviewed
+dC004,"can lend me $20 until tmr? forgot my wallet at home, will pay back at lunch",genuine,personal,llm_reviewed
+dC005,"Dad, the school fees for next sem are $1,450, due 30 Nov. I'll send you the invoice tonight.",genuine,personal,llm_reviewed
+dC006,received your paynow liao thanks! see u saturday,genuine,personal,llm_reviewed
+dC007,"Hi aunty, the angbao money for the kids I put in the red packet already, will pass to you at the gathering",genuine,personal,llm_reviewed
+dC008,"Our gift for Sarah's wedding is $150 each. I've ordered it, please PayNow me when you can 🙏",genuine,personal,llm_reviewed
+dC009,"wah the grab to airport cost $32, i split with u later k",genuine,personal,llm_reviewed
+dC010,Mum the electrician quoted $180 to change the DB box. Should I go ahead?,genuine,personal,llm_reviewed
+dC011,"ok i topped up your ez-link with $30 just now, can use already",genuine,personal,llm_reviewed
+dC012,"Sis I got my bonus! Treat you to dinner this weekend, your choice",genuine,personal,llm_reviewed
+dC013,"hey the condo deposit refund came in, $2,400. i'll transfer your half tonight",genuine,personal,llm_reviewed
+dC014,Can you buy 2 loaves of bread and eggs on the way back? I'll pay you back,genuine,personal,llm_reviewed
+dC015,"lol i accidentally paynow-ed you $50 instead of $5, can send back the $45? thanks!",genuine,personal,llm_reviewed
+dC016,"The class fund collection for teacher's day gift is $10 per student, pass to me by Friday",genuine,personal,llm_reviewed
+dC017,"Bro my car battery flat at the carpark, can come jumpstart me? I'm at Blk 245 multi-storey level 3",genuine,personal,llm_reviewed
+dC018,"Hey I changed my number, this is my new one. Delete the old one ya. - Jun Kai",genuine,personal,llm_reviewed
+dC019,my phone spoilt so using my sister's phone to msg you. tell the group i'll be late for the 7pm dinner,genuine,personal,llm_reviewed
+dC020,"Grandma wants to give you $100 for your birthday, she asked me to PayNow you. Sent!",genuine,personal,llm_reviewed
+dC021,"Ok I bought the concert tickets! $248 each, we're in Cat 3. Pay me back whenever",genuine,personal,llm_reviewed
+dC022,"Hi neighbour, your parcel was delivered to my unit by mistake. I'll leave it at your door tonight.",genuine,personal,llm_reviewed
+dC023,"eh u selling ur old bike? my cousin want, can do $120?",genuine,personal,llm_reviewed
+dC024,"landlord says rent going up $100 from Jan, so each of us pay $33 more. sian",genuine,personal,llm_reviewed
+dC025,"I'm at the hospital with dad, nothing serious, just a check-up. Will update you later",genuine,personal,llm_reviewed
+dC026,"this recipe looks so good, we try this weekend? https://www.youtube.com/watch?v=8vXoI7lUdSk",genuine,personal,llm_reviewed
+dC027,"Found the Airbnb for our Bangkok trip, check if ok: https://www.airbnb.com.sg/rooms/49218837",genuine,personal,llm_reviewed
+dC028,hahaha look at this cat https://www.instagram.com/reel/C4xT9kLp2Qm/,genuine,personal,llm_reviewed
+dC029,"The restaurant is here, near exit B: https://maps.google.com/?q=Lau+Pa+Sat",genuine,personal,llm_reviewed
+dC030,Can you vote for my daughter's art piece? https://www.straitstimes.com/kids-art-contest-2026,genuine,personal,llm_reviewed
+dC031,"Sale on this air fryer, $79 only: https://shopee.sg/product/12345678/987654321. you were looking for one right?",genuine,personal,llm_reviewed
+dC032,our team photo from the run is up: https://drive.google.com/drive/folders/1aBcD3fGhIj,genuine,personal,llm_reviewed
+dC033,"read this, the new CPF changes affect us: https://www.channelnewsasia.com/singapore/cpf-changes-2026",genuine,personal,llm_reviewed
+dC034,Here's the zoom for the family call later: https://us02web.zoom.us/j/81234567890,genuine,personal,llm_reviewed
+dC035,Fill in your availability for the BBQ here pls: https://forms.gle/xYz12abCdEf,genuine,personal,llm_reviewed
+dC036,"this is the course I told you about, got SkillsFuture credit: https://www.myskillsfuture.gov.sg/content/portal/en/training-exchange/course-directory.html",genuine,personal,llm_reviewed
+dC037,Spotify playlist for the road trip 🎶 https://open.spotify.com/playlist/37i9dQZF1DX0XUsuxWHRQd,genuine,personal,llm_reviewed
+dC038,"carousell link for the stroller i mentioned, $60 good condition: https://www.carousell.sg/p/stroller-123456789",genuine,personal,llm_reviewed
+dC039,The hawker centre opening hours here https://www.nea.gov.sg/hawker-centres,genuine,personal,llm_reviewed
+dC040,"pls sign up for the CC event here, got free lunch: https://www.onepa.gov.sg/events",genuine,personal,llm_reviewed
+dC041,"Eh mum, don't reply to that SMS saying your parcel is held and you need to pay $2. It's a scam. SingPost won't ask like that.",genuine,scam_lookalike_genuine,llm_reviewed
+dC042,Guys someone is using my name on WhatsApp asking for money. It's not me!! Please ignore and block that number.,genuine,scam_lookalike_genuine,llm_reviewed
+dC043,"FYI my colleague kena the job scam, lost $8k. If anyone says 'like videos earn money', it's fake",genuine,scam_lookalike_genuine,llm_reviewed
+dC044,"Dad, if anyone calls saying they're from the police and you must transfer money to a safe account, just hang up and call me.",genuine,scam_lookalike_genuine,llm_reviewed
+dC045,"I got this msg: 'Your DBS account is suspended, verify at dbs-secure.top'. Reported to ScamShield already. Don't click if you get it too.",genuine,scam_lookalike_genuine,llm_reviewed
+dC046,"Block the +65 number that says it's from IRAS, my aunt almost paid them. IRAS doesn't call to ask for payment",genuine,scam_lookalike_genuine,llm_reviewed
+dC047,ScamAlert: Beware of fake e-commerce listings selling concert tickets. Check scamalert.sg for the latest scam trends.,genuine,scam_lookalike_genuine,llm_reviewed
+dC048,Reminder from your Residents' Committee: scammers are posing as town council staff to collect 'service fees'. Our staff never collect cash door-to-door.,genuine,scam_lookalike_genuine,llm_reviewed
+dC049,Pastor here. Someone has been impersonating me on WhatsApp asking members to buy gift cards. Please ignore any such requests.,genuine,scam_lookalike_genuine,llm_reviewed
+dC050,"Hi all, the 'free Labubu giveaway' link going round the group chat is phishing. Don't key in your details.",genuine,scam_lookalike_genuine,llm_reviewed
+dC051,"Is this a scam ah? 'Congratulations you won $5000, call 8123 4567 to claim'. I never join any lucky draw",genuine,scam_lookalike_genuine,llm_reviewed
+dC052,News: Police warn of rise in phishing scams involving fake bank SMSes. Over $1.2m lost in October. https://www.police.gov.sg/media-room/news,genuine,scam_lookalike_genuine,llm_reviewed
+dC053,"From school: Parents, please note the school will never ask for payment through personal bank accounts or PayNow to staff numbers.",genuine,scam_lookalike_genuine,llm_reviewed
+dC054,Your Grab account security tip: Grab will never ask for your OTP or password over chat or call.,genuine,scam_lookalike_genuine,llm_reviewed
+dC055,"bro that 'investment mentor' in the telegram group is a scammer, they all fake screenshots. don't put money",genuine,scam_lookalike_genuine,llm_reviewed
+dC056,"Mum, the person on Facebook who wants to buy your sofa and asked you to 'verify on a link' is a scammer. I'll help you sell it.",genuine,scam_lookalike_genuine,llm_reviewed
+dC057,Can you check this for me? Someone said they're from the bank and want me to install an app. I said I'll call the bank myself first.,genuine,scam_lookalike_genuine,llm_reviewed
+dC058,HR announcement: We've received reports of fake job offers using our company name. We never charge fees to applicants.,genuine,scam_lookalike_genuine,llm_reviewed
+dC059,Condo management: There are fake notices asking residents to scan a QR code to pay for parking. Please only pay through the official app.,genuine,scam_lookalike_genuine,llm_reviewed
+dC060,"My Instagram got hacked yesterday, if 'I' message you asking for money or codes, it's not me. Recovered it now.",genuine,scam_lookalike_genuine,llm_reviewed
+dC061,Thank you for applying to the Data Analyst role at GovTech. We will contact shortlisted candidates via email within 4 weeks.,genuine,service_notice,llm_reviewed
+dC062,"Hi Wei Ling, this is Priya from Shopee Talent Acquisition. We'd like to schedule a video interview for the Product Analyst role. Are you free on Thursday?",genuine,service_notice,llm_reviewed
+dC063,"Interview confirmed: 18 Nov, 2:00pm at 1 Raffles Place, Level 24. Please bring your NRIC and certificates. - DBS HR",genuine,service_notice,llm_reviewed
+dC064,Your offer letter for the Software Engineer position has been sent to your email. Please sign and return by 25 Nov. - Grab People Team,genuine,service_notice,llm_reviewed
+dC065,"Hi, we received your application for the part-time retail assistant role at Uniqlo. Please come for an interview on Saturday 10am at our Tampines outlet.",genuine,service_notice,llm_reviewed
+dC066,"Reminder: your onboarding at SATS starts on 1 Dec, 9am. Report to the HR counter at Changi Airport Terminal 2.",genuine,service_notice,llm_reviewed
+dC067,"Payslip for October is available on the HR portal. Net pay of $4,215.60 has been credited to your bank account.",genuine,service_notice,llm_reviewed
+dC068,Your annual leave request for 23-27 Dec has been approved by your manager.,genuine,service_notice,llm_reviewed
+dC069,"Hi all, this month's team lunch is on the company, $25 per person budget. Submit receipts by 30 Nov.",genuine,service_notice,llm_reviewed
+dC070,Your claim for $86.40 (taxi to client site) has been approved and will be paid with your next salary.,genuine,service_notice,llm_reviewed
+dC071,"Hi, I'm Jason from Michael Page. I saw your LinkedIn profile and have a finance role that may suit you. Can I call you tomorrow to share details?",genuine,service_notice,llm_reviewed
+dC072,Your timesheet for the week ending 8 Nov is overdue. Please submit it on Workday by today.,genuine,service_notice,llm_reviewed
+dC073,Congratulations on completing your probation! Your confirmation letter is attached in Workday.,genuine,service_notice,llm_reviewed
+dC074,NS: Your In-Camp Training is scheduled for 3-14 Feb. Check details on the NS Portal at ns.gov.sg.,genuine,service_notice,llm_reviewed
+dC075,"Your tutoring assignment: P5 Maths, Bishan, 2x a week, $45/hr. Reply if keen and I'll pass you the parent's contact. - Tuition agency",genuine,service_notice,llm_reviewed
+dC076,Reminder: Your Anytime Fitness membership fee of $79 will be charged on 1 Dec.,genuine,bill,llm_reviewed
+dC077,"Hi, this is Mdm Lim from the kindergarten. Term 1 fees of $780 are due by 15 Dec. You can pay via GIRO or at the office.",genuine,bill,llm_reviewed
+dC078,Your car servicing at Borneo Motors is due. Book online at borneomotors.com.sg or call us.,genuine,bill,llm_reviewed
+dC079,Swim lessons for Jayden: next term is $240 for 10 lessons. Please PayNow to the swim school UEN by 20 Nov.,genuine,bill,llm_reviewed
+dC080,Reminder from ABC Tuition: November fees of $320 are due this Friday. Thank you!,genuine,bill,llm_reviewed
+dC081,"Your Ah Hock Laundry order is ready, $18.50. Collect anytime before 9pm.",genuine,bill,llm_reviewed
+dC082,"MCST: Quarterly maintenance fees of $1,026.00 are due on 1 Jan. Payment details are in your statement.",genuine,bill,llm_reviewed
+dC083,"Hi, this is your landlord. Rent for December is due on the 1st as usual. Thanks!",genuine,bill,llm_reviewed
+dC084,Your season parking for Dec has been renewed. $110 deducted from your card ending 2201. - Wilson Parking,genuine,bill,llm_reviewed
+dC085,Dental clinic: Your treatment balance of $350 can be paid at your next visit on 22 Nov.,genuine,bill,llm_reviewed
+dC086,Reminder: last day to redeem your CDC vouchers is 31 Dec. Use them at participating hawkers and heartland shops.,genuine,bill,llm_reviewed
+dC087,Your Popular bookstore membership expires on 30 Nov. Renew at any outlet for $12.,genuine,bill,llm_reviewed
+dC088,"Hi Mr Tan, your renovation progress payment of $4,500 is due after the carpentry handover on Monday. - ID firm",genuine,bill,llm_reviewed
+dC089,Your piano exam entry fee of $165 must be paid by 28 Nov. Please pay the music school at the counter.,genuine,bill,llm_reviewed
+dC090,Friendly reminder: your library fine is $1.20. Pay at any NLB kiosk or in the app.,genuine,bill,llm_reviewed
+dC091,"Hi, this is Ah Lim the plumber, I'm downstairs now. Which unit ah?",genuine,everyday,llm_reviewed
+dC092,"Hi, it's the bakery. We ran out of the pandan chiffon you ordered, can we swap for orange or refund the $12? Let us know.",genuine,everyday,llm_reviewed
+dC093,"Hello, the aircon technician will reach your place between 2-4pm today. Please make sure someone is home.",genuine,everyday,llm_reviewed
+dC094,Your haircut appointment with Kenny is tomorrow 11am at Toni&Guy Paragon. See you!,genuine,everyday,llm_reviewed
+dC095,"Hi, your cake order (1kg chocolate, 'Happy 60th Birthday Papa') is ready for collection. Balance $28.",genuine,everyday,llm_reviewed
+dC096,"This is your Grab driver, I'm at the lobby. Silver Honda, plate SKD 4433P.",genuine,everyday,llm_reviewed
+dC097,Your pet grooming for Mochi is done! You can pick her up anytime before 6pm.,genuine,everyday,llm_reviewed
+dC098,"Hi, I'm the mover. We'll reach at 8am tomorrow. Please have the boxes sealed. Total $650 as quoted, pay after the move.",genuine,everyday,llm_reviewed
