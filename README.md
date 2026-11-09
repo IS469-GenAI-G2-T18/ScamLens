@@ -146,12 +146,12 @@ ScamLens requires an OpenAI-compatible LLM endpoint that supports structured too
 *Use this option for local development, rapid prototyping, and quick debugging on your laptop.*
 
 1. **Download the model weights (one-time):**
-```bash
+   ```bash
    ollama pull qwen2.5:7b     # ~4.7 GB download
    ```
 
 2. **Start the local Ollama server:**
-```bash
+   ```bash
    ollama serve
    ```
    *Leave this terminal window open in the background. Open a new terminal to run ScamLens.*
@@ -241,13 +241,20 @@ tail -F vllm-<JOBID>.log               # Wait until "Application startup complet
 ```
 
 ##### Phase B.4: Create SSH Tunnel `[LAPTOP]`
-Open a dedicated terminal on your laptop and forward traffic to the compute node:
+Open a dedicated terminal on your laptop and forward traffic to the compute node. GPU nodes are shared, so the job
+picks a free port on its node instead of a fixed one. Find it in the first line of the log:
 
 ```bash
-# Replace <NODELIST> with the node from squeue (e.g. avenue) and <you>@<origami address> with your credentials
-ssh -N -L 8000:<NODELIST>:8000 <you>@<origami address>
+grep '^Node: ' vllm-<JOBID>.log | tail -n 1     # e.g. "Node: avenue  Model: Qwen/Qwen3-14B  Port: 41234"
 ```
-*Keep this terminal open.* It produces no output while working, maintaining the secure bridge to port 8000.
+
+The log also prints the ready-made tunnel command. Run it on your laptop:
+
+```bash
+# Replace <NODELIST> and <PORT> with the values from that line, and <you>@<origami address> with your credentials
+ssh -N -L 8000:<NODELIST>:<PORT> <you>@<origami address>
+```
+*Keep this terminal open.* It produces no output while working, maintaining the secure bridge to `localhost:8000` on your laptop.
 
 ##### Phase B.5: Update Local `.env` Configuration `[LAPTOP]`
 In your laptop's `.env` file:
@@ -343,7 +350,7 @@ The header always shows the cluster connection, server state and selected model.
 **Reading the evaluation:**
 - Every chart shows its sample size, and rates show 95% Wilson intervals. Overlapping intervals mean a difference may be chance. Repeating a message shows run-to-run variation, but doesn't narrow the interval.
 - The app warns when a test set has under 30 messages (`data/sample_messages.jsonl` has 10) or overlaps the model's training data. Use a larger test set that the model hasn't seen before quoting numbers.
-```bash
+- Unsure counts as not scam for scam metrics (`CONTRACTS.md`). A run that crashed has no verdict, so it is counted separately and left out of the scores.
 - Quick classification tests classification only, and is not available for chat-format data, which has no labels to score. An unreadable reply counts as not scam and is never correct. It scores up to 200 rows.
 - Each comparison shows its tool mode. Live lookups can change between runs, so use replay mode (it needs `mcp/data/lookup_snapshot.json`) for numbers you will compare later.
 - Comparisons are saved in `results/comparisons/` after each message, so a cancelled or interrupted one keeps what finished.
@@ -483,7 +490,8 @@ exit                       # Disconnect from cluster
 | Red dot next to **Model** in the header, or *Could not reach the LLM server* | No model server is running, or `.env` points at the wrong address. | Start the server on the Cluster page, or start Ollama. If you changed `.env`, restart the app. |
 | *Could not reach* the cluster | You're off campus, or the address is wrong. | Turn on the SMU VPN and check the login node address. |
 | *Login refused* | The cluster rejected the username or password. | Check that `ssh <you>@<login node>` works in a terminal with the same details. Avoid many retries in a row, as clusters can lock an account. |
-| *Local port 8000 is busy* | A manual SSH tunnel or another program uses that port. | Stop the manual tunnel, or choose another **Local port** on the Cluster page. |
+| *Local port 8000 is busy* | A manual SSH tunnel or another program uses that port. | Stop the manual tunnel, or choose another **Local port** on the Cluster page. The app remembers the port you choose. |
+| Model stays on *loading*, and **Test tool calling** says *Error code: 401* | The tunnel reaches a different vLLM server, not yours. A server job started before the app chose free ports always used port 8000, which another user on the same node may also use. | Stop and start the server on the Cluster page. New jobs pick a free port and the tunnel follows it. |
 
 ---
 

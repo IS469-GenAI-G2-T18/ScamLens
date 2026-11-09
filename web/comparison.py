@@ -25,6 +25,10 @@ RESULTS_DIR = Path(os.getenv("SCAMLENS_RESULTS_DIR") or ROOT / "results" / "comp
 MIN_TEST_SET = 30
 MAX_CELLS = 8  # the charts have 8 distinct series colors
 RISKS = ("likely_scam", "unsure", "likely_genuine")
+# Settings that change how an investigation goes. A continued comparison must run with the same ones, or its
+# scores would mix two setups. The server address, key and chat options follow the served model instead.
+AGENT_SETTINGS = ("temperature", "seed", "llm_timeout_s", "tool_budget", "max_steps", "retry_steps",
+                  "tool_timeout_s", "use_llm_reviewer", "max_review_rounds")
 
 
 def wilson(rate: float, n: float, z: float = 1.96) -> tuple[float, float] | None:
@@ -288,10 +292,12 @@ def new_comparison_id() -> str:
 
 
 def run_comparison(job: Job, state: AppState, doc: dict, disabled_tools: list[str]) -> dict:
-    """Runs every model, system and repeat. Saved after each message, so a crash or cancel keeps what finished."""
+    """Runs every model, system and repeat that doc["runs"] doesn't have yet, so a cut-off comparison can continue.
+    Saved after each message, so a crash or cancel keeps what finished."""
     config = doc["config"]
-    total = len(doc["messages"]) * len(config["models"]) * len(config["systems"]) * config["repeats"]
-    done = 0
+    total = total_runs(doc)
+    finished = {_run_key(r) for r in doc["runs"]}
+    done = len(finished)
     _save(doc)
     try:
         cell = 0
@@ -318,7 +324,12 @@ def run_comparison(job: Job, state: AppState, doc: dict, disabled_tools: list[st
                         if job.cancel.is_set():
                             raise JobCancelled
 
-                    run_batch(doc["messages"], cfg, tag=f"{doc['id']}-c{cell}-r{repeat}", on_result=on_result)
+                    tag = f"{doc['id']}-c{cell}-r{repeat}"
+                    pending = [m for m in doc["messages"] if (m["id"], model, system, repeat) not in finished]
+                    if not pending:
+                        continue
+                    _forget_traces(cfg, pending, tag)
+                    run_batch(pending, cfg, tag=tag, on_result=on_result)
     except JobCancelled:
         doc["status"] = "cancelled"
         _save(doc)
@@ -332,14 +343,46 @@ def run_comparison(job: Job, state: AppState, doc: dict, disabled_tools: list[st
     return {"id": doc["id"]}
 
 
+def _run_key(run: dict) -> tuple:
+    return run["message_id"], run["model"], run["system"], run["repeat"]
+
+
+def total_runs(doc: dict) -> int:
+    config = doc["config"]
+    return len(doc["messages"]) * len(config["models"]) * len(config["systems"]) * config["repeats"]
+
+
+def _forget_traces(cfg: AgentConfig, messages: list[dict], tag: str) -> None:
+    """A message cut off mid-run left a partial trace. Traces are appended to, so the rerun would add to it."""
+    for m in messages:
+        (Path(cfg.trace_dir) / cfg.trace_group / f"{m['id']}-{tag}.jsonl").unlink(missing_ok=True)
+
+
+def agent_settings(cfg: AgentConfig) -> dict:
+    return cfg.model_dump(include=set(AGENT_SETTINGS))
+
+
+def continue_problems(doc: dict, settings: dict, mode: str) -> list[str]:
+    """Why the rest of a comparison would not run the way its first part did. Empty if it would."""
+    saved = doc["config"].get("agent_settings")
+    if saved is None:
+        return ["it was saved before ScamLens recorded the agent settings, so they can't be checked"]
+    problems = [f"{key} was {saved.get(key)} and is now {settings[key]}"
+                for key in AGENT_SETTINGS if saved.get(key) != settings[key]]
+    if doc["config"]["tool_mode"] != mode:
+        problems.append(f"the tool mode was {doc['config']['tool_mode']} and is now {mode}")
+    return problems
+
+
 def new_document(comparison_id: str, test_set: dict, models: list[str], systems: list[str], repeats: int,
-                 disabled_tools: list[str], mode: str, warnings: list[str], name: str | None = None) -> dict:
+                 disabled_tools: list[str], mode: str, warnings: list[str], name: str | None = None,
+                 settings: dict | None = None) -> dict:
     return {
         "id": comparison_id, "name": (name or "").strip() or None, "status": "running",
         "created": time.strftime("%Y-%m-%d %H:%M:%S"), "error": None,
         "test_set": {"name": test_set["name"], "messages": len(test_set["messages"])},
         "config": {"models": models, "systems": systems, "repeats": repeats, "disabled_tools": disabled_tools,
-                   "tool_mode": mode},
+                   "tool_mode": mode, "agent_settings": settings},
         "warnings": warnings, "messages": test_set["messages"], "runs": [],
     }
 
@@ -363,7 +406,7 @@ def list_comparisons() -> list[dict]:
 def _row(doc: dict) -> dict:
     """What the saved-comparisons table shows. Files saved before names existed have none."""
     return {"id": doc["id"], "name": doc.get("name"), "status": doc["status"], "created": doc["created"],
-            "test_set": doc["test_set"], "config": doc["config"], "runs": len(doc["runs"])}
+            "test_set": doc["test_set"], "config": doc["config"], "runs": len(doc["runs"]), "total": total_runs(doc)}
 
 
 def rename_comparison(comparison_id: str, name: str) -> dict | None:

@@ -98,16 +98,24 @@ def risk_objection_allowed(draft_risk: str, suggested: str | None, evidence: dic
     """May the reviewer send the draft back for its risk level? The reviewer checks support; it may move the risk
     only in a direction the evidence backs. Without that rule it pushed in both directions on gaps alone:
     "not on our list, so a warning sign" for genuine bank alerts, "the sender could not be checked" for scams."""
-    if suggested is None or suggested == draft_risk:
+    if suggested is None:
         return True, "no direction given"
+    if suggested == draft_risk:
+        # "risk_ok": false while suggesting the draft's own level contradicts itself; sending it back only
+        # invites the investigator to guess a different level.
+        return False, "the reviewer suggested the draft's own risk level"
+    signs = hard_warning_signs(evidence)
     if RISK_ORDER[suggested] > RISK_ORDER[draft_risk]:
-        signs = hard_warning_signs(evidence)
         return bool(signs), f"raising the risk needs a verified warning sign ({', '.join(signs) or 'none found'})"
+    if signs:
+        # Scam messages often carry real links and numbers next to the fake one, so official checks elsewhere in
+        # the message do not cancel a look-alike link or sender.
+        return False, f"lowering the risk needs no verified warning sign ({', '.join(signs)})"
     if draft_risk == "likely_scam":
         official, support = official_evidence(evidence), scam_support(evidence)
         return bool(official or not support), ("lowering likely_scam needs a check showing an official sender, link "
                                                "or email, or no evidence for a scam at all")
-    return not hard_warning_signs(evidence), "lowering unsure needs no verified warning sign"
+    return True, "lowering unsure with no verified warning sign"
 
 
 async def review(verdict: Verdict, evidence: dict[str, dict], llm, cfg: AgentConfig, trace: Trace,

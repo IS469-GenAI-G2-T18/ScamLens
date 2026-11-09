@@ -50,9 +50,9 @@ class ModelDelete(BaseModel):
 
 
 @router.get("/defaults")
-def defaults():
+def defaults(state: AppState = Depends(get_state)):
     return {"host": os.getenv("CLUSTER_HOST", ""), "user": os.getenv("CLUSTER_USER", ""),
-            "key_path": "~/.ssh/id_ed25519", "model": DEFAULT_MODEL, "gpus": list(GPUS), "local_port": SERVER_PORT}
+            "key_path": "~/.ssh/id_ed25519", "model": DEFAULT_MODEL, "gpus": list(GPUS), "local_port": state.local_port}
 
 
 @router.post("/login")
@@ -120,7 +120,7 @@ def server_log(state: AppState = Depends(get_state)):
 @router.post("/server/start")
 def start_server(body: ServerStart, state: AppState = Depends(get_state)):
     cluster = state.require_cluster()
-    state.local_port = body.local_port
+    state.set_local_port(body.local_port)
     job_id = cluster.start_server(body.model.strip(), body.adapters, body.hours, body.gpu)
     state.forget_status()
     return {"job_id": job_id}
