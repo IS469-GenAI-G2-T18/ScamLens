@@ -107,6 +107,41 @@ def test_quick_score_runs_stay_apart_from_llm_runs():
     assert [r["name"] for r in c.runs()] == ["v1"]
 
 
+class LocalShellCluster(FakeCluster):
+    """Runs the listing command with this machine's bash, against a folder laid out like the cluster workspace."""
+
+    def run(self, command, timeout=60):
+        if command.startswith("squeue"):
+            return super().run(command, timeout)
+        import subprocess
+        self.commands.append(command)
+        done = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=timeout)
+        return done.returncode, "login banner\n" + done.stdout, done.stderr
+
+
+def test_listing_quick_score_runs_is_one_command_and_skips_files_the_laptop_has(tmp_path):
+    ws = tmp_path / "ws"
+    for folder, files in {"qs_runs/done": {"params.json": '{"lr": 3e-05}'}, "qs_runs/stopped": {"params.json": '{"lr": 1}'},
+                          "qs_runs/known": {"params.json": '{"lr": 2}'}, "qs_runs/has space": {},
+                          "qs_models/done": {"metrics.json": '{"val_f1_after": 0.98}'},
+                          "qs_models/known": {"metrics.json": "{}"}, "qs_models/half": {}}.items():
+        (ws / folder).mkdir(parents=True)
+        for name, text in files.items():
+            (ws / folder / name).write_text(text)
+    c = LocalShellCluster(jobs="1|scamlens-qscore-queued|PENDING|0:00|2:00:00|(None)|(Priority)\n")
+    c.workspace = str(ws)
+    runs = {r["name"]: r for r in c.qs_runs(with_files=True, known={"known"})}
+    assert set(runs) == {"done", "stopped", "known", "queued"}          # "has space" fails the name check
+    assert runs["done"]["state"] == "FINISHED" and runs["done"]["params"] == {"lr": 3e-05}
+    assert runs["done"]["metrics"] == {"val_f1_after": 0.98}
+    assert runs["stopped"]["state"] == "STOPPED" and runs["stopped"]["params"] == {"lr": 1}
+    assert runs["known"]["state"] == "FINISHED" and runs["known"]["params"] is runs["known"]["metrics"] is None
+    assert runs["queued"]["state"] == "PENDING" and "half" not in runs  # a model folder without metrics.json
+    assert len(c.commands) == 2                                         # squeue and one listing, however many runs
+    plain = {r["name"]: r for r in c.qs_runs()}
+    assert plain["done"]["state"] == "FINISHED" and plain["done"]["params"] is None   # no files unless asked
+
+
 def test_base_model_cant_be_deleted_while_a_quick_score_job_trains_on_it():
     c = QsCluster(jobs="1|scamlens-qscore-qs1|RUNNING|1:00|2:00:00|avenue|avenue\n")
     c.read_text = lambda path: json.dumps({"base_model": "google-bert/bert-base-uncased"}) if path.endswith("params.json") else None
@@ -368,6 +403,34 @@ class ConnectedQsCluster(QsCluster):
         pass
 
 
+class ListingCluster(ConnectedQsCluster):
+    """Answers qs_runs() directly and records which runs the laptop said it already has."""
+
+    def __init__(self):
+        super().__init__()
+        self.known_seen = []
+
+    def qs_runs(self, with_files=False, known=()):
+        self.known_seen.append(set(known))
+        files = lambda name, p, m: {"params": None if name in known else p, "metrics": None if name in known else m}
+        return [{"name": "b9", "state": "FINISHED", "job": None, **files("b9", {"lr": 3e-05}, {"val_f1_after": 0.98})},
+                {"name": "b10", "state": "STOPPED", "job": None, **files("b10", {"lr": 1e-06}, None)}]
+
+
+def test_finished_cluster_runs_are_fetched_once_then_read_from_the_laptop(client, tmp_path):
+    client.app_state.cluster = cluster = ListingCluster()
+    first = {r["name"]: r for r in client.get("/api/quick-score/runs").json()["runs"]}
+    assert cluster.known_seen == [set()]
+    folder = tmp_path / "quick_score" / "candidates"
+    assert json.loads((folder / "b9" / "params.json").read_text()) == {"lr": 3e-05}
+    assert not (folder / "b10").exists()            # not finished: its settings could still change on resume
+    second = {r["name"]: r for r in client.get("/api/quick-score/runs").json()["runs"]}
+    assert "b9" in cluster.known_seen[1] and "b10" not in cluster.known_seen[1]
+    for runs in (first, second):                    # the same answer, whether fetched or read from the laptop
+        assert runs["b9"]["params"] == {"lr": 3e-05} and runs["b9"]["metrics"] == {"val_f1_after": 0.98}
+        assert runs["b10"]["params"] == {"lr": 1e-06} and runs["b10"]["state"] == "STOPPED"
+
+
 def test_bert_submit_goes_to_the_cluster(client):
     cluster = ConnectedQsCluster()
     client.app_state.cluster = cluster
@@ -427,12 +490,16 @@ def test_a_stopped_bert_run_can_be_resubmitted_to_resume(client):
     train = check(client, "sg_train.csv", small_csv(TRAIN_CSV, 30))
     body = {"kind": "bert", "name": "b1", "dataset_ids": [train["id"]], "params": {"epochs": 1, "hours": 1}}
     assert client.post("/api/quick-score/submit", json=body).status_code == 200
+    first = quick_score_runs.store().meta("b1")["created"]
+    assert abs(first - time.time()) < 60   # the submit time, which the runs list sorts by
     # The job stopped without a model. Same name, files and settings, more hours: submitted again.
     params = cluster.uploads["/home/me/scratch/scamlens/qs_runs/b1/params.json"]
     cluster.read_text = lambda path: params.decode() if path.endswith("b1/params.json") else None
+    time.sleep(0.01)
     again = client.post("/api/quick-score/submit", json={**body, "params": {"epochs": 1, "hours": 4}})
     assert again.status_code == 200, again.text
     assert sum("sbatch" in cmd for cmd in cluster.commands) == 2
+    assert quick_score_runs.store().meta("b1")["created"] == first   # a resumed run keeps its first submit time
     # Different settings would mix two runs' checkpoints, so the cluster refuses.
     changed = client.post("/api/quick-score/submit", json={**body, "params": {"epochs": 2}})
     assert changed.status_code == 400 and "different settings" in changed.json()["detail"]
@@ -473,6 +540,19 @@ def test_every_run_is_also_compared_with_the_fixed_baseline(client, tmp_path):
     result = client.get("/api/quick-score/runs/new/eval").json()
     assert [m["role"] for m in result["models"]] == ["candidate", "live", "baseline"]
     assert result["models"][2]["label"] == "Original repo model (baseline)"
+
+
+def test_runs_are_listed_newest_first(client, tmp_path):
+    candidates = tmp_path / "quick_score" / "candidates"
+    for name, created in (("google-bert-v2", 200.0), ("google-bert-v10", 300.0), ("google-bert-v9", 250.0)):
+        (candidates / name).mkdir(parents=True)
+        (candidates / name / "meta.json").write_text(json.dumps({"kind": "bert", "status": "ready", "created": created}))
+    (candidates / "older").mkdir()   # from before meta.json recorded a time: the folder's own time is used
+    (candidates / "older" / "meta.json").write_text(json.dumps({"kind": "bert", "status": "ready"}))
+    runs = client.get("/api/quick-score/runs").json()["runs"]
+    # "older" was made just now, so it is newest; then by created, not by name (v10 after v9 alphabetically)
+    assert [r["name"] for r in runs] == ["older", "google-bert-v10", "google-bert-v9", "google-bert-v2"]
+    assert runs[1]["created"] == 300.0 and runs[0]["created"] > 300.0
 
 
 def test_deleting_a_tfidf_run_removes_it_but_never_the_live_one(client, tmp_path):

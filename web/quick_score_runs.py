@@ -39,6 +39,14 @@ def write_json(path: Path, data) -> None:
     temporary.replace(path)
 
 
+def _folder_created(folder: Path) -> float:
+    """When a run's folder was made, for runs from before meta.json recorded it. The folder is made on submit and
+    removed when a run is deleted or trained again, so this is the submit time. macOS and Windows keep a creation
+    time; elsewhere the last change is the closest there is."""
+    info = folder.stat()
+    return getattr(info, "st_birthtime", None) or info.st_ctime
+
+
 def read_json(path: Path) -> dict | None:
     try:
         return json.loads(path.read_text())
@@ -100,9 +108,27 @@ class ModelStore:
         if self.candidates.is_dir():
             for folder in sorted(self.candidates.iterdir()):
                 if folder.is_dir() and (meta := read_json(folder / "meta.json")):
-                    out.append({"name": folder.name, **meta, "has_model": self.has_model(folder.name),
-                                "params": read_json(folder / "params.json")})
+                    out.append({"name": folder.name, **meta, "created": meta.get("created") or _folder_created(folder),
+                                "has_model": self.has_model(folder.name), "params": read_json(folder / "params.json")})
         return out
+
+    def cluster_copies(self) -> set[str]:
+        """Runs whose cluster params.json and metrics.json are already in their laptop folder."""
+        if not self.candidates.is_dir():
+            return set()
+        return {f.name for f in self.candidates.iterdir()
+                if (f / "params.json").is_file() and (f / "metrics.json").is_file()}
+
+    def keep_cluster_copy(self, name: str, params: dict | None, metrics: dict | None) -> None:
+        """Save a finished cluster run's settings and summary, so listing runs doesn't fetch them again. They can't
+        change once the model exists: a finished run can't be resubmitted, and deleting it removes this folder."""
+        if not params or metrics is None:
+            return
+        folder = self.candidate(name)
+        folder.mkdir(parents=True, exist_ok=True)
+        for file, data in (("params.json", params), ("metrics.json", metrics)):
+            if not (folder / file).exists():
+                write_json(folder / file, data)
 
     def has_model(self, name: str) -> bool:
         folder = self.candidate(name)

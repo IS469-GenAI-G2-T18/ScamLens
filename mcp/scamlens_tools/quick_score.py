@@ -189,9 +189,11 @@ def _sigmoid(x: float) -> float:
 
 
 def _risk_band(prob: float) -> str:
+    """high >= 0.70 (the reviewer counts it as a warning sign); medium from 0.50, the cutoff the web app scores runs
+    at, so "medium" means "would count as a scam there"; low below that."""
     if prob >= 0.70:
         return "high"
-    if prob >= 0.35:
+    if prob >= 0.50:
         return "medium"
     return "low"
 
