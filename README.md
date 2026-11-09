@@ -241,13 +241,20 @@ tail -F vllm-<JOBID>.log               # Wait until "Application startup complet
 ```
 
 ##### Phase B.4: Create SSH Tunnel `[LAPTOP]`
-Open a dedicated terminal on your laptop and forward traffic to the compute node:
+Open a dedicated terminal on your laptop and forward traffic to the compute node. GPU nodes are shared, so the job
+picks a free port on its node instead of a fixed one. Find it in the first line of the log:
 
 ```bash
-# Replace <NODELIST> with the node from squeue (e.g. avenue) and <you>@<origami address> with your credentials
-ssh -N -L 8000:<NODELIST>:8000 <you>@<origami address>
+grep '^Node: ' vllm-<JOBID>.log | tail -n 1     # e.g. "Node: avenue  Model: Qwen/Qwen3-14B  Port: 41234"
 ```
-*Keep this terminal open.* It produces no output while working, maintaining the secure bridge to port 8000.
+
+The log also prints the ready-made tunnel command. Run it on your laptop:
+
+```bash
+# Replace <NODELIST> and <PORT> with the values from that line, and <you>@<origami address> with your credentials
+ssh -N -L 8000:<NODELIST>:<PORT> <you>@<origami address>
+```
+*Keep this terminal open.* It produces no output while working, maintaining the secure bridge to `localhost:8000` on your laptop.
 
 ##### Phase B.5: Update Local `.env` Configuration `[LAPTOP]`
 In your laptop's `.env` file:
@@ -472,7 +479,8 @@ exit                       # Disconnect from cluster
 | Red dot next to **Model** in the header, or *Could not reach the LLM server* | No model server is running, or `.env` points at the wrong address. | Start the server on the Cluster page, or start Ollama. If you changed `.env`, restart the app. |
 | *Could not reach* the cluster | You're off campus, or the address is wrong. | Turn on the SMU VPN and check the login node address. |
 | *Login refused* | The cluster rejected the username or password. | Check that `ssh <you>@<login node>` works in a terminal with the same details. Avoid many retries in a row, as clusters can lock an account. |
-| *Local port 8000 is busy* | A manual SSH tunnel or another program uses that port. | Stop the manual tunnel, or choose another **Local port** on the Cluster page. |
+| *Local port 8000 is busy* | A manual SSH tunnel or another program uses that port. | Stop the manual tunnel, or choose another **Local port** on the Cluster page. The app remembers the port you choose. |
+| Model stays on *loading*, and **Test tool calling** says *Error code: 401* | The tunnel reaches a different vLLM server, not yours. A server job started before the app chose free ports always used port 8000, which another user on the same node may also use. | Stop and start the server on the Cluster page. New jobs pick a free port and the tunnel follows it. |
 
 ---
 

@@ -24,7 +24,7 @@ SCRIPTS = ("finetune.py", "finetune.sbatch", "serve_llm.sbatch", "setup_finetune
 SERVE_JOB = "scamlens-llm"
 FINETUNE_JOB = "scamlens-finetune"
 QSCORE_JOB = "scamlens-qscore"   # quick_score BERT training, kept apart from the LLM runs
-SERVER_PORT = 8000
+SERVER_PORT = 8000  # the laptop end of the tunnel by default, and the node end for jobs that predate "Port:"
 # The venvs were built with this module loaded, and its python needs the module's libpython3.12.so to start.
 # Keep it the same as the `module load` lines in the .sbatch and setup scripts.
 PYTHON_MODULE = "Python/3.12.8-GCCcore-13.3.0"
@@ -318,15 +318,15 @@ class _ConfirmHostKey(paramiko.MissingHostKeyPolicy):
 
 
 class Tunnel:
-    """Same as `ssh -N -L port:node:8000`, inside the app. Listens on this laptop only."""
+    """Same as `ssh -N -L local_port:node:remote_port`, inside the app. Listens on this laptop only."""
 
-    def __init__(self, transport: paramiko.Transport, node: str, local_port: int):
-        self.node, self.local_port = node, local_port
+    def __init__(self, transport: paramiko.Transport, node: str, local_port: int, remote_port: int = SERVER_PORT):
+        self.node, self.local_port, self.remote_port = node, local_port, remote_port
 
         class Handler(socketserver.BaseRequestHandler):
             def handle(self):
                 try:
-                    channel = transport.open_channel("direct-tcpip", (node, SERVER_PORT), self.request.getpeername())
+                    channel = transport.open_channel("direct-tcpip", (node, remote_port), self.request.getpeername())
                 except (paramiko.SSHException, OSError):
                     return  # the LLM server isn't up yet; the HTTP client just sees a closed connection
                 try:
@@ -830,11 +830,20 @@ class Cluster:
     def serve_log(self, job_id: str, lines: int = 40) -> str:
         return self.tail(self._serve_log_path(job_id), lines)
 
+    def serve_header(self, job: Job) -> tuple[str | None, int | None]:
+        """The base model and node port of this server job, from the "Node: ... Model: ... Port: ..." log line.
+
+        A requeued job appends a new line with a new port, so the last one counts. Both are None until the job
+        has started. The port is None for jobs started before serve_llm.sbatch chose its own; those use 8000.
+        """
+        line = self.run(f"grep -a '^Node: ' {shlex.quote(self._serve_log_path(job.id))} | tail -n 1")[1]
+        model = re.search(r"\bModel: (\S+)", line)
+        port = re.search(r"\bPort: (\d{1,5})\b", line)
+        return (model.group(1) if model else None), (int(port.group(1)) if port else None)
+
     def served_model(self, job: Job) -> str | None:
-        """The base model this server job runs, from the first lines of its log. None until the job has started."""
-        head = self.run(f"head -n 20 {shlex.quote(self._serve_log_path(job.id))}")[1]
-        found = re.search(r"\bModel: (\S+)", head)  # printed by serve_llm.sbatch
-        return found.group(1) if found else None
+        """The base model this server job runs. None until the job has started."""
+        return self.serve_header(job)[0]
 
     def api_key(self) -> str:
         """The key the vLLM job was started with, for this app's requests. Kept in memory only."""
@@ -843,14 +852,14 @@ class Cluster:
             raise ClusterError("~/.vllm_key is missing on the cluster. Run the setup step.")
         return key
 
-    def open_tunnel(self, node: str, local_port: int = SERVER_PORT) -> Tunnel:
-        """Point the tunnel at this node. A requeued job can move, so an older tunnel is replaced."""
+    def open_tunnel(self, node: str, local_port: int = SERVER_PORT, remote_port: int = SERVER_PORT) -> Tunnel:
+        """Point the tunnel at this node and port. A requeued job can move, so an older tunnel is replaced."""
         if self.tunnel:
-            if self.tunnel.node == node and self.tunnel.local_port == local_port:
+            if (self.tunnel.node, self.tunnel.local_port, self.tunnel.remote_port) == (node, local_port, remote_port):
                 return self.tunnel
             self.tunnel.close()
             self.tunnel = None
-        self.tunnel = Tunnel(self._transport, node, local_port)
+        self.tunnel = Tunnel(self._transport, node, local_port, remote_port)
         return self.tunnel
 
 
