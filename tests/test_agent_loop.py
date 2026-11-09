@@ -308,8 +308,9 @@ def test_reviewer_can_raise_the_risk_with_a_warning_sign(tmp_path):
     assert r.verdict.risk == "likely_scam" and r.review_rounds == 1 and r.review_approved is True
 
 
-def test_two_rejected_risk_levels_end_as_unsure(tmp_path):
-    # Official sender and a look-alike link: the reviewer may push either way, and rejects both drafts.
+def test_official_checks_do_not_cancel_a_look_alike_link(tmp_path):
+    # Official sender and a look-alike link: the reviewer may raise the risk for the look-alike, but its push to
+    # lower the scam draft again because of the official sender is ignored.
     llm = ScriptedLLM([
         calls(("check_sender", {"sender": "DBS", "channel": "sms", "claimed_org": "DBS"}),
               ("check_link", {"url": "dbs-secure.co"})),
@@ -319,5 +320,47 @@ def test_two_rejected_risk_levels_end_as_unsure(tmp_path):
         _review(False, "unsure", "ignores the official sender in T1"),
     ])
     r = run_scamlens(DBS_SMS, cfg(tmp_path), llm=llm)
+    assert r.verdict.risk == "likely_scam" and r.review_approved is True and r.review_rounds == 1
+    assert any(e["type"] == "review_risk_ignored" for e in load_trace(r.trace_path))
+
+
+def test_two_rejected_risk_levels_end_as_unsure(tmp_path):
+    # The reviewer rejects both drafts' risk levels without saying which level it wants.
+    llm = ScriptedLLM([
+        calls(("check_sender", {"sender": "DBS", "channel": "sms", "claimed_org": "DBS"}),
+              ("check_link", {"url": "dbs-secure.co"})),
+        submit("likely_genuine", findings=[{"claim": "Official sender", "evidence": ["T1"]}]),
+        _review(False, None, "ignores the look-alike link in T2"),
+        submit("likely_scam", findings=[{"claim": "Look-alike link", "evidence": ["T2"]}]),
+        _review(False, None, "ignores the official sender in T1"),
+    ])
+    r = run_scamlens(DBS_SMS, cfg(tmp_path), llm=llm)
     assert r.verdict.risk == "unsure" and r.review_approved is False
     assert any(e["type"] == "review_fallback" for e in load_trace(r.trace_path))
+
+
+def test_objection_that_suggests_the_drafts_own_level_is_ignored(tmp_path):
+    # Run msg-04dca3b7: "risk_ok": false but "suggested_risk" equal to the draft's level.
+    llm = ScriptedLLM([
+        call("check_link", url="dbs-secure.co"),
+        submit("likely_scam", findings=[{"claim": "Look-alike link", "evidence": ["T1"]}]),
+        _review(False, "likely_scam", "ignores that the other links and numbers are official"),
+    ])
+    r = run_scamlens(DBS_SMS, cfg(tmp_path), llm=llm)
+    assert r.verdict.risk == "likely_scam" and r.review_approved is True and r.review_rounds == 0
+    ignored = [e for e in load_trace(r.trace_path) if e["type"] == "review_risk_ignored"]
+    assert len(ignored) == 1 and ignored[0]["data"]["suggested"] == "likely_scam"
+
+
+def test_redraft_below_a_warning_sign_is_reverted_even_if_approved(tmp_path):
+    llm = ScriptedLLM([
+        call("check_link", url="dbs-secure.co"),
+        submit("likely_scam", findings=[{"claim": "Look-alike link", "evidence": ["T1"]}]),
+        _review(False, None, "the other links are official"),
+        submit("likely_genuine", findings=[{"claim": "Link checked", "evidence": ["T1"]}]),
+        _review(True, "likely_genuine"),
+    ])
+    r = run_scamlens(DBS_SMS, cfg(tmp_path), llm=llm)
+    assert r.verdict.risk == "likely_scam" and r.verdict.findings[0].claim == "Look-alike link"
+    reverted = [e for e in load_trace(r.trace_path) if e["type"] == "review_lowering_reverted"]
+    assert len(reverted) == 1 and reverted[0]["data"]["last"] == "likely_genuine"

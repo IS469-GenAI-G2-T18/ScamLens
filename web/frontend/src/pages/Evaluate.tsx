@@ -491,11 +491,14 @@ function ComparisonView({ doc }: { doc: Comparison }) {
 export default function EvaluatePage({ active, status, models }: { active: boolean; status: Status | null; models: Models | null }) {
   const [runs, setRuns] = useState<Run[]>([]);
   const [tools, setTools] = useState<string[]>([]);
-  const [saved, setSaved] = useState<{ id: string; name: string | null; status: string; created: string; test_set: { name: string; messages: number }; config: { models: string[]; systems: string[] } }[]>([]);
+  const [saved, setSaved] = useState<{ id: string; name: string | null; status: string; created: string; test_set: { name: string; messages: number }; config: { models: string[]; systems: string[] }; runs: number; total: number }[]>([]);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const renameAction = useAction();
   const savedPage = usePage(saved, 10);
-  const [current, setCurrent] = useState<string | null>(null);
+  const [current, setCurrentState] = useState<string | null>(null);
+  // Read by the job stream's callbacks, which would otherwise see a stale `current`.
+  const currentRef = useRef<string | null>(null);
+  const setCurrent = (id: string | null) => { currentRef.current = id; setCurrentState(id); };
   const [doc, setDoc] = useState<Comparison | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number; model: string; system: string; message_id: string } | null>(null);
@@ -507,7 +510,10 @@ export default function EvaluatePage({ active, status, models }: { active: boole
 
   usePoll(() => { get<Run[]>("/api/finetune/runs").then(setRuns).catch(() => {}); }, 30000, active && connected);
   const loadSaved = () => get<typeof saved>("/api/evaluate/comparisons").then(setSaved).catch(() => {});
-  const loadDoc = (id: string) => get<Comparison>(`/api/evaluate/comparisons/${id}`).then(setDoc).catch(() => {});
+  // Drop the answer if the person has opened something else meanwhile, so a running
+  // comparison's refreshes never replace the saved or combined view they are reading.
+  const loadDoc = (id: string) => get<Comparison>(`/api/evaluate/comparisons/${id}`)
+    .then((d) => { if (currentRef.current === id) setDoc(d); }).catch(() => {});
   const saveName = () => renameAction.run(async () => {
     if (!renaming) return;
     await post(`/api/evaluate/comparisons/${renaming.id}`, { name: renaming.name }, "PATCH");
@@ -525,7 +531,7 @@ export default function EvaluatePage({ active, status, models }: { active: boole
       if (ev.type === "progress") {
         setProgress(ev.data);
         // Charts fill in as results arrive, without rereading the file for every message.
-        if (Date.now() - lastLoad.current > 3000) {
+        if (currentRef.current === id && Date.now() - lastLoad.current > 3000) {
           lastLoad.current = Date.now();
           loadDoc(id);
         }
@@ -563,6 +569,13 @@ export default function EvaluatePage({ active, status, models }: { active: boole
 
   const ready = useMemo(() => doc && doc.id === current && Object.values(doc.cells).some((c) => c.runs > 0), [doc, current]);
   const cancel = () => run(async () => { if (jobId) await post(`/api/jobs/${jobId}/cancel`); });
+  // Runs only what the saved comparison is missing, into the same comparison.
+  const resumeAction = useAction();
+  const resume = (id: string) => resumeAction.run(async () => {
+    const job = await post<{ id: string }>(`/api/evaluate/comparisons/${id}/continue`);
+    follow(job.id);
+    loadSaved();
+  });
 
   return (
     <div className="stack">
@@ -596,6 +609,7 @@ export default function EvaluatePage({ active, status, models }: { active: boole
             </div>
           </div>
           <ErrorNote error={renameAction.error} />
+          <ErrorNote error={resumeAction.error} />
           <div className="table-wrap">
             <table className="data">
               <thead><tr><th aria-label="Pick" /><th>Name</th><th>When</th><th>Test set</th><th>Models</th><th>Systems</th><th>Status</th></tr></thead>
@@ -630,7 +644,16 @@ export default function EvaluatePage({ active, status, models }: { active: boole
                     <td>{s.test_set.name} ({s.test_set.messages})</td>
                     <td className="mono">{s.config.models.join(", ")}</td>
                     <td>{s.config.systems.join(", ")}</td>
-                    <td>{s.status}</td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <div className="row">
+                        <span>{s.status}{s.runs < s.total && s.status !== "running" ? ` (${s.runs} of ${s.total})` : ""}</span>
+                        {s.runs < s.total && s.status !== "running" && (
+                          <button className="btn small" disabled={!!jobId || resumeAction.busy}
+                            title={jobId ? "Wait for the running comparison to finish" : `Run the ${s.total - s.runs} runs it is missing`}
+                            onClick={() => resume(s.id)}>Continue</button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
