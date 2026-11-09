@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agent import run_batch, run_scamlens
+from agent.config import AgentConfig
 from cluster.client import FinetuneParams, UnknownHostKey
 from tests.fake_llm import ScriptedLLM, call, submit, text
 from tests.test_cluster import QWEN, CacheCluster, FakeCluster
@@ -486,6 +487,69 @@ def test_comparison_can_be_cancelled_and_keeps_what_finished(client, monkeypatch
     assert end["status"] == "cancelled"
     doc = client.get(f"/api/evaluate/comparisons/{job_id}").json()
     assert doc["status"] == "cancelled" and len(doc["runs"]) == 1
+
+
+def _cancelled_after_one(client, monkeypatch, tmp_path, state, job_id="20260101-000000-abc123"):
+    real = _scripted_batch(tmp_path)
+
+    def cancel_after_first(messages, cfg, tag, on_result):
+        def wrapped(i, m, r):
+            state.jobs[job_id].cancel.set()
+            on_result(i, m, r)
+        return real(messages, cfg, tag, wrapped)
+
+    monkeypatch.setattr(comparison, "run_batch", cancel_after_first)
+    monkeypatch.setattr(comparison, "new_comparison_id", lambda: job_id)
+    sample = client.get("/api/evaluate/test-sets/sample").json()
+    client.post("/api/evaluate/comparisons", json={"test_set_id": sample["id"], "models": ["m1"], "systems": ["S3", "S4"]})
+    events_of(client, job_id)
+    monkeypatch.setattr(comparison, "run_batch", _scripted_batch(tmp_path))
+    return job_id
+
+
+def test_cancelled_comparison_continues_with_only_the_missing_runs(client, monkeypatch, tmp_path, state):
+    job_id = _cancelled_after_one(client, monkeypatch, tmp_path, state)
+    row = client.get("/api/evaluate/comparisons").json()[0]
+    assert row["status"] == "cancelled" and row["runs"] == 1 and row["total"] == 20
+
+    seen = []
+    real = comparison.run_batch
+    monkeypatch.setattr(comparison, "run_batch", lambda messages, *a, **k: seen.append(len(messages)) or real(messages, *a, **k))
+    job = client.post(f"/api/evaluate/comparisons/{job_id}/continue").json()
+    assert job["id"] == job_id
+    progress = [e["data"] for e in events_of(client, job_id) if e["type"] == "progress"]
+    assert seen == [9, 10] and progress[0]["done"] == 2 and progress[-1]["done"] == progress[-1]["total"] == 20
+
+    doc = client.get(f"/api/evaluate/comparisons/{job_id}").json()
+    keys = [(r["message_id"], r["system"]) for r in doc["runs"]]
+    assert doc["status"] == "done" and len(keys) == len(set(keys)) == 20
+    assert client.post(f"/api/evaluate/comparisons/{job_id}/continue").status_code == 400  # nothing left
+
+
+def test_continue_is_refused_when_the_agent_settings_changed(client, monkeypatch, tmp_path, state):
+    job_id = _cancelled_after_one(client, monkeypatch, tmp_path, state)
+    doc = comparison.load_comparison(job_id)
+    assert doc["config"]["agent_settings"] == comparison.agent_settings(state.config())
+    doc["config"]["agent_settings"]["tool_budget"] += 4
+    comparison._save(doc)
+    refused = client.post(f"/api/evaluate/comparisons/{job_id}/continue")
+    assert refused.status_code == 409 and "tool_budget was" in refused.json()["detail"]
+    assert len(comparison.load_comparison(job_id)["runs"]) == 1
+
+    del doc["config"]["agent_settings"]  # saved before settings were recorded
+    comparison._save(doc)
+    refused = client.post(f"/api/evaluate/comparisons/{job_id}/continue")
+    assert refused.status_code == 409 and "can't be checked" in refused.json()["detail"]
+    assert client.post("/api/evaluate/comparisons/20260101-000009-ffffff/continue").status_code == 404
+
+
+def test_continue_drops_the_partial_trace_of_the_message_that_was_cut_off(tmp_path):
+    cfg = AgentConfig(trace_dir=str(tmp_path), trace_group="compare/x")
+    partial = tmp_path / "compare" / "x" / "m1-x-c1-r1.jsonl"
+    partial.parent.mkdir(parents=True)
+    partial.write_text('{"type": "start"}\n')
+    comparison._forget_traces(cfg, [{"id": "m1"}, {"id": "m2"}], "x-c1-r1")
+    assert not partial.exists()
 
 
 def test_comparison_cut_off_by_a_restart_says_so(client):

@@ -16,7 +16,7 @@ from .config import AgentConfig
 from .guardrails import prepare
 from .investigator import Investigator
 from .llm import LLM
-from .reviewer import drop_unsupported, review
+from .reviewer import RISK_ORDER, drop_unsupported, hard_warning_signs, review
 from .schemas import RunResult, Verdict
 from .tools_client import ToolClient
 from .tracing import Trace
@@ -78,6 +78,7 @@ class ScamLens:
 
         rounds, approved = 0, None
         if cfg.use_reviewer:
+            first_verdict = verdict
             first_risk = verdict.risk
             while True:
                 result = await review(verdict, inv.evidence, self.llm, cfg, trace, message=prepared.text_for_llm)
@@ -88,6 +89,13 @@ class ScamLens:
                 rounds += 1
                 inv.add_feedback(result["issues"])
                 verdict = await inv.run(max_steps=cfg.retry_steps)
+            signs = hard_warning_signs(inv.evidence)
+            if RISK_ORDER[verdict.risk] < RISK_ORDER[first_risk] and signs:
+                # A redraft may not talk its way below a verified warning sign (a look-alike link, say) just
+                # because other links or numbers in the message are official. Keep the first draft instead,
+                # whether or not the reviewer approved the lower level.
+                trace.log("review_lowering_reverted", first=first_risk, last=verdict.risk, warning_signs=signs)
+                verdict = first_verdict
             if not approved:
                 verdict = drop_unsupported(verdict, inv.evidence)
                 if result["risk_objection"] and rounds and verdict.risk != first_risk and verdict.risk != "unsure":

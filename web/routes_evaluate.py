@@ -89,6 +89,17 @@ async def upload_test_set(request: Request, filename: str, state: AppState = Dep
     return _describe(state, state.remember_upload(test_set), test_set, skipped)
 
 
+def _served(state: AppState, models: list[str]) -> list[dict]:
+    """The chosen models as the server lists them. Refused if the server is up but doesn't offer one of them."""
+    served = state.models()
+    known = {m["id"]: m for m in served["models"]}
+    missing = [name for name in dict.fromkeys(models) if name not in known]
+    if served["reachable"] and missing:
+        raise HTTPException(400, f"Not served right now: {', '.join(missing)}. The server offers "
+                                 f"{', '.join(known) or 'no models'}. Serve the model on the Cluster page first.")
+    return [known.get(name, {"id": name, "parent": None}) for name in models]
+
+
 @router.post("/comparisons")
 def start(body: Start, state: AppState = Depends(get_state)):
     if state.running("comparison"):
@@ -98,13 +109,7 @@ def start(body: Start, state: AppState = Depends(get_state)):
     test_set = state.upload(body.test_set_id)
     if "messages" not in test_set:
         raise HTTPException(400, "That upload is not a test set.")
-    served = state.models()
-    known = {m["id"]: m for m in served["models"]}
-    missing = [name for name in dict.fromkeys(body.models) if name not in known]
-    if served["reachable"] and missing:
-        raise HTTPException(400, f"Not served right now: {', '.join(missing)}. The server offers "
-                                 f"{', '.join(known) or 'no models'}. Serve the model on the Cluster page first.")
-    chosen = [known.get(name, {"id": name, "parent": None}) for name in body.models]
+    chosen = _served(state, body.models)
     cfg = state.config()
     mode = tool_mode(cfg)
     warnings = (comparison.test_set_warnings(test_set["messages"], mode)
@@ -112,13 +117,41 @@ def start(body: Start, state: AppState = Depends(get_state)):
     comparison_id = comparison.new_comparison_id()
     doc = comparison.new_document(comparison_id, test_set, list(dict.fromkeys(body.models)),
                                   list(dict.fromkeys(body.systems)), body.repeats,
-                                  body.disabled_tools, mode, warnings, name=body.name)
+                                  body.disabled_tools, mode, warnings, name=body.name,
+                                  settings=comparison.agent_settings(cfg))
 
     def work(job: Job):
         return comparison.run_comparison(job, state, doc, body.disabled_tools)
 
     return state.start_job("comparison", f"{len(body.models)} model(s) on {test_set['name']}", work,
                            job_id=comparison_id).summary()
+
+
+@router.post("/comparisons/{comparison_id}/continue")
+def continue_comparison(comparison_id: str, state: AppState = Depends(get_state)):
+    """Run what a cancelled, failed or cut-off comparison didn't get to, into the same saved comparison."""
+    if not ID_RE.match(comparison_id):
+        raise HTTPException(400, "Not a valid comparison id.")
+    if state.running("comparison"):
+        raise HTTPException(409, "A comparison is already running. Cancel it or wait for it to finish.")
+    doc = comparison.load_comparison(comparison_id)
+    if doc is None:
+        raise HTTPException(404, "No saved comparison with that id.")
+    if len(doc["runs"]) >= comparison.total_runs(doc):
+        raise HTTPException(400, "This comparison already has every run, so there is nothing to continue.")
+    _served(state, doc["config"]["models"])
+    cfg = state.config()
+    if problems := comparison.continue_problems(doc, comparison.agent_settings(cfg), tool_mode(cfg)):
+        raise HTTPException(409, "Can't continue this comparison: " + "; ".join(problems) + ". The new runs "
+                                 "wouldn't be comparable with the finished ones. Change the settings back, or start "
+                                 "a new comparison.")
+    doc["status"], doc["error"] = "running", None
+
+    def work(job: Job):
+        return comparison.run_comparison(job, state, doc, doc["config"]["disabled_tools"])
+
+    title = f"Continue {doc.get('name') or doc['created']} on {doc['test_set']['name']}"
+    return state.start_job("comparison", title, work, job_id=comparison_id).summary()
 
 
 def _interrupted(doc: dict, state: AppState) -> dict:

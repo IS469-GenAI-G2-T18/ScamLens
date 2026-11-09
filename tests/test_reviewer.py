@@ -86,6 +86,18 @@ def test_lowering_a_scam_is_allowed_with_an_official_check_or_nothing_behind_it(
     assert risk_objection_allowed("likely_scam", "unsure", {"T1": GAPS_ONLY["T1"]})[0] is True
 
 
+def test_lowering_is_ignored_while_a_check_shows_a_warning_sign():
+    # Official links next to a look-alike one: the look-alike still decides it.
+    mixed = {"T1": OFFICIAL["T1"], "T2": HARD_SIGN["T1"]}
+    assert risk_objection_allowed("likely_scam", "likely_genuine", mixed)[0] is False
+    assert risk_objection_allowed("likely_scam", "unsure", mixed)[0] is False
+    assert risk_objection_allowed("unsure", "likely_genuine", HARD_SIGN)[0] is False
+
+
+def test_objection_suggesting_the_drafts_own_level_is_ignored():
+    assert risk_objection_allowed("likely_scam", "likely_scam", HARD_SIGN)[0] is False
+
+
 def test_objection_without_a_direction_is_kept():
     assert risk_objection_allowed("likely_genuine", None, GAPS_ONLY)[0] is True
 

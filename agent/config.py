@@ -39,11 +39,11 @@ class AgentConfig(BaseModel):
     chat_template_kwargs: dict = Field(default_factory=lambda: json.loads(os.getenv("LLM_CHAT_TEMPLATE_KWARGS") or "{}"))
 
     # Loop limits
-    tool_budget: int = 6           # max real tool calls per message (submit_verdict is free)
+    tool_budget: int = 10           # max real tool calls per message (submit_verdict is free)
     max_steps: int = 10            # max LLM turns in the first investigation
     retry_steps: int = 4           # extra LLM turns allowed after the reviewer sends it back
     # Live lookups (redirects, domain registration, DNS) can take 15+ s for an unknown domain.
-    tool_timeout_s: float = Field(default_factory=lambda: float(os.getenv("TOOL_TIMEOUT_S", "45")))
+    tool_timeout_s: float = Field(default_factory=lambda: float(os.getenv("TOOL_TIMEOUT_S", "60")))
 
     # Systems and ablations: S1 (Zero-Shot), S2 (Sequential), S3 (Bare Agent), S4 (Full Pipeline)
     system: str = "S4"
