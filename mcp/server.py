@@ -20,7 +20,6 @@ from scamlens_tools import contract
 from scamlens_tools.advisories import search_advisories as _search_advisories
 from scamlens_tools.advisories import warm_up as _warm_up_advisories
 from scamlens_tools.conversation import check_conversation as _check_conversation
-from scamlens_tools.qr_checker import check_qr as _check_qr
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -83,19 +82,6 @@ def check_email_headers(headers: str) -> dict:
     replies would go to a different domain than the sender's.
     """
     return _safe("check_email_headers", contract.email_headers, headers)
-
-
-@mcp.tool()
-def check_qr(image: str) -> dict:
-    """Read QR codes in an image (a file path or base64 image) and check what they point to.
-
-    Use when the user provides a screenshot, poster or letter with a QR code. Links inside are
-    checked like check_link. Singapore payment codes (SGQR/PayNow) are unpacked to show the
-    merchant name and the PayNow number or UEN the money would go to.
-    """
-    def run(img):
-        return {"ok": True, **_check_qr(img)}
-    return _safe("check_qr", run, image)
 
 
 @mcp.tool()

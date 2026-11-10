@@ -216,9 +216,6 @@ def test_infer_expected_tools():
     msg3 = {"text": "Urgent alert", "channel": "email", "headers": "From: test@dbs.com"}
     assert "check_email_headers" in infer_expected_tools(msg3)
 
-    msg4 = {"text": "Please scan QR code to pay fee"}
-    assert "check_qr" in infer_expected_tools(msg4)
-
 
 def test_mcp_schema_validation():
     ok, err = validate_mcp_arguments("check_link", {"url": "https://example.com"})

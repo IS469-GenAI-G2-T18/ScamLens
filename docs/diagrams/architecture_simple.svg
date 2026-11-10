@@ -27,7 +27,6 @@
 <path d="M880 281V392Q880 400 888 400H999" fill="none" stroke="#64748b" stroke-width="1.6" marker-start="url(#as)" marker-end="url(#ae)"/>
 <path d="M1140 281V359" fill="none" stroke="#64748b" stroke-width="1.6" marker-start="url(#as)" marker-end="url(#ae)"/>
 <path d="M334 612H217" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#ae)"/>
-<path d="M334 684H217" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#ae)"/>
 <rect x="32" y="184" width="184" height="96" rx="8" fill="#2563eb" filter="url(#shadow)"/>
 <path d="M36 184H208a8 8 0 0 1 8 8V272a8 8 0 0 1 -8 8H36Z" fill="#ffffff"/>
 <path d="M36 184.5H208a7.5 7.5 0 0 1 7.5 7.5V272a7.5 7.5 0 0 1 -7.5 7.5H36" fill="none" stroke="#cbd5e1" stroke-width="1"/>
@@ -83,13 +82,8 @@
 <rect x="334" y="654" width="206" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
 <path d="M338 654H532a8 8 0 0 1 8 8V706a8 8 0 0 1 -8 8H338Z" fill="#ffffff"/>
 <path d="M338 654.5H532a7.5 7.5 0 0 1 7.5 7.5V706a7.5 7.5 0 0 1 -7.5 7.5H338" fill="none" stroke="#cbd5e1" stroke-width="1"/>
-<text x="350" y="679" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="13" font-weight="600" fill="#0f172a" text-anchor="start" >check_qr</text>
-<text x="350" y="698" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >where does the QR / PayNow go?</text>
-<rect x="552" y="654" width="206" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
-<path d="M556 654H750a8 8 0 0 1 8 8V706a8 8 0 0 1 -8 8H556Z" fill="#ffffff"/>
-<path d="M556 654.5H750a7.5 7.5 0 0 1 7.5 7.5V706a7.5 7.5 0 0 1 -7.5 7.5H556" fill="none" stroke="#cbd5e1" stroke-width="1"/>
-<text x="568" y="679" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="13" font-weight="600" fill="#0f172a" text-anchor="start" >check_email_headers</text>
-<text x="568" y="698" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >email really from them?</text>
+<text x="350" y="679" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="13" font-weight="600" fill="#0f172a" text-anchor="start" >check_email_headers</text>
+<text x="350" y="698" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >email really from them?</text>
 <rect x="792" y="548" width="234" height="180" rx="10" fill="#eef2f6" stroke="#dde3ea"/>
 <text x="806" y="571" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#64748b" text-anchor="start" letter-spacing="1.2">READ THE WORDING</text>
 <rect x="806" y="582" width="206" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>

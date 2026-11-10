@@ -6,14 +6,9 @@ from pathlib import Path
 import httpx
 import pytest
 
-import base64
-
-import cv2
-
 from scamlens_tools import link_checker, lookups, site_setup
 from scamlens_tools.email_checker import check_email
 from scamlens_tools.link_checker import check_links, extract_urls
-from scamlens_tools.qr_checker import check_qr, parse_payment
 from scamlens_tools.sender_checker import check_sender
 
 FIXTURE = Path(__file__).parent / "fixtures" / "snapshot.json"
@@ -154,47 +149,6 @@ def test_blocklist_modes_for_the_comparison_experiment(monkeypatch):
 
 def test_quiet_old_site_is_low():
     assert check_links("https://quiet-old-shop.com")["links"][0]["risk"] == "low"
-
-
-# ---- QR checker ---------------------------------------------------------------
-
-def _tlv(tag, value):
-    return f"{tag}{len(value):02d}{value}"
-
-
-def _qr_png(text, tmp_path):
-    img = cv2.QRCodeEncoder.create().encode(text)
-    img = cv2.copyMakeBorder(cv2.resize(img, None, fx=8, fy=8, interpolation=cv2.INTER_NEAREST),
-                             40, 40, 40, 40, cv2.BORDER_CONSTANT, value=255)
-    path = tmp_path / "qr.png"
-    cv2.imwrite(str(path), img)
-    return path
-
-
-def test_qr_with_scam_link(tmp_path):
-    result = check_qr(str(_qr_png("http://bit.ly/dbs-sg-verify", tmp_path)))
-    assert result["codes_found"] == 1
-    assert result["codes"][0]["type"] == "link"
-    assert result["overall_risk"] == "high"
-
-
-def test_qr_accepts_base64(tmp_path):
-    data = base64.b64encode(_qr_png("https://www.dbs.com.sg", tmp_path).read_bytes()).decode()
-    assert check_qr(data)["overall_risk"] == "low"
-
-
-def test_paynow_qr_shows_who_gets_paid(tmp_path):
-    paynow = _tlv("00", "SG.PAYNOW") + _tlv("01", "2") + _tlv("02", "201234567A") + _tlv("03", "1")
-    payload = _tlv("00", "01") + _tlv("01", "12") + _tlv("26", paynow) + _tlv("52", "0000") + \
-        _tlv("53", "702") + _tlv("58", "SG") + _tlv("59", "QUICK REFUND PTE LTD") + _tlv("60", "Singapore")
-    assert parse_payment(payload)["paynow_to"] == "201234567A"
-    code = check_qr(str(_qr_png(payload, tmp_path)))["codes"][0]
-    assert code["type"] == "payment"
-    assert code["payment"]["merchant_name"] == "QUICK REFUND PTE LTD"
-
-
-def test_unreadable_image():
-    assert check_qr("not an image")["risk"] == "unknown"
 
 
 # ---- sender checker -----------------------------------------------------------

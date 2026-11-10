@@ -92,15 +92,6 @@ def summarise(name: str, r: dict) -> tuple[str, list[str], str | None]:
             lines.append(f"First asks for {ask['meaning'].removeprefix('asks for ')} at line {ask['first_seen_line']}: "
                          f"“{ask['quote']}”")
         return f"Conversation ({r.get('lines_read')} lines read)", lines, r.get("risk")
-    if name == "check_qr":
-        lines = [r["error"].capitalize()] if r.get("error") else []
-        for c in r.get("codes") or []:
-            pay = c.get("payment") or {}
-            target = pay.get("merchant_name") or pay.get("paynow_to") or c.get("content", "")[:80]
-            lines.append(f"{c.get('type', 'code')}: {target}")
-            lines += c.get("flags") or []
-            lines += (c.get("link_check") or {}).get("flags") or []
-        return f"{r.get('codes_found', 0)} QR code(s) found", lines, r.get("overall_risk") or r.get("risk")
     return name, flags, r.get("risk")
 
 

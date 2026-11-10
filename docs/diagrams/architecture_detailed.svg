@@ -67,7 +67,6 @@
 <path d="M1281 390H1363" fill="none" stroke="#64748b" stroke-width="1.6" marker-start="url(#as)" marker-end="url(#ae)"/>
 <path d="M376 512H313" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#ae)"/>
 <path d="M1180 708V739" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#ae)"/>
-<path d="M990 708V724H1100V739" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#ae)"/>
 <path d="M1244 770H1339" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#ae)"/>
 <path d="M560 800V915" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#ae)"/>
 <path d="M700 832V915" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#ae)"/>
@@ -146,26 +145,21 @@
 <text x="74" y="479" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#0f172a" text-anchor="start" >Metrics</text>
 <text x="74" y="500" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#475569" text-anchor="start" >classification, grounding,</text>
 <text x="74" y="516" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#475569" text-anchor="start" >trajectory, robustness, RAG</text>
-<rect x="376" y="648" width="208" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
-<path d="M380 648H576a8 8 0 0 1 8 8V700a8 8 0 0 1 -8 8H380Z" fill="#ffffff"/>
-<path d="M380 648.5H576a7.5 7.5 0 0 1 7.5 7.5V700a7.5 7.5 0 0 1 -7.5 7.5H380" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="376" y="648" width="281" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
+<path d="M380 648H649a8 8 0 0 1 8 8V700a8 8 0 0 1 -8 8H380Z" fill="#ffffff"/>
+<path d="M380 648.5H649a7.5 7.5 0 0 1 7.5 7.5V700a7.5 7.5 0 0 1 -7.5 7.5H380" fill="none" stroke="#cbd5e1" stroke-width="1"/>
 <text x="392" y="673" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="start" >check_sender</text>
 <text x="392" y="692" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >official sender ID or number?</text>
-<rect x="596" y="648" width="208" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
-<path d="M600 648H796a8 8 0 0 1 8 8V700a8 8 0 0 1 -8 8H600Z" fill="#ffffff"/>
-<path d="M600 648.5H796a7.5 7.5 0 0 1 7.5 7.5V700a7.5 7.5 0 0 1 -7.5 7.5H600" fill="none" stroke="#cbd5e1" stroke-width="1"/>
-<text x="612" y="673" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="start" >check_email_headers</text>
-<text x="612" y="692" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >SPF, DKIM, DMARC, Reply-To</text>
-<rect x="816" y="648" width="208" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
-<path d="M820 648H1016a8 8 0 0 1 8 8V700a8 8 0 0 1 -8 8H820Z" fill="#ffffff"/>
-<path d="M820 648.5H1016a7.5 7.5 0 0 1 7.5 7.5V700a7.5 7.5 0 0 1 -7.5 7.5H820" fill="none" stroke="#cbd5e1" stroke-width="1"/>
-<text x="832" y="673" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="start" >check_qr</text>
-<text x="832" y="692" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >decode QR, SGQR / PayNow</text>
-<rect x="1036" y="648" width="208" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
-<path d="M1040 648H1236a8 8 0 0 1 8 8V700a8 8 0 0 1 -8 8H1040Z" fill="#ffffff"/>
-<path d="M1040 648.5H1236a7.5 7.5 0 0 1 7.5 7.5V700a7.5 7.5 0 0 1 -7.5 7.5H1040" fill="none" stroke="#cbd5e1" stroke-width="1"/>
-<text x="1052" y="673" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="start" >check_link</text>
-<text x="1052" y="692" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >look-alikes, age, redirects</text>
+<rect x="669" y="648" width="282" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
+<path d="M673 648H943a8 8 0 0 1 8 8V700a8 8 0 0 1 -8 8H673Z" fill="#ffffff"/>
+<path d="M673 648.5H943a7.5 7.5 0 0 1 7.5 7.5V700a7.5 7.5 0 0 1 -7.5 7.5H673" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<text x="685" y="673" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="start" >check_email_headers</text>
+<text x="685" y="692" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >SPF, DKIM, DMARC, Reply-To</text>
+<rect x="963" y="648" width="281" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
+<path d="M967 648H1236a8 8 0 0 1 8 8V700a8 8 0 0 1 -8 8H967Z" fill="#ffffff"/>
+<path d="M967 648.5H1236a7.5 7.5 0 0 1 7.5 7.5V700a7.5 7.5 0 0 1 -7.5 7.5H967" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<text x="979" y="673" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="start" >check_link</text>
+<text x="979" y="692" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >look-alikes, age, redirects</text>
 <rect x="376" y="740" width="208" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
 <path d="M380 740H576a8 8 0 0 1 8 8V792a8 8 0 0 1 -8 8H380Z" fill="#ffffff"/>
 <path d="M380 740.5H576a7.5 7.5 0 0 1 7.5 7.5V792a7.5 7.5 0 0 1 -7.5 7.5H380" fill="none" stroke="#cbd5e1" stroke-width="1"/>

@@ -25,7 +25,6 @@ graph TD
     T1["check_link"]
     T2["check_sender"]
     T3["check_email_headers"]
-    T4["check_qr"]
     T5["check_conversation"]
     T6["search_advisories<br/>hybrid: MiniLM + TF-IDF"]
     T7["quick_score<br/>fine-tuned BERT"]
@@ -68,7 +67,7 @@ graph TD
   TC <-->|MCP over stdio| MCP
   TR -.->|traces| EVAL
 
-  T1 & T4 --> LK
+  T1 --> LK
   T1 & T2 & T3 --> REF
   T6 --> ADV
   T7 --> QSM

@@ -41,10 +41,6 @@ KNOWN_TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
         "required": ["text"],
         "types": {"text": str},
     },
-    "check_qr": {
-        "required": ["image_path"],  # or data
-        "types": {"image_path": str, "data": str},
-    },
     "check_conversation": {
         "required": ["messages"],
         "types": {"messages": list},
@@ -79,14 +75,6 @@ def infer_expected_tools(message: dict[str, Any]) -> set[str]:
     )
     if has_url:
         expected.add("check_link")
-
-    # QR Code artifacts
-    has_qr = any(
-        kw in text.lower() or kw in str(message.get("media", "")).lower()
-        for kw in ("qr code", "scan qr", ".png", ".jpg", "qrcode", "check_qr")
-    )
-    if has_qr:
-        expected.add("check_qr")
 
     # Sender / Phone / Email address
     has_sender = bool(sender) and str(sender).lower() not in ("mum", "dad")
@@ -497,8 +485,6 @@ def validate_mcp_arguments(tool_name: str, args: Any) -> tuple[bool, str | None]
 
     for req in schema.get("required", []):
         if req not in parsed_args:
-            if tool_name == "check_qr" and ("image_path" in parsed_args or "data" in parsed_args):
-                continue
             return False, f"Missing required parameter '{req}' for tool '{tool_name}'."
 
     types = schema.get("types", {})
