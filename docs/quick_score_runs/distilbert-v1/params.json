@@ -1,0 +1,17 @@
+{
+  "base_model": "distilbert/distilbert-base-uncased",
+  "epochs": 3,
+  "lr": 2e-05,
+  "batch_size": 16,
+  "max_length": 128,
+  "warmup_ratio": 0.1,
+  "weight_decay": 0.01,
+  "scheduler": "linear",
+  "class_weights": "balanced",
+  "val_ratio": 0.1,
+  "seed": 42,
+  "gpu": "a40",
+  "hours": 10,
+  "dataset_sha256": "c7ee14ad903570865923493246450518c7027781be93ed94211d714b80b35491",
+  "test_sha256": "7ffae3e4dad2531b825b5e9ab44278eb3a9e5d09a3e6b4c140ea32bf21e8be23"
+}

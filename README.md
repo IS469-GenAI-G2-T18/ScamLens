@@ -25,6 +25,7 @@ For integration contracts and inter-member schemas, see [CONTRACTS.md](CONTRACTS
       - [By Hand (Phases B.1 to B.5)](#by-hand-phases-b1-to-b5)
     - [Verification: Test LLM Connectivity & Tool Calling](#verification-test-llm-connectivity--tool-calling)
   - [Tool Server: Mock or Real](#tool-server-mock-or-real)
+    - [Getting the quick_score Models](#getting-the-quick_score-models)
   - [Web App](#web-app)
   - [Command-Line Tools](#command-line-tools)
   - [Stopping and Cleanup](#stopping-and-cleanup)
@@ -52,6 +53,8 @@ python3 -m venv .venv
 cp .env.example .env
 ```
 On Windows, use `.venv\Scripts\python` wherever this README says `.venv/bin/python`, and `copy` instead of `cp`. Always run Python commands this way rather than activating the venv ([why](#running-commands)).
+
+The fine-tuned `quick_score` model (BERT, 440 MB) is too big for GitHub. Without it, `quick_score` uses the smaller TF-IDF model in the repo. To get it, see [Getting the quick_score Models](#getting-the-quick_score-models).
 
 **2. Start the app:**
 ```bash
@@ -314,10 +317,35 @@ The real server offers 7 tools:
 | `check_qr` | QR codes in an image; links are checked like `check_link`, SGQR/PayNow codes are unpacked |
 | `check_conversation` | Warning signs across a whole chat, the line where each first appears, and the scam pattern they match |
 | `search_advisories` | Hybrid search (MiniLM embeddings + TF-IDF, merged by reciprocal rank fusion) over 14 official scam advisories in `mcp/data/advisories.csv` |
-| `quick_score` | Wording-only scam probability from a trained TF-IDF + logistic regression model (`mcp/data/quick_score/linear_model.json`) |
+| `quick_score` | Wording-only scam probability from a fine-tuned BERT model ([download it](#getting-the-quick_score-models)). Without the download it uses the TF-IDF + logistic regression model in `mcp/data/quick_score/linear_model.json` |
 
 > [!NOTE]
 > `search_advisories` downloads the `all-MiniLM-L6-v2` embedding model on first use, and the server loads it in the background at start-up. Without `sentence-transformers` it falls back to keyword search and says so in its result. Settings: `SCAMLENS_ADVISORY_SEARCH` (`hybrid`, `embedding` or `keyword`) and `SCAMLENS_QUICK_SCORE_MODEL` (`builtin`, a path to a `linear_model.json`, or a HuggingFace model). See [mcp/README.md](mcp/README.md).
+
+#### Getting the quick_score Models
+
+The model ScamLens runs with is `google-bert-v8`, a fine-tuned `bert-base-uncased`. It and the 16 other models that were trained and compared are on the Hugging Face Hub, because they are too big for GitHub:
+
+- **All models:** [ScamLens quick_score models](https://huggingface.co/collections/danjai/scamlens-quick-score-models-6af289e25ee488d829e83f40)
+- **Settings and scores for every run:** [docs/quick_score_runs/](docs/quick_score_runs/README.md)
+
+The models are public, so you don't need a Hugging Face account. To use the live model, do one of these, then restart the web app:
+
+```bash
+# Option 1 (recommended): download it to where ScamLens looks for it
+.venv/bin/hf download danjai/scamlens-qs-google-bert-v8 --local-dir mcp/data/quick_score/hf_model
+```
+
+```env
+# Option 2: name it in .env. It downloads the first time quick_score runs.
+SCAMLENS_QUICK_SCORE_MODEL=danjai/scamlens-qs-google-bert-v8
+```
+
+To check which model is in use, look at the `model` field of a `quick_score` result: `hf:hf_model` (option 1) or `hf:scamlens-qs-google-bert-v8` (option 2) is the BERT model, and `tfidf-logreg-scamlens` is the TF-IDF model.
+
+Option 2 overrides the model chosen on the web app's quick_score page, so use option 1 if you train or switch models there. To try another run, use its name from the collection in either option. To see a run on the web app's quick_score page, download it to `mcp/data/quick_score/candidates/<run name>/`.
+
+After training a new model, `python scripts/quick_score_hub.py export` saves its record in `docs/quick_score_runs/`, and `python scripts/quick_score_hub.py push` uploads it. Run `export` before downloading the model from the cluster.
 
 #### Forensic Lookup Modes (`SCAMLENS_LOOKUP_MODE` in `.env`)
 

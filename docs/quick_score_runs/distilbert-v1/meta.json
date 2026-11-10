@@ -1,0 +1,11 @@
+{
+  "kind": "bert",
+  "status": "cluster",
+  "job_id": "358677",
+  "files": [
+    "sg_quick_score_train.csv",
+    "uci_sms_spam"
+  ],
+  "test_file": "sg_quick_score_test.csv",
+  "rows": 7267
+}

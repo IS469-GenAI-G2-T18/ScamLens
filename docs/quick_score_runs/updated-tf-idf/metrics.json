@@ -1,0 +1,11 @@
+{
+  "validation": {
+    "accuracy": 0.9877,
+    "precision": 1.0,
+    "recall": 0.9294,
+    "f1": 0.9634,
+    "roc_auc": 0.9942,
+    "brier": 0.0101
+  },
+  "examples": 7330
+}

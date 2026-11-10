@@ -1,0 +1,12 @@
+{
+  "kind": "tfidf",
+  "max_word_features": 3500,
+  "max_char_features": 3500,
+  "l2_c": 2.5,
+  "lr": 0.25,
+  "steps": 450,
+  "prior_blend": 0.35,
+  "sg_weight": 5,
+  "val_ratio": 0.2,
+  "seed": 42
+}

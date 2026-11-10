@@ -1,0 +1,15 @@
+{
+  "base_model": "google-bert/bert-base-uncased",
+  "examples": 1901,
+  "train_examples": 1522,
+  "val_examples": 379,
+  "split": "template_group",
+  "template_groups": 1387,
+  "epochs": 2,
+  "lr": 1e-06,
+  "max_length": 192,
+  "class_weights": "balanced",
+  "train_loss": 0.621301368737096,
+  "val_loss_after": 0.5729565620422363,
+  "val_f1_after": 0.7191780821917808
+}
