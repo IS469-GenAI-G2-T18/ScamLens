@@ -10,6 +10,7 @@ one Hub repo per run.
     python scripts/quick_score_hub.py push google-bert-v8 distilbert-v2
     python scripts/quick_score_hub.py pull               # download the live model and make it live on this laptop
     python scripts/quick_score_hub.py pull distilbert-v2 --no-activate   # only add a run to the web app's list
+    python scripts/quick_score_hub.py pull --all         # download every uploaded run, and make the live model live
 
 Run `export` BEFORE downloading a model from the cluster in the web app (Fine-tune page, quick_score tab): the download replaces the run's folder and
 drops eval_compare.json and most of meta.json. `export` never overwrites a record it already has (use --refresh to).
@@ -200,7 +201,8 @@ def write_index() -> None:
         "```",
         "",
         "It then appears in the web app (**Fine-tune** page, **quick_score** tab). Add `--no-activate` to download",
-        "it without changing the live model. See the main [README](../../README.md#getting-the-quick_score-models).",
+        "it without changing the live model, or use `pull --all` to download every run (about 6 GB).",
+        "See the main [README](../../README.md#getting-the-quick_score-models).",
         "",
     ]
     RECORDS.mkdir(parents=True, exist_ok=True)
@@ -420,29 +422,43 @@ def push(names: list[str], account: str, private: bool, dry_run: bool) -> None:
 # ---------------------------------------------------------------------------
 # pull: get a model from the Hub onto this laptop
 # ---------------------------------------------------------------------------
-def pull(name: str | None, activate: bool) -> None:
-    """Download a run into candidates/<name>/, where the web app lists it, and make it the live model. Going through
-    the web app's own activate() means the app shows the run's name, and Undo works."""
-    name = name or (read_json(RECORDS / "live.json") or {}).get("name")
-    if not name:
-        sys.exit("Which run? Give its name, for example: pull google-bert-v8")
+def download(store, name: str) -> None:
+    """Download a run into candidates/<name>/, where the web app lists it. Skips a run already on this laptop."""
     hub = read_json(RECORDS / name / "hub.json")
     if not hub:
         sys.exit(f"{name!r} has not been uploaded (no {RECORDS.relative_to(ROOT)}/{name}/hub.json).")
+    if store.meta(name) and store.has_model(name) and model_files(name):
+        print(f"{name} is already on this laptop.")
+        return
+    from huggingface_hub import snapshot_download
+
+    print(f"Downloading {hub['repo']} ...", flush=True)
+    snapshot_download(hub["repo"], local_dir=str(CANDIDATES / name))
+
+
+def pull(name: str | None, activate: bool, everything: bool = False) -> None:
+    """Download a run (or with everything=True, every uploaded run) and make it, or the team's live run, the live
+    model. Going through the web app's own activate() means the app shows the run's name, and Undo works."""
+    live_name = (read_json(RECORDS / "live.json") or {}).get("name")
+    name = name or live_name
+    if not name and not (everything and not activate):
+        sys.exit("Which run? Give its name, for example: pull google-bert-v8")
 
     sys.path.insert(0, str(ROOT))
     from web.quick_score_runs import ModelStore
 
     store = ModelStore(STORE)
-    if store.meta(name) and store.has_model(name) and model_files(name):
-        print(f"{name} is already on this laptop.")
+    if everything:
+        names = [n for n in run_names() if (RECORDS / n / "hub.json").exists()]
+        print(f"Downloading {len(names)} runs, about 6 GB in all.", flush=True)
+        for n in names:
+            download(store, n)
+        print(f"All {len(names)} runs are in the web app's list (Fine-tune page, quick_score tab).")
     else:
-        from huggingface_hub import snapshot_download
-
-        print(f"Downloading {hub['repo']} ...", flush=True)
-        snapshot_download(hub["repo"], local_dir=str(CANDIDATES / name))
+        download(store, name)
     if not activate:
-        print(f"{name} is in the web app's list (Fine-tune page, quick_score tab). It is not the live model.")
+        if not everything:
+            print(f"{name} is in the web app's list (Fine-tune page, quick_score tab). It is not the live model.")
         return
 
     live = store.live()
@@ -468,12 +484,15 @@ def main():
     p.add_argument("--dry-run", action="store_true", help="only list what would be uploaded")
     g = commands.add_parser("pull", help="download a model from the Hub and make it live")
     g.add_argument("name", nargs="?", help="run to download (default: the live model)")
-    g.add_argument("--no-activate", action="store_true", help="only download it; leave the live model as it is")
+    g.add_argument("--all", action="store_true", help="download every uploaded run (the live model is still made live)")
+    g.add_argument("--no-activate", action="store_true", help="only download; leave the live model as it is")
     args = ap.parse_args()
     if args.command == "export":
         export(args.refresh)
     elif args.command == "pull":
-        pull(args.name, not args.no_activate)
+        if args.all and args.name:
+            ap.error("pull: give a run name or --all, not both")
+        pull(args.name, not args.no_activate, args.all)
     else:
         push(args.names, args.account, args.private, args.dry_run)
 

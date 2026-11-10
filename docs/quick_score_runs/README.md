@@ -53,4 +53,5 @@ The models are on the Hugging Face Hub (the **Model** column). To download one a
 ```
 
 It then appears in the web app (**Fine-tune** page, **quick_score** tab). Add `--no-activate` to download
-it without changing the live model. See the main [README](../../README.md#getting-the-quick_score-models).
+it without changing the live model, or use `pull --all` to download every run (about 6 GB).
+See the main [README](../../README.md#getting-the-quick_score-models).
