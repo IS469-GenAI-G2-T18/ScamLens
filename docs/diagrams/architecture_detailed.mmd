@@ -1,72 +1,79 @@
+%% architecture_detailed.png is now exported from architecture_detailed.svg
+%% (rsvg-convert -w 3600 architecture_detailed.svg -o architecture_detailed.png).
+%% This file is kept as a text version; keep its labels in step with the SVG.
 graph TD
   %% ScamLens system architecture
-  subgraph CT["Client Tier"]
+  subgraph CT["Clients"]
     UI["ScamLens web app<br/>web/ (FastAPI + React)"]
     CLI["CLI / batch runner<br/>python -m agent, run_batch()"]
-    CC["Claude Code (optional)<br/>.mcp.json"]
   end
 
-  subgraph AG["Agent Layer (agent/)"]
-    GR["Guardrails<br/>extract links, numbers, emails<br/>mask personal data, detect injection"]
-    INV["Investigator loop<br/>plan, call tools, tool budget 6"]
-    REV["Reviewer<br/>checks every finding cites evidence"]
-    TR["Tracing<br/>traces/run_id.jsonl"]
+  subgraph AG["Agent (agent/)"]
+    GR["Guardrails<br/>mask personal data, extract links, numbers, emails<br/>flag hidden instructions as notes"]
+    INV["Investigator loop<br/>up to 10 tool calls, 10 turns<br/>ends with submit_verdict"]
+    REV["Reviewer<br/>citation check + LLM claim check<br/>sends back once"]
+    TR["Tracing<br/>traces/group/run_id.jsonl"]
     TC["MCP client<br/>tools_client.py"]
   end
 
-  subgraph LLM["LLM Serving (OpenAI-compatible API)"]
-    OL["Ollama on laptop<br/>qwen2.5:7b"]
-    VL["vLLM on GPU cluster<br/>Qwen2.5-14B-Instruct"]
+  subgraph LLM["LLM serving (OpenAI-compatible API)"]
+    VL["vLLM on SMU GPU cluster<br/>Qwen/Qwen3-14B, via SSH tunnel"]
+    OL["Ollama on laptop<br/>qwen3:14b"]
   end
 
-  subgraph MCP["MCP Tool Server (mcp/server.py, stdio)"]
+  subgraph MCP["MCP tool server (mcp/server.py, stdio)"]
     T1["check_link"]
     T2["check_sender"]
     T3["check_email_headers"]
     T4["check_qr"]
     T5["check_conversation"]
     T6["search_advisories<br/>hybrid: MiniLM + TF-IDF"]
-    T7["quick_score<br/>trained classifier"]
+    T7["quick_score<br/>fine-tuned BERT"]
     LK["lookups.py<br/>live / record / replay"]
   end
 
-  subgraph DL["Data Layer (mcp/data/)"]
+  subgraph DL["Data (mcp/data/)"]
     REF[("brand_domains.csv<br/>official_contacts.csv")]
     ADV[("advisories.csv<br/>+ embeddings in memory")]
-    QSM[("quick_score/linear_model.json")]
-    SNAP[("lookup_snapshot.json<br/>recorded lookups")]
+    QSM[("quick_score/hf_model/<br/>fallback: linear_model.json")]
+    SNAP[("lookup_snapshot.json<br/>recorded lookups, not recorded yet")]
   end
 
-  subgraph EXT["External Services (read-only lookups)"]
+  subgraph EXT["External services (read-only lookups)"]
     RDAP["RDAP<br/>domain age"]
     CRT["crt.sh<br/>first certificate"]
     DNS["DNS MX<br/>mail server"]
-    HEAD["HTTP HEAD<br/>short-link redirects"]
-    BL["Google Safe Browsing<br/>URLhaus"]
+    HEAD["HTTP HEAD / GET<br/>short-link redirects"]
+    BL["Google Safe Browsing<br/>URLhaus (need API keys)"]
   end
 
-  subgraph EV["Evaluation (Member 4)"]
-    EVAL["Runner, LLM judge,<br/>ablations S1 to S4, charts"]
+  subgraph TRN["Training (SMU GPU cluster)"]
+    FT["LLM fine-tuning<br/>QLoRA, cluster/finetune.py"]
+    QST["quick_score training<br/>cluster/quick_score_train.py"]
+    HF["Hugging Face Hub<br/>danjai/scamlens-qs-name"]
   end
 
+  subgraph EV["Evaluation"]
+    EVAL["Scorecard, S1 to S4 ablations<br/>evaluation/ metrics"]
+  end
+
+  CLI -->|message| GR
   UI -->|message| GR
-  CLI -->|messages| GR
-  CC -.->|MCP stdio| MCP
-  GR -->|cleaned message + notes| INV
-  INV <-->|chat completions| LLM
-  INV -->|tool calls| TC
+  GR --> INV
+  INV --> REV
+  REV -->|sent back once if evidence is missing| INV
+  REV -->|verdict + live trace SSE| UI
+  AG <-->|LLM calls| LLM
+  INV <--> TC
   TC <-->|MCP over stdio| MCP
-  INV -->|draft verdict| REV
-  REV -->|approved or sent back| INV
-  REV <-->|review prompt| LLM
-  INV -->|verdict| UI
-  GR & INV & REV -.->|events| TR
-  TR -.->|trace files| EVAL
-  CLI -->|run results| EVAL
+  TR -.->|traces| EVAL
 
-  T1 & T2 & T3 --> REF
   T1 & T4 --> LK
+  T1 & T2 & T3 --> REF
   T6 --> ADV
   T7 --> QSM
-  LK <-->|replay / record| SNAP
-  LK -->|live mode| RDAP & CRT & DNS & HEAD & BL
+  LK <-->|record / replay| SNAP
+  LK -.->|live| RDAP & CRT & DNS & HEAD & BL
+  FT -.->|LoRA adapters| VL
+  QST --> HF
+  HF -.->|download| QSM
