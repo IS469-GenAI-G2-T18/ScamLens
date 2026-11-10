@@ -8,14 +8,17 @@ one Hub repo per run.
     python scripts/quick_score_hub.py push --dry-run     # list what would be uploaded
     python scripts/quick_score_hub.py push               # upload every run that has a model on this laptop
     python scripts/quick_score_hub.py push google-bert-v8 distilbert-v2
+    python scripts/quick_score_hub.py pull               # download the live model and make it live on this laptop
+    python scripts/quick_score_hub.py pull distilbert-v2 --no-activate   # only add a run to the web app's list
 
-Run `export` BEFORE downloading a model from the cluster in the web app: the download replaces the run's folder and
+Run `export` BEFORE downloading a model from the cluster in the web app (Fine-tune page, quick_score tab): the download replaces the run's folder and
 drops eval_compare.json and most of meta.json. `export` never overwrites a record it already has (use --refresh to).
 
 `push` needs a Hugging Face token with Write access: run `hf auth login` first.
 """
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -85,9 +88,13 @@ def model_files(name: str) -> list[Path]:
 
 
 def live_names() -> tuple[str | None, str | None]:
+    """The live model and the one before it: this laptop's own note, else the copy `export` saved in docs/."""
     live = (read_json(STORE / "live.json") or {}).get("name")
     previous = (read_json(STORE / "previous" / "live.json") or {}).get("name")
-    return live, previous
+    if live:
+        return live, previous
+    saved = read_json(RECORDS / "live.json") or {}
+    return saved.get("name"), saved.get("previous")
 
 
 def summary(name: str) -> dict:
@@ -128,6 +135,10 @@ def export(refresh: bool) -> None:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(json.dumps(public_copy(file, data), indent=2) + "\n")
             copied += 1
+    if (read_json(STORE / "live.json") or {}).get("name"):
+        live, previous = live_names()
+        RECORDS.mkdir(parents=True, exist_ok=True)
+        (RECORDS / "live.json").write_text(json.dumps({"name": live, "previous": previous}, indent=2) + "\n")
     write_index()
     print(f"Copied {copied} record files. {len(run_names())} runs are listed in {RECORDS.relative_to(ROOT)}/README.md")
 
@@ -182,13 +193,14 @@ def write_index() -> None:
         "",
         "## Getting a model",
         "",
-        "The models are on the Hugging Face Hub (the **Model** column). To use one in ScamLens, set this in `.env`:",
+        "The models are on the Hugging Face Hub (the **Model** column). To download one and make it the live model:",
         "",
         "```",
-        "SCAMLENS_QUICK_SCORE_MODEL=<name from the Model column>",
+        ".venv/bin/python scripts/quick_score_hub.py pull <run name>",
         "```",
         "",
-        "See the main [README](../../README.md#getting-the-quick_score-models) for the other ways.",
+        "It then appears in the web app (**Fine-tune** page, **quick_score** tab). Add `--no-activate` to download",
+        "it without changing the live model. See the main [README](../../README.md#getting-the-quick_score-models).",
         "",
     ]
     RECORDS.mkdir(parents=True, exist_ok=True)
@@ -362,7 +374,7 @@ def push(names: list[str], account: str, private: bool, dry_run: bool) -> None:
         print("    README.md, metrics.json, meta.json (written by this script)")
     if missing:
         print(f"\nNo model on this laptop, so not uploaded: {', '.join(missing)}")
-        print("Download them on the web app's quick_score page first (after running `export`).")
+        print("Download them in the web app first (Fine-tune page, quick_score tab), after running `export`.")
     if dry_run:
         print(f"\nDry run: nothing was uploaded. {len(ready)} models would go to "
               f"{'private' if private else 'PUBLIC'} repos under {account}.")
@@ -405,6 +417,45 @@ def push(names: list[str], account: str, private: bool, dry_run: bool) -> None:
     print(f"{RECORDS.relative_to(ROOT)}/README.md now links to them. Commit that folder.")
 
 
+# ---------------------------------------------------------------------------
+# pull: get a model from the Hub onto this laptop
+# ---------------------------------------------------------------------------
+def pull(name: str | None, activate: bool) -> None:
+    """Download a run into candidates/<name>/, where the web app lists it, and make it the live model. Going through
+    the web app's own activate() means the app shows the run's name, and Undo works."""
+    name = name or (read_json(RECORDS / "live.json") or {}).get("name")
+    if not name:
+        sys.exit("Which run? Give its name, for example: pull google-bert-v8")
+    hub = read_json(RECORDS / name / "hub.json")
+    if not hub:
+        sys.exit(f"{name!r} has not been uploaded (no {RECORDS.relative_to(ROOT)}/{name}/hub.json).")
+
+    sys.path.insert(0, str(ROOT))
+    from web.quick_score_runs import ModelStore
+
+    store = ModelStore(STORE)
+    if store.meta(name) and store.has_model(name) and model_files(name):
+        print(f"{name} is already on this laptop.")
+    else:
+        from huggingface_hub import snapshot_download
+
+        print(f"Downloading {hub['repo']} ...", flush=True)
+        snapshot_download(hub["repo"], local_dir=str(CANDIDATES / name))
+    if not activate:
+        print(f"{name} is in the web app's list (Fine-tune page, quick_score tab). It is not the live model.")
+        return
+
+    live = store.live()
+    if live["name"] == name:
+        print(f"{name} is already the live model.")
+    else:
+        store.activate(name)
+        print(f"{name} is now the live model. Restart the web app if it is running.")
+    if override := os.getenv("SCAMLENS_QUICK_SCORE_MODEL", "").strip():
+        print(f"Warning: SCAMLENS_QUICK_SCORE_MODEL={override} is set, so ScamLens uses that instead. "
+              "Remove that line from .env to use the live model.")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     commands = ap.add_subparsers(dest="command", required=True)
@@ -415,9 +466,14 @@ def main():
     p.add_argument("--account", default=DEFAULT_ACCOUNT, help=f"Hub user or organisation (default {DEFAULT_ACCOUNT})")
     p.add_argument("--private", action="store_true", help="make the repos private (default: public)")
     p.add_argument("--dry-run", action="store_true", help="only list what would be uploaded")
+    g = commands.add_parser("pull", help="download a model from the Hub and make it live")
+    g.add_argument("name", nargs="?", help="run to download (default: the live model)")
+    g.add_argument("--no-activate", action="store_true", help="only download it; leave the live model as it is")
     args = ap.parse_args()
     if args.command == "export":
         export(args.refresh)
+    elif args.command == "pull":
+        pull(args.name, not args.no_activate)
     else:
         push(args.names, args.account, args.private, args.dry_run)
 

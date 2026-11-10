@@ -46,10 +46,11 @@ It was chosen on its test scores: the highest test accuracy (tied with google-be
 
 ## Getting a model
 
-The models are on the Hugging Face Hub (the **Model** column). To use one in ScamLens, set this in `.env`:
+The models are on the Hugging Face Hub (the **Model** column). To download one and make it the live model:
 
 ```
-SCAMLENS_QUICK_SCORE_MODEL=<name from the Model column>
+.venv/bin/python scripts/quick_score_hub.py pull <run name>
 ```
 
-See the main [README](../../README.md#getting-the-quick_score-models) for the other ways.
+It then appears in the web app (**Fine-tune** page, **quick_score** tab). Add `--no-activate` to download
+it without changing the live model. See the main [README](../../README.md#getting-the-quick_score-models).
