@@ -27,7 +27,6 @@ package "3. Tools (MCP server)" as T {
     rectangle "check_link\nfake or new website?" as T1 #E9F7EE
     rectangle "check_sender\nreal number or sender?" as T2 #E9F7EE
     rectangle "check_email_headers\nemail really from them?" as T3 #E9F7EE
-    rectangle "check_qr\nwhere does the QR / PayNow go?" as T4 #E9F7EE
   }
   package "Read the wording" {
     rectangle "check_conversation\nchat building up to a scam?" as T5 #E9F7EE
@@ -46,7 +45,6 @@ G --> I
 I <--> B : thinks with
 I <--> T : calls
 T1 ..> W
-T4 ..> W
 I --> R
 R <--> B : checks with
 R --> I : missing evidence:\ncheck more (once)

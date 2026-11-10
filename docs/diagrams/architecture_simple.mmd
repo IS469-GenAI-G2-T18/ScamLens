@@ -20,7 +20,6 @@ graph LR
       T1["check_link<br/>fake or new website?"]
       T2["check_sender<br/>real number or sender?"]
       T3["check_email_headers<br/>email really from them?"]
-      T4["check_qr<br/>where does the QR / PayNow go?"]
     end
     subgraph TB2["Read the wording"]
       direction TB
@@ -39,7 +38,7 @@ graph LR
   U --> G --> I
   I <-->|thinks with| B
   I <-->|calls| T
-  T1 & T4 -.-> W
+  T1 -.-> W
   I --> R
   R <-->|checks with| B
   R -->|missing evidence: check more (once)| I
@@ -51,5 +50,5 @@ graph LR
   classDef out fill:#f3e8ff,stroke:#7a3fd4,color:#111
   class U,V user
   class G,I,R agent
-  class T1,T2,T3,T4,T5,T6,T7 tool
+  class T1,T2,T3,T5,T6,T7 tool
   class B,W out
