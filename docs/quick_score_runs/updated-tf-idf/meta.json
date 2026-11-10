@@ -1,0 +1,13 @@
+{
+  "kind": "tfidf",
+  "status": "ready",
+  "files": [
+    "sg_quick_score_train.csv",
+    "uci_sms_spam"
+  ],
+  "test_file": "sg_quick_score_test.csv",
+  "rows": 7267,
+  "created": 1794134241.3562381,
+  "error": null,
+  "finished": 1794134249.4741702
+}

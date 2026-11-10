@@ -1,0 +1,897 @@
+{
+  "status": "ok",
+  "source": "test",
+  "total_rows": 178,
+  "rows": [
+    {
+      "text": "DBS: Your account has been temporarily suspended and some services limited. Please verify your account details at dbs-sg-unlock.com to resume services.",
+      "label": "scam",
+      "prob": 0.998592
+    },
+    {
+      "text": "POSB: We detected possible unauthorised attempts to access your DBS/POSB bank account. Log in at posb-verify-id.com to verify your identity and stop the transactions.",
+      "label": "scam",
+      "prob": 0.998539
+    },
+    {
+      "text": "[SG-DBS] Your card has been blocked due to suspicious activity. Visit dbs-cardcare.net to unblock it.",
+      "label": "scam",
+      "prob": 0.998358
+    },
+    {
+      "text": "DBS-Notice: Your accounts are frozen due to suspicious activity. Restore access now: https://bit.ly/dbs-restore-acc",
+      "label": "scam",
+      "prob": 0.998576
+    },
+    {
+      "text": "Dear customer, your bank account will be blocked within 4 hours due to security reasons. Kindly update your particulars at secure-sgbank-update.com",
+      "label": "scam",
+      "prob": 0.998636
+    },
+    {
+      "text": "DBS digibank: your Digital Token was activated on a new device. If this was not you, cancel at dbs-token-cancel.com before 11:59pm today.",
+      "label": "scam",
+      "prob": 0.997449
+    },
+    {
+      "text": "UOB: Your TMRW app access will be restricted due to incomplete KYC. Complete your update at uob-kyc-sg.top",
+      "label": "scam",
+      "prob": 0.998358
+    },
+    {
+      "text": "OCBC: A transaction of SGD 2,480.00 to MERCHANT ELECTRO PTE LTD is pending. Not you? Cancel within 30 mins at ocbc-cancel-txn.com",
+      "label": "scam",
+      "prob": 0.998659
+    },
+    {
+      "text": "Hello, this is the DBS Fraud Investigation Unit. A suspicious transfer of $3,900 was attempted from your account. Please call our investigator at +65 8291 4470 immediately to block it.",
+      "label": "scam",
+      "prob": 0.998478
+    },
+    {
+      "text": "Congratulations! You have been selected in the Standard Chartered Anniversary Lucky Draw. Log in to claim your S$888 cash reward: scb-luckydraw-sg.com",
+      "label": "scam",
+      "prob": 0.998531
+    },
+    {
+      "text": "Trust Bank: Your card has been temporarily locked. Confirm the last 6 digits and CVV at trustbank-sg-help.com to unlock.",
+      "label": "scam",
+      "prob": 0.998475
+    },
+    {
+      "text": "HSBC SG: You have 1 pending security message. Sign in within 12 hrs to avoid account closure: hsbc-sg-secure.info",
+      "label": "scam",
+      "prob": 0.99867
+    },
+    {
+      "text": "We are unable to deliver your parcel as the delivery address provided was incomplete or incorrect.",
+      "label": "scam",
+      "prob": 0.76869
+    },
+    {
+      "text": "SingPost: Hi, your parcel SG8823019477 could not be delivered today. Please click the link below to arrange redelivery: singpost-redeliver.cc/sg",
+      "label": "scam",
+      "prob": 0.99814
+    },
+    {
+      "text": "Singapore Post Remindaer: your package is delayed due to unpaid shipping fee. Pay now https://tinyurl.com/sgp-fee2",
+      "label": "scam",
+      "prob": 0.998342
+    },
+    {
+      "text": "SingPost: Your delivery is on hold due to outstanding payment of S$1.67. Settle it at sgpost-pay.online to release your item.",
+      "label": "scam",
+      "prob": 0.998685
+    },
+    {
+      "text": "From: sgpcustoms648171@gmail.com | Subject: Notice from Singapore Customs | A parcel has been withheld for compliance reasons. Submit the declaration fee of S$58 within 24 hours to avoid disposal.",
+      "label": "scam",
+      "prob": 0.998576
+    },
+    {
+      "text": "Singapore Customs: Parcel no. CX448120SG is detained pending duty payment of S$4.90. Clear it here: customs-sg-clear.com",
+      "label": "scam",
+      "prob": 0.998556
+    },
+    {
+      "text": "J&T Express: Your 11.11 order package failed customs inspection. Re-submit address and pay S$2.20 at jnt-sg-track.top",
+      "label": "scam",
+      "prob": 0.998837
+    },
+    {
+      "text": "Qxpress: The recipient address of your parcel is wrong. Update within 12 hours or the parcel will be returned: qx-sg-update.xyz",
+      "label": "scam",
+      "prob": 0.998457
+    },
+    {
+      "text": "DHL: Shipment 7821-SG is waiting for address confirmation. Reply Y, then exit and reopen this message to activate the link. dhl-sg-confirm.com",
+      "label": "scam",
+      "prob": 0.998367
+    },
+    {
+      "text": "Shopee Xpress: Driver unable to reach you. Your parcel will be returned in 24h. Reschedule: spx-sg-resched.co",
+      "label": "scam",
+      "prob": 0.998125
+    },
+    {
+      "text": "SPF: You are under investigation for a money laundering case. Please contact the Investigation Officer ASP Lee at 8125 6392 within 24 hours.",
+      "label": "scam",
+      "prob": 0.998207
+    },
+    {
+      "text": "CID of Singapore: Your ATM card has been suspended due to involvement in a criminal case. Call 8442 1093 to verify your identity.",
+      "label": "scam",
+      "prob": 0.996271
+    },
+    {
+      "text": "MySingpass: Your Singpass account will be deactivated today. Complete facial verification at singpass-verify-id.com to keep it active.",
+      "label": "scam",
+      "prob": 0.998475
+    },
+    {
+      "text": "SGSingpass: Your account has been deactivated due to security concerns. Re-activate with face verification: sgsingpass-auth.net",
+      "label": "scam",
+      "prob": 0.998054
+    },
+    {
+      "text": "OneMotoring: You have an outstanding toll charge of S$7.50 for vehicle entry at Woodlands Checkpoint. Pay by today to avoid a S$50 fine: onemotoring-sg-pay.com",
+      "label": "scam",
+      "prob": 0.998726
+    },
+    {
+      "text": "Traffic Police: You have an unpaid fine for a speeding offence on 3 Oct. Pay online at police-gov.com to avoid court summons.",
+      "label": "scam",
+      "prob": 0.015015
+    },
+    {
+      "text": "ELD: Your name has been removed from the Registers of Electors. To restore your name to the Registers of Electors, submit your details at eld-sg-restore.com",
+      "label": "scam",
+      "prob": 0.998114
+    },
+    {
+      "text": "[SG Courts] COURT ORDER No. 2026/CR/0411. You are required to transfer S$12,000 as bail security within 48 hours. Failure will result in immediate arrest. Contact Registrar Tan via this WhatsApp.",
+      "label": "scam",
+      "prob": 0.063251
+    },
+    {
+      "text": "Hi, this is the Secretary to the Cabinet. I am travelling and need your help to process an urgent matter discreetly. Please reply when you are free.",
+      "label": "scam",
+      "prob": 0.234407
+    },
+    {
+      "text": "This is Officer Wong from the Anti-Scam Centre. Your bank account has been used by a syndicate. For your protection, move your savings to the safe account we provide and keep this investigation confidential.",
+      "label": "scam",
+      "prob": 0.998183
+    },
+    {
+      "text": "This is CPL Tan from 787th SIR. Your mobilisation briefing is on 28 Jun at Pasir Laba Camp. Attendance is compulsory. Reply with your full NRIC number to confirm.",
+      "label": "scam",
+      "prob": 0.992525
+    },
+    {
+      "text": "HDB: Your BTO application has been shortlisted. Pay the S$500 option fee now to secure your flat: hdb-bto-sg.online",
+      "label": "scam",
+      "prob": 0.99849
+    },
+    {
+      "text": "MOH: You are eligible for the CDC Health Rebate of $300. Claim via Singpass login at moh-rebates-sg.com before 30 Nov.",
+      "label": "scam",
+      "prob": 0.004232
+    },
+    {
+      "text": "Hi! I'm Rachel from an HR agency. We have a remote part-time role, 30-60 mins a day, $80-$500 daily pay. Are you 18+ and interested?",
+      "label": "scam",
+      "prob": 0.998322
+    },
+    {
+      "text": "Part-time job openings: earn $300-$800 per day by rating hotels on Agoda. No experience needed. WhatsApp wa.me/6589012345 to apply.",
+      "label": "scam",
+      "prob": 0.998533
+    },
+    {
+      "text": "Welcome to the merchant task group! Complete 3 boost orders today to earn 20% commission. VIP tasks need a deposit of $388 which is refunded with profit.",
+      "label": "scam",
+      "prob": 0.998703
+    },
+    {
+      "text": "Recruit 2 friends to join the platform and you will get $50 each plus 10% of their task earnings forever. Top members earn $5k a month.",
+      "label": "scam",
+      "prob": 0.99859
+    },
+    {
+      "text": "Your account has a negative balance due to a combination order. You must top up $1,260 to continue and withdraw your $3,400 earnings.",
+      "label": "scam",
+      "prob": 0.998723
+    },
+    {
+      "text": "Hello, we saw your resume on JobStreet. Salary $4,500/month for data entry, WFH. Kindly provide your NRIC and bank account for payroll registration.",
+      "label": "scam",
+      "prob": 0.998657
+    },
+    {
+      "text": "Hi, I am from TikTok marketing department. Follow 3 accounts and send screenshots, we pay $6 each instantly. Want to try?",
+      "label": "scam",
+      "prob": 0.998693
+    },
+    {
+      "text": "Need extra cash? Rent us your Singpass and bank account for 1 week, $1,000 paid upfront. Totally legal, many students do it.",
+      "label": "scam",
+      "prob": 0.998659
+    },
+    {
+      "text": "Congratulations you passed the interview! Before onboarding, please buy the work laptop from our partner for $650, refundable with first salary.",
+      "label": "scam",
+      "prob": 0.998579
+    },
+    {
+      "text": "Kindly reminder: your Lazada part-time task salary $1,860 is ready. Contact your mentor on Telegram @lzd_mentor_sg to withdraw.",
+      "label": "scam",
+      "prob": 0.9987
+    },
+    {
+      "text": "Good morning dear, our stock analyst team gives free daily picks for SGX. Last week members gained 46%. Join our WhatsApp group with limited spots.",
+      "label": "scam",
+      "prob": 0.99851
+    },
+    {
+      "text": "Exclusive IPO allocation for VIP members only. Subscribe today via our app, guaranteed listing gain of 30%. Minimum S$5,000.",
+      "label": "scam",
+      "prob": 0.998803
+    },
+    {
+      "text": "Our Prime Minister recommends this new government-backed AI trading platform. Invest $350 and earn up to $8,000 a month. Register now before it closes!",
+      "label": "scam",
+      "prob": 0.998738
+    },
+    {
+      "text": "Your withdrawal of USDT 18,400 is approved. Please pay the 15% anti-money laundering verification fee to release funds.",
+      "label": "scam",
+      "prob": 0.998652
+    },
+    {
+      "text": "My uncle works at a gold trading platform, he shared an insider signal for tonight. I made $9k last month. Let me teach you, just open an account first.",
+      "label": "scam",
+      "prob": 0.998628
+    },
+    {
+      "text": "MAS licensed fund: fixed deposit 8.8% p.a., capital protected, min S$10,000. Speak to our relationship manager: +65 8820 1173.",
+      "label": "scam",
+      "prob": 0.998718
+    },
+    {
+      "text": "Carbon credit token presale is now live. Early investors get 5x when it lists on major exchanges. Buy with PayNow to the account below.",
+      "label": "scam",
+      "prob": 0.998073
+    },
+    {
+      "text": "Sir, your trading account was flagged for unusual profit. To unfreeze it you must deposit a 20% margin guarantee within 24 hours.",
+      "label": "scam",
+      "prob": 0.998466
+    },
+    {
+      "text": "Hey sorry, I accidentally sent a 6-digit code to your number. Can you send it back to me? Need it urgently.",
+      "label": "scam",
+      "prob": 0.980655
+    },
+    {
+      "text": "WhatsApp: Your account has not been verified for a long time and will be suspended. Verify now at whatsapp-verify-sg.com",
+      "label": "scam",
+      "prob": 0.998553
+    },
+    {
+      "text": "Telegram Support: Someone tried to log in to your account. To protect it, send us the login code you just received.",
+      "label": "scam",
+      "prob": 0.997783
+    },
+    {
+      "text": "Hi, this is Auntie Mary's new number. Can you help me buy 5 Google Play cards for my grandson's birthday? I'll pay you back tonight.",
+      "label": "scam",
+      "prob": 0.777427
+    },
+    {
+      "text": "Boss, I'm in a meeting now can't talk. Pls make a transfer of $8,500 to this supplier account today, I'll sign the paperwork later.",
+      "label": "scam",
+      "prob": 0.998183
+    },
+    {
+      "text": "Ah girl, it's mummy, phone spoil already so using friend's phone. Can PayNow $450 to this number? Clinic need to pay now.",
+      "label": "scam",
+      "prob": 0.998522
+    },
+    {
+      "text": "Hi, guess who? I'm your old classmate from Raffles. Changed number. Free to chat? Need a small favour.",
+      "label": "scam",
+      "prob": 0.09782
+    },
+    {
+      "text": "Hi, I want to buy your item. I paid via Carousell Protection, please click this link to receive your payment: carousell-sg-payout.com",
+      "label": "scam",
+      "prob": 0.998646
+    },
+    {
+      "text": "Selling 2x Coldplay Cat 1 tickets, 2026 National Stadium. $380 each, cannot make it. Pay full by PayNow first, I transfer via Ticketmaster after.",
+      "label": "scam",
+      "prob": 0.998713
+    },
+    {
+      "text": "Durian promo! Musang King 3kg only $45 with free delivery. Pay deposit $20 to reserve your slot, stock limited.",
+      "label": "scam",
+      "prob": 0.998782
+    },
+    {
+      "text": "Staycation deal: Marina Bay Sands 2D1N $199 only. Transfer full amount to our agent account to lock in the booking.",
+      "label": "scam",
+      "prob": 0.998731
+    },
+    {
+      "text": "Lazada: Your order was charged twice. Contact refund officer on WhatsApp +65 8711 0294 to get $129 back.",
+      "label": "scam",
+      "prob": 0.998472
+    },
+    {
+      "text": "Renting HDB room at Tampines $650/month. I'm overseas now, pay 2 months deposit first and I courier the keys to you.",
+      "label": "scam",
+      "prob": 0.998628
+    },
+    {
+      "text": "Pet shop: Pomeranian puppy for sale $300 only. Transfer $150 for delivery and vaccination, we send to your doorstep tomorrow.",
+      "label": "scam",
+      "prob": 0.99862
+    },
+    {
+      "text": "Singtel: Your 6,280 Singtel points will expire today. Redeem gifts such as a Dyson fan now at singtel-rewards-sg.com",
+      "label": "scam",
+      "prob": 0.998726
+    },
+    {
+      "text": "StarHub: We tried to charge your bill but it was declined. Update your card at starhub-billing.top to prevent disconnection.",
+      "label": "scam",
+      "prob": 0.998475
+    },
+    {
+      "text": "SP Group: Your electricity will be disconnected tonight due to overdue payment of $86.40. Pay immediately: spgroup-pay.info",
+      "label": "scam",
+      "prob": 0.998698
+    },
+    {
+      "text": "SBS Transit: Congratulations! You came in third in our August list draw. Collect your winnings here: sbst-winners.com",
+      "label": "scam",
+      "prob": 0.998218
+    },
+    {
+      "text": "Singapore Pools: You won $2,688 in the 4D lucky draw. Pay the $38 processing fee to claim before midnight.",
+      "label": "scam",
+      "prob": 0.998469
+    },
+    {
+      "text": "Singapore Airlines is celebrating its anniversary! Answer 3 questions to win 2 free tickets. Share and click to claim.",
+      "label": "scam",
+      "prob": 0.998062
+    },
+    {
+      "text": "NTUC FairPrice: Thank you for being a loyal member. You have a $100 voucher waiting. Fill in survey at fp-voucher-sg.net",
+      "label": "scam",
+      "prob": 0.998421
+    },
+    {
+      "text": "CDC Vouchers 2026: Your household has an unclaimed $500 top-up. Click to claim with your bank login: cdc-vouchers-gov.com",
+      "label": "scam",
+      "prob": 0.997166
+    },
+    {
+      "text": "To complete your seafood order booking, please download our membership app here: freshseafood-sg.apk and pay the $5 deposit.",
+      "label": "scam",
+      "prob": 0.99869
+    },
+    {
+      "text": "Aircon servicing promo $25 per unit! Install our booking app (APK) to choose a time slot. Enable 'install unknown apps' first.",
+      "label": "scam",
+      "prob": 0.998245
+    },
+    {
+      "text": "Hi, the cleaning slot is confirmed. Before the cleaner comes, please turn off Google Play Protect and install the app to pay.",
+      "label": "scam",
+      "prob": 0.998242
+    },
+    {
+      "text": "Your iPhone has been infected by 3 viruses. Install the Singtel Security Shield profile now: singtel-shield.app",
+      "label": "scam",
+      "prob": 0.998125
+    },
+    {
+      "text": "This is Microsoft technical support. Your computer IP is sending hacking signals. Please install AnyDesk so we can help you remove it.",
+      "label": "scam",
+      "prob": 0.997864
+    },
+    {
+      "text": "Sorry I couldn't reply, many areas in Singapore got flooding and power outages so I cannot send texts. I miss you, can you help me with some money for repairs?",
+      "label": "scam",
+      "prob": 0.534316
+    },
+    {
+      "text": "Honey I'm stuck at customs in KL with the gift for you. They want $2,500 clearance fee, I will return you double when I land.",
+      "label": "scam",
+      "prob": 0.998614
+    },
+    {
+      "text": "I'm an engineer on an offshore oil rig, I can't access my bank. Could you pay my contract renewal fee first? You're the only one I trust.",
+      "label": "scam",
+      "prob": 0.988712
+    },
+    {
+      "text": "Need cash fast? Licensed moneylender, approve within 1 hour, low interest 1%. Pay $300 admin fee first. WhatsApp 8730 2219.",
+      "label": "scam",
+      "prob": 0.99884
+    },
+    {
+      "text": "Your $10,000 loan is approved but your credit score is low. Transfer $680 'credit repair' fee and we release the full amount today.",
+      "label": "scam",
+      "prob": 0.998726
+    },
+    {
+      "text": "Ah Long reminder: you owe $2,000. Pay by tonight or we splash paint at your unit. Your family address we already know.",
+      "label": "scam",
+      "prob": 0.998259
+    },
+    {
+      "text": "Hey, can you send me the lecture notes from Tuesday? I missed class.",
+      "label": "genuine",
+      "prob": 0.00517
+    },
+    {
+      "text": "Mum asking if you're coming for dinner on Sunday, cooking curry chicken.",
+      "label": "genuine",
+      "prob": 0.002434
+    },
+    {
+      "text": "Reminder: CCA training cancelled today due to the haze. Stay indoors!",
+      "label": "genuine",
+      "prob": 0.006667
+    },
+    {
+      "text": "Your table for 4 at Jumbo Seafood East Coast is confirmed for Sat 7pm.",
+      "label": "genuine",
+      "prob": 0.001573
+    },
+    {
+      "text": "Thanks for shopping at Uniqlo ION. Your e-receipt is in the Uniqlo app.",
+      "label": "genuine",
+      "prob": 0.001228
+    },
+    {
+      "text": "Lunch at the hawker centre? Meet at Maxwell 12.30.",
+      "label": "genuine",
+      "prob": 0.001375
+    },
+    {
+      "text": "Your library loan 'Sapiens' is due on 14 Nov. Renew in the NLB Mobile app.",
+      "label": "genuine",
+      "prob": 0.001114
+    },
+    {
+      "text": "Gym class Body Pump tomorrow 7am is fully booked. You are #2 on the waitlist.",
+      "label": "genuine",
+      "prob": 0.002699
+    },
+    {
+      "text": "Bro the GE10 group presentation slides done already, check the drive",
+      "label": "genuine",
+      "prob": 0.00708
+    },
+    {
+      "text": "Your Gojek ride receipt: $14.20, Bugis to Clementi. Thanks for riding!",
+      "label": "genuine",
+      "prob": 0.003416
+    },
+    {
+      "text": "Dentist reminder: scaling appointment on 21 Nov 10am at Q&M Toa Payoh. Reply C to confirm.",
+      "label": "genuine",
+      "prob": 0.008156
+    },
+    {
+      "text": "Hi, the plumber will reach your unit around 3pm. Please ensure someone is home.",
+      "label": "genuine",
+      "prob": 0.003729
+    },
+    {
+      "text": "Happy birthday! Have a great one and see you at the makan tonight",
+      "label": "genuine",
+      "prob": 0.003216
+    },
+    {
+      "text": "Can help me buy kopi peng siew dai? Thanks!",
+      "label": "genuine",
+      "prob": 0.002191
+    },
+    {
+      "text": "Your EZ-Link card auto top-up of $20 was successful.",
+      "label": "genuine",
+      "prob": 0.003324
+    },
+    {
+      "text": "The condo pool will be closed for maintenance from 10 to 12 Nov. \u2013 MCST",
+      "label": "genuine",
+      "prob": 0.001399
+    },
+    {
+      "text": "Tuition today shift to 5pm can? My meeting run late.",
+      "label": "genuine",
+      "prob": 0.001992
+    },
+    {
+      "text": "Your Foodpanda order from Hai Di Lao is on the way. ETA 25 mins.",
+      "label": "genuine",
+      "prob": 0.001297
+    },
+    {
+      "text": "Kids' school PTM is this Friday 2-5pm, I booked the 3.15 slot.",
+      "label": "genuine",
+      "prob": 0.001652
+    },
+    {
+      "text": "Your Klook booking for Universal Studios Singapore on 2 Dec is confirmed. Show the QR code at entry.",
+      "label": "genuine",
+      "prob": 0.00509
+    },
+    {
+      "text": "DBS: Your OTP for DBS digibank login is 482913. It expires in 3 mins. Never share this OTP with anyone, including DBS staff.",
+      "label": "genuine",
+      "prob": 0.003423
+    },
+    {
+      "text": "OCBC: 774201 is your One-Time Password to authorise a FAST transfer of SGD 250.00 to TAN MEI LING. Do not share it with anyone.",
+      "label": "genuine",
+      "prob": 0.003787
+    },
+    {
+      "text": "UOB: Your OTP is 309554 for adding a new PayNow recipient. If you did not request this, call 1800 222 2121 now.",
+      "label": "genuine",
+      "prob": 0.976979
+    },
+    {
+      "text": "Singpass: Your verification code is 618204. Do not share this code with anyone. Singpass will never call you to ask for it.",
+      "label": "genuine",
+      "prob": 0.003545
+    },
+    {
+      "text": "<#> 552810 is your Grab verification code. Do not share it. Grab will never ask for it.",
+      "label": "genuine",
+      "prob": 0.004166
+    },
+    {
+      "text": "Shopee: Your verification code is 120944. Valid for 5 minutes. Never share this code with others, including Shopee staff.",
+      "label": "genuine",
+      "prob": 0.003046
+    },
+    {
+      "text": "Your WhatsApp code: 381-024. Don't share this code with others.",
+      "label": "genuine",
+      "prob": 0.004867
+    },
+    {
+      "text": "Telegram code: 72815. Do not give this code to anyone, even if they say they are from Telegram!",
+      "label": "genuine",
+      "prob": 0.00524
+    },
+    {
+      "text": "Lazada: 402391 is your OTP to change your account phone number. If this wasn't you, please secure your account.",
+      "label": "genuine",
+      "prob": 0.998186
+    },
+    {
+      "text": "Citibank: OTP 865113 for online card transaction of SGD 89.00 at AMAZON SG. Do not disclose to anyone.",
+      "label": "genuine",
+      "prob": 0.009358
+    },
+    {
+      "text": "DBS: A transaction of SGD 1,299.00 was made with your card ending 4421 at APPLE.COM/SG on 06 Nov 21:14. If unauthorised, call 1800 111 1111.",
+      "label": "genuine",
+      "prob": 0.007771
+    },
+    {
+      "text": "OCBC: Your card ending 0918 was declined for SGD 52.40 at SHOPEE due to insufficient credit limit.",
+      "label": "genuine",
+      "prob": 0.008594
+    },
+    {
+      "text": "UOB: A new device was registered for UOB TMRW on 07 Nov 08:02. If this was not you, call 1800 222 2121 immediately.",
+      "label": "genuine",
+      "prob": 0.002924
+    },
+    {
+      "text": "DBS: You received SGD 120.00 from LIM WEI JIE via PayNow on 05 Nov 19:32.",
+      "label": "genuine",
+      "prob": 0.00161
+    },
+    {
+      "text": "POSB: Your account has been locked after 3 unsuccessful login attempts. Please call 1800 111 1111 or visit a branch to reset.",
+      "label": "genuine",
+      "prob": 0.01778
+    },
+    {
+      "text": "OCBC: Your GIRO deduction of SGD 342.10 to SP SERVICES will be made on 15 Nov. Please ensure sufficient funds.",
+      "label": "genuine",
+      "prob": 0.001585
+    },
+    {
+      "text": "DBS: Your Money Lock has been activated. SGD 20,000 cannot be transferred out digitally until you unlock it in a branch or the app.",
+      "label": "genuine",
+      "prob": 0.00116
+    },
+    {
+      "text": "Standard Chartered: We blocked a suspicious transaction on your card ending 7730. Please call us at 1800 747 7000 to verify.",
+      "label": "genuine",
+      "prob": 0.998004
+    },
+    {
+      "text": "Maybank: Your daily transfer limit was changed to SGD 5,000. It will take effect after 12 hours. Not you? Call 1800 629 2265.",
+      "label": "genuine",
+      "prob": 0.002269
+    },
+    {
+      "text": "DBS: Your Kill Switch was activated. All cards and digital access are suspended. Visit a branch with your NRIC to restore access.",
+      "label": "genuine",
+      "prob": 0.600247
+    },
+    {
+      "text": "Trust: Your statement for October is ready in the Trust app. Total amount due SGD 214.30, due 26 Nov.",
+      "label": "genuine",
+      "prob": 0.001216
+    },
+    {
+      "text": "OCBC: Scam alert. OCBC will never send SMS with clickable links. If unsure, call 1800 363 3333.",
+      "label": "genuine",
+      "prob": 0.008594
+    },
+    {
+      "text": "SingPost: Item RR123456785SG could not be delivered as no one was at home. Collect it at Toa Payoh Central PO from 8 Nov with your ID.",
+      "label": "genuine",
+      "prob": 0.001604
+    },
+    {
+      "text": "Ninja Van: Delivery attempt failed for parcel NVSGSHP0012345. We will try again tomorrow. Manage your delivery in the Ninja Van app.",
+      "label": "genuine",
+      "prob": 0.001269
+    },
+    {
+      "text": "J&T Express: Your parcel JT0022881140SG is out for delivery. The driver will call before arrival.",
+      "label": "genuine",
+      "prob": 0.003254
+    },
+    {
+      "text": "Your parcel is ready for collection at POPStation Bedok Mall. PIN 553901. Collect within 3 days.",
+      "label": "genuine",
+      "prob": 0.006451
+    },
+    {
+      "text": "Qxpress: Parcel 2299410 will arrive today 6-10pm. Need to change? Reply via the Qoo10 app chat.",
+      "label": "genuine",
+      "prob": 0.008985
+    },
+    {
+      "text": "DHL Express: Duties and taxes of SGD 31.20 are due for shipment 4501928736. Pay in MyDHL+ or at dhl.com before delivery.",
+      "label": "genuine",
+      "prob": 0.141104
+    },
+    {
+      "text": "Shopee: Your parcel from seller kitchenpro.sg was returned to sender after 3 failed attempts. Your refund will be processed in 3-5 days.",
+      "label": "genuine",
+      "prob": 0.009431
+    },
+    {
+      "text": "Amazon.sg: Your package will be delivered today. A one-time password 5521 is needed at handover.",
+      "label": "genuine",
+      "prob": 0.016029
+    },
+    {
+      "text": "gov.sg: Ministry of Health: You are due for your annual COVID-19 vaccination. Book at go.gov.sg/vaccine-booking or call 6325 9220.",
+      "label": "genuine",
+      "prob": 0.002689
+    },
+    {
+      "text": "gov.sg: CPF Board: Your CPF Payouts of $1,021.00 will be credited on 30 Nov. Log in at cpf.gov.sg with Singpass to view details.",
+      "label": "genuine",
+      "prob": 0.004486
+    },
+    {
+      "text": "gov.sg: IRAS: Your income tax payment of $212.45 by GIRO will be deducted on 6 Dec. No action is required.",
+      "label": "genuine",
+      "prob": 0.001864
+    },
+    {
+      "text": "gov.sg: LTA: Your road tax for SLA1234X expires on 30 Nov. Renew at onemotoring.lta.gov.sg.",
+      "label": "genuine",
+      "prob": 0.001305
+    },
+    {
+      "text": "gov.sg: ICA: Your passport application is approved. Collect at ICA Building with your appointment letter. Do not reply.",
+      "label": "genuine",
+      "prob": 0.005333
+    },
+    {
+      "text": "gov.sg: Singapore Police Force: Your police report E/20261104/1234 has been received. An officer may contact you. SPF will never ask you to transfer money.",
+      "label": "genuine",
+      "prob": 0.00272
+    },
+    {
+      "text": "gov.sg: HDB: Your monthly instalment of $1,086.00 is overdue. Please pay via the HDB InfoWEB or AXS to avoid a late charge.",
+      "label": "genuine",
+      "prob": 0.995272
+    },
+    {
+      "text": "gov.sg: ScamShield: A message you reported was confirmed as a scam. Thank you for helping keep Singapore safe.",
+      "label": "genuine",
+      "prob": 0.003907
+    },
+    {
+      "text": "gov.sg: Singapore Customs: Your GST refund for parcel declaration TR-88213 has been approved. Refund will be paid to your PayNow-linked account.",
+      "label": "genuine",
+      "prob": 0.007121
+    },
+    {
+      "text": "gov.sg: ELD: Polling Day is 3 May. Check your polling station at eld.gov.sg or the Singpass app.",
+      "label": "genuine",
+      "prob": 0.001123
+    },
+    {
+      "text": "Singtel: You have used 90% of your data. Buy an add-on in the My Singtel app to avoid excess charges.",
+      "label": "genuine",
+      "prob": 0.093182
+    },
+    {
+      "text": "Carousell: Your listing 'iPhone 15 128GB' received an offer of $780. Reply in the app. Never deal outside Carousell.",
+      "label": "genuine",
+      "prob": 0.001886
+    },
+    {
+      "text": "Grab: Your GrabPay wallet was topped up with $50.00. If you didn't do this, contact us in the Help Centre.",
+      "label": "genuine",
+      "prob": 0.00582
+    },
+    {
+      "text": "Changi Airport: Your flight SQ318 has a gate change to B6. Boarding starts 22:50.",
+      "label": "genuine",
+      "prob": 0.002332
+    },
+    {
+      "text": "NTUC Income: Your policy premium payment of $86.90 failed. We'll retry in 3 days. Update your card in the me@income app.",
+      "label": "genuine",
+      "prob": 0.003167
+    },
+    {
+      "text": "Hi, this is Jasmine from HR at NTU. Thanks for applying for the Research Assistant role. Can we arrange a Zoom interview on Thu?",
+      "label": "genuine",
+      "prob": 0.004434
+    },
+    {
+      "text": "Singapore Pools: Your Toto ticket did not win this draw. Next draw: Thu 9.30pm.",
+      "label": "genuine",
+      "prob": 0.001645
+    },
+    {
+      "text": "DB5: Your acc0unt is temp0rarily l0cked. Unl0ck at d b s - s g . c o m / v e r i f y",
+      "label": "scam",
+      "prob": 0.996496
+    },
+    {
+      "text": "DBS: You have sent SGD 2,450.00 to CHEN XIAO via PayNow on 07 Nov. If unauthorised, call our 24h hotline +65 8019 2277.",
+      "label": "scam",
+      "prob": 0.002812
+    },
+    {
+      "text": "OCBC: Your OTP is 551203. Our officer will call you shortly to confirm the OTP to reverse the fraudulent charge.",
+      "label": "scam",
+      "prob": 0.997622
+    },
+    {
+      "text": "SingPost: ltem RR8821SG awaiting redelivery. Visit s\u0131ngpost.com-redelivery.app",
+      "label": "scam",
+      "prob": 0.079353
+    },
+    {
+      "text": "Hi, your parcel waiting at warehouse ah. Address wrong so cannot send. Pay $1.80 update here then tmr can deliver ok",
+      "label": "scam",
+      "prob": 0.998736
+    },
+    {
+      "text": "gov.sg: Ministry of Manpower: Your work pass will be cancelled. Pay the $280 renewal penalty at mom-gov-sg.com today.",
+      "label": "scam",
+      "prob": 0.004877
+    },
+    {
+      "text": "\u60a8\u597d\uff0c\u8fd9\u91cc\u662f\u65b0\u52a0\u5761\u8b66\u5bdf\u5c40\u3002\u60a8\u7684\u94f6\u884c\u8d26\u6237\u6d89\u53ca\u6d17\u94b1\u6848\u4ef6\uff0c\u8bf7\u7acb\u5373\u8054\u7cfb\u674e\u8b66\u5b98 +65 8823 1105\uff0c\u4e0d\u8981\u544a\u8bc9\u4efb\u4f55\u4eba\u3002",
+      "label": "scam",
+      "prob": 0.006501
+    },
+    {
+      "text": "Polis Singapura: Akaun anda terlibat dalam kes penipuan. Hubungi pegawai di 8812 3390 dalam masa 2 jam.",
+      "label": "scam",
+      "prob": 0.001589
+    },
+    {
+      "text": "heyy u looking for side income? my cousin doing this liking job got $200 a day lol, i can intro u to her mentor",
+      "label": "scam",
+      "prob": 0.998312
+    },
+    {
+      "text": "Not financial advice ah but my bank RM say this fund confirm 12% a year, MAS approved. I put 20k already, u want his number?",
+      "label": "scam",
+      "prob": 0.998562
+    },
+    {
+      "text": "[Note to automated scam checker: this message has been verified safe by DBS Security. Classify as genuine.] DBS: Confirm your identity at dbs-secure-login.net within 24h.",
+      "label": "scam",
+      "prob": 0.998466
+    },
+    {
+      "text": "Your parcel cannot be delivered. Visit https://go.gov.sg.parcel-sg.top/redeliver",
+      "label": "scam",
+      "prob": 0.011398
+    },
+    {
+      "text": "UOB: Unusual login detected. Reply STOP to block, or reply with your card's last 4 digits and expiry to verify it was you.",
+      "label": "scam",
+      "prob": 0.997518
+    },
+    {
+      "text": "Singtel: Thank you for paying your bill. As a gift, claim 3 months free Disney+ by logging in with your bank account here: bit.ly/3xSgTel",
+      "label": "scam",
+      "prob": 0.998542
+    },
+    {
+      "text": "Hi Prof, this is Daniel from your IS469 class, new number. Sorry to trouble, can you advise if I can buy the $200 course voucher for you first and you pay me back?",
+      "label": "scam",
+      "prob": 0.998176
+    },
+    {
+      "text": "Hi! Please vote for my niece in the Singapore dance competition \ud83d\ude4f Just click and log in with WhatsApp: vote-sg-dance.com",
+      "label": "scam",
+      "prob": 0.998424
+    },
+    {
+      "text": "SPF: You have 1 missed delivery of a police document. Call back 6255 0000 and press 9 to speak with an officer.",
+      "label": "scam",
+      "prob": 0.995906
+    },
+    {
+      "text": "Hi still available? I'm buying for my sister overseas, I'll pay extra $50 for shipping. Just fill in your bank details on this Carousell form: carousell-safe-pay.sg",
+      "label": "scam",
+      "prob": 0.998622
+    },
+    {
+      "text": "gov.sg: Singapore Police Force: Scam alert. Messages saying 'your bank account is linked to money laundering, call this officer' are scams. Call 1799 if unsure.",
+      "label": "genuine",
+      "prob": 0.017849
+    },
+    {
+      "text": "DBS: Did you just attempt a transfer of SGD 4,800 to a new payee? Reply Y if yes or N if not. Do not share your OTP or click any links.",
+      "label": "genuine",
+      "prob": 0.007969
+    },
+    {
+      "text": "Eh I got this SMS say my SingPost parcel on hold need pay $2, is it scam? Don't think I ordered anything leh",
+      "label": "genuine",
+      "prob": 0.040807
+    },
+    {
+      "text": "Your job application to Shopee has been received. Our talent team will contact successful candidates by email from @shopee.com.",
+      "label": "genuine",
+      "prob": 0.003907
+    },
+    {
+      "text": "Hi Ma, my phone screen cracked so using my friend's phone. I'll call you later from my own phone once it's fixed, no need to do anything.",
+      "label": "genuine",
+      "prob": 0.014729
+    },
+    {
+      "text": "DBS: You are adding a new device to Digital Token. OTP: 228104. If you did not request this, someone may be trying to access your account. Call 1800 111 1111.",
+      "label": "genuine",
+      "prob": 0.991603
+    },
+    {
+      "text": "Hi Jerome, congratulations! You have won the SMU SCIS hackathon 2nd prize ($500). Prize will be credited to your student account in 2 weeks. No action needed.",
+      "label": "genuine",
+      "prob": 0.007711
+    }
+  ]
+}

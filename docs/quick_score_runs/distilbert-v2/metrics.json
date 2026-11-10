@@ -1,0 +1,13 @@
+{
+  "base_model": "distilbert/distilbert-base-uncased",
+  "examples": 7267,
+  "train_examples": 6541,
+  "val_examples": 726,
+  "epochs": 2,
+  "lr": 2e-05,
+  "max_length": 128,
+  "class_weights": "balanced",
+  "train_loss": 0.12290467496282219,
+  "val_loss_after": 0.03492690622806549,
+  "val_f1_after": 0.9885057471264368
+}

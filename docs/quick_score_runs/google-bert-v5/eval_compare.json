@@ -1,0 +1,211 @@
+{
+  "status": "ok",
+  "source": "test",
+  "rows": 178,
+  "live_key": "bert:google-bert-v8:1794235130.6382844:None:1794218878.713652:1794145795.9481943:1794218878.6883965",
+  "threshold": 0.5,
+  "candidate": {
+    "n": 178,
+    "accuracy": {
+      "value": 0.9269662921348315,
+      "low": 0.8790669499022054,
+      "high": 0.9568253871647806,
+      "n": 178.0
+    },
+    "precision": {
+      "value": 0.9595959595959596,
+      "low": 0.9006783167602219,
+      "high": 0.9841776170253278,
+      "n": 99.0
+    },
+    "recall": {
+      "value": 0.9134615384615384,
+      "low": 0.8436613378211323,
+      "high": 0.953804575147518,
+      "n": 104.0
+    },
+    "f1": 0.9359605911330049,
+    "unreadable": 0,
+    "confusion": {
+      "scam": {
+        "likely_scam": 95,
+        "likely_genuine": 9
+      },
+      "genuine": {
+        "likely_genuine": 70,
+        "likely_scam": 4
+      }
+    },
+    "false_positives": {
+      "count": 4,
+      "of": 74
+    }
+  },
+  "live": {
+    "n": 178,
+    "accuracy": {
+      "value": 0.9438202247191011,
+      "low": 0.8996864012187442,
+      "high": 0.9692016859956225,
+      "n": 178.0
+    },
+    "precision": {
+      "value": 0.9433962264150944,
+      "low": 0.8819750370792868,
+      "high": 0.9738027374615065,
+      "n": 106.0
+    },
+    "recall": {
+      "value": 0.9615384615384616,
+      "low": 0.9052510772234701,
+      "high": 0.9849434302764186,
+      "n": 104.0
+    },
+    "f1": 0.9523809523809523,
+    "unreadable": 0,
+    "confusion": {
+      "scam": {
+        "likely_scam": 100,
+        "likely_genuine": 4
+      },
+      "genuine": {
+        "likely_genuine": 68,
+        "likely_scam": 6
+      }
+    },
+    "false_positives": {
+      "count": 6,
+      "of": 74
+    }
+  },
+  "live_model": "hf:hf_model",
+  "models": [
+    {
+      "role": "candidate",
+      "label": "google-bert-v5 (this run)",
+      "model": null,
+      "metrics": {
+        "n": 178,
+        "accuracy": {
+          "value": 0.9269662921348315,
+          "low": 0.8790669499022054,
+          "high": 0.9568253871647806,
+          "n": 178.0
+        },
+        "precision": {
+          "value": 0.9595959595959596,
+          "low": 0.9006783167602219,
+          "high": 0.9841776170253278,
+          "n": 99.0
+        },
+        "recall": {
+          "value": 0.9134615384615384,
+          "low": 0.8436613378211323,
+          "high": 0.953804575147518,
+          "n": 104.0
+        },
+        "f1": 0.9359605911330049,
+        "unreadable": 0,
+        "confusion": {
+          "scam": {
+            "likely_scam": 95,
+            "likely_genuine": 9
+          },
+          "genuine": {
+            "likely_genuine": 70,
+            "likely_scam": 4
+          }
+        },
+        "false_positives": {
+          "count": 4,
+          "of": 74
+        }
+      }
+    },
+    {
+      "role": "live",
+      "label": "Live model: google-bert-v8",
+      "model": "hf:hf_model",
+      "metrics": {
+        "n": 178,
+        "accuracy": {
+          "value": 0.9438202247191011,
+          "low": 0.8996864012187442,
+          "high": 0.9692016859956225,
+          "n": 178.0
+        },
+        "precision": {
+          "value": 0.9433962264150944,
+          "low": 0.8819750370792868,
+          "high": 0.9738027374615065,
+          "n": 106.0
+        },
+        "recall": {
+          "value": 0.9615384615384616,
+          "low": 0.9052510772234701,
+          "high": 0.9849434302764186,
+          "n": 104.0
+        },
+        "f1": 0.9523809523809523,
+        "unreadable": 0,
+        "confusion": {
+          "scam": {
+            "likely_scam": 100,
+            "likely_genuine": 4
+          },
+          "genuine": {
+            "likely_genuine": 68,
+            "likely_scam": 6
+          }
+        },
+        "false_positives": {
+          "count": 6,
+          "of": 74
+        }
+      }
+    },
+    {
+      "role": "baseline",
+      "label": "Original repo model (baseline)",
+      "model": "tfidf-logreg-scamlens",
+      "metrics": {
+        "n": 178,
+        "accuracy": {
+          "value": 0.7303370786516854,
+          "low": 0.6607843985191563,
+          "high": 0.7901575201617176,
+          "n": 178.0
+        },
+        "precision": {
+          "value": 0.8414634146341463,
+          "low": 0.7474193597033629,
+          "high": 0.9049449951082902,
+          "n": 82.0
+        },
+        "recall": {
+          "value": 0.6634615384615384,
+          "low": 0.5682644758725169,
+          "high": 0.7470127455336936,
+          "n": 104.0
+        },
+        "f1": 0.7419354838709677,
+        "unreadable": 0,
+        "confusion": {
+          "scam": {
+            "likely_scam": 69,
+            "likely_genuine": 35
+          },
+          "genuine": {
+            "likely_genuine": 61,
+            "likely_scam": 13
+          }
+        },
+        "false_positives": {
+          "count": 13,
+          "of": 74
+        }
+      }
+    }
+  ],
+  "warnings": []
+}

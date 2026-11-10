@@ -1,0 +1,17 @@
+{
+  "base_model": "google-bert/bert-base-uncased",
+  "epochs": 2,
+  "lr": 4e-05,
+  "batch_size": 8,
+  "max_length": 192,
+  "warmup_ratio": 0.1,
+  "weight_decay": 0.01,
+  "scheduler": "linear",
+  "class_weights": "balanced",
+  "val_ratio": 0.2,
+  "seed": 42,
+  "gpu": "a40",
+  "hours": 2,
+  "dataset_sha256": "a347f8eb27ae4db455f8e5523e0a983f89bd6be2cbc0af93775291fa5de1ed9b",
+  "test_sha256": "7ffae3e4dad2531b825b5e9ab44278eb3a9e5d09a3e6b4c140ea32bf21e8be23"
+}
