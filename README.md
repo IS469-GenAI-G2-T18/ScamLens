@@ -53,7 +53,7 @@ cd mcp && ../.venv/bin/python -c "from scamlens_tools.quick_score import quick_s
 
 #### Getting the quick_score Models
 
-The model above, `google-bert-v8`, is the one ScamLens runs with. The 16 other models that were trained and compared are in the [ScamLens quick_score models](https://huggingface.co/collections/danjai/scamlens-quick-score-models-6af289e25ee488d829e83f40) collection. Their settings and scores are in [docs/quick_score_runs/](docs/quick_score_runs/README.md). To try another one, add its name: `.venv/bin/python scripts/quick_score_hub.py pull distilbert-v2`. The web app lists the models you have downloaded on the **Fine-tune** page, **quick_score** tab, where you can also switch between them.
+The model above, `google-bert-v8`, is the one ScamLens runs with. The 16 other models that were trained and compared are in the [ScamLens quick_score models](https://huggingface.co/collections/danjai/scamlens-quick-score-models-6af289e25ee488d829e83f40) collection. Their settings and scores are in [docs/quick_score_runs/](docs/quick_score_runs/README.md). To try another one, add its name: `.venv/bin/python scripts/quick_score_hub.py pull distilbert-v2`. To download all of them (about 6 GB), run `.venv/bin/python scripts/quick_score_hub.py pull --all`. The web app lists the models you have downloaded on the **Fine-tune** page, **quick_score** tab, where you can also switch between them.
 
 ## Run
 
