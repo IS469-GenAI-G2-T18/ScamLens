@@ -1,14 +1,17 @@
+%% architecture_simple.png is now exported from architecture_simple.svg
+%% (rsvg-convert -w 3200 architecture_simple.svg -o architecture_simple.png).
+%% This file is kept as a text version; keep its labels in step with the SVG.
 graph LR
   U(["👤 User<br/>pastes a suspicious message"])
 
   subgraph S["ScamLens agent"]
     direction LR
-    G["1. Guardrails<br/>find links, numbers, emails<br/>block hidden instructions"]
+    G["1. Guardrails<br/>find links, numbers, emails<br/>flag hidden instructions, mask personal data"]
     I["2. Investigator<br/>decides which checks to run"]
     R["4. Reviewer<br/>is every claim backed by evidence?"]
   end
 
-  B{{"🧠 LLM<br/>Qwen2.5"}}
+  B{{"🧠 LLM<br/>Qwen3-14B"}}
 
   subgraph T["3. Tools (MCP server)"]
     direction LR
@@ -30,15 +33,16 @@ graph LR
     end
   end
 
-  W[("🌐 Internet lookups<br/>domain age, blocklists")]
-  V(["✅ Verdict<br/>scam / unsure / genuine<br/>+ evidence + next steps"])
+  W[("🌐 Internet lookups<br/>redirects, domain age, certificates, blocklists")]
+  V(["✅ Verdict<br/>likely scam / unsure / likely genuine<br/>+ evidence + next steps"])
 
   U --> G --> I
   I <-->|thinks with| B
   I <-->|calls| T
   T1 & T4 -.-> W
   I --> R
-  R -->|missing evidence: check more| I
+  R <-->|checks with| B
+  R -->|missing evidence: check more (once)| I
   R -->|approved| V
 
   classDef user fill:#e8f1ff,stroke:#3b6fd4,color:#111

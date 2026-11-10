@@ -1,4 +1,6 @@
 @startuml ScamLens
+' architecture_simple.png is now exported from architecture_simple.svg.
+' This file is kept as a text version; keep its labels in step with the SVG.
 left to right direction
 skinparam shadowing false
 skinparam defaultFontName Arial
@@ -13,12 +15,12 @@ skinparam package {
 actor "User\npastes a suspicious message" as U #E8F1FF
 
 package "ScamLens agent" {
-  rectangle "1. Guardrails\nfind links, numbers, emails\nblock hidden instructions" as G #FFF4E0
+  rectangle "1. Guardrails\nfind links, numbers, emails\nflag hidden instructions, mask personal data" as G #FFF4E0
   rectangle "2. Investigator\ndecides which checks to run" as I #FFF4E0
   rectangle "4. Reviewer\nis every claim backed by evidence?" as R #FFF4E0
 }
 
-rectangle "LLM\nQwen2.5" as B #F3E8FF
+rectangle "LLM\nQwen3-14B" as B #F3E8FF
 
 package "3. Tools (MCP server)" as T {
   package "Check who and where" {
@@ -36,8 +38,8 @@ package "3. Tools (MCP server)" as T {
   }
 }
 
-database "Internet lookups\ndomain age, blocklists" as W #F3E8FF
-rectangle "Verdict\nscam / unsure / genuine\n+ evidence + next steps" as V #E8F1FF
+database "Internet lookups\nredirects, domain age,\ncertificates, blocklists" as W #F3E8FF
+rectangle "Verdict\nlikely scam / unsure / likely genuine\n+ evidence + next steps" as V #E8F1FF
 
 U --> G
 G --> I
@@ -46,6 +48,7 @@ I <--> T : calls
 T1 ..> W
 T4 ..> W
 I --> R
-R --> I : missing evidence:\ncheck more
+R <--> B : checks with
+R --> I : missing evidence:\ncheck more (once)
 R --> V : approved
 @enduml

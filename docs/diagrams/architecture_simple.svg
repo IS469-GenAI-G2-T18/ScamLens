@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" width="1600" height="800">
+<!-- ScamLens simple architecture. Source of architecture_simple.png: rsvg-convert -w 3200 architecture_simple.svg -o architecture_simple.png -->
+<defs>
+<marker id="ae" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L10 5L0 9Z" fill="#64748b"/></marker>
+<marker id="as" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M10 1L0 5L10 9Z" fill="#64748b"/></marker>
+<filter id="shadow" x="-10%" y="-20%" width="120%" height="150%">
+<feGaussianBlur in="SourceAlpha" stdDeviation="3"/><feOffset dy="2" result="b"/>
+<feComponentTransfer><feFuncA type="linear" slope="0.14"/></feComponentTransfer>
+<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+<rect width="1600" height="800" fill="#ffffff"/>
+<text x="32" y="52" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#0f172a" text-anchor="start" >ScamLens architecture</text>
+<text x="32" y="78" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#475569" text-anchor="start" >How ScamLens checks a suspicious message</text>
+<rect x="296" y="112" width="1008" height="192" rx="14" fill="#f8fafc" stroke="#e2e8f0"/>
+<text x="320" y="141" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#475569" text-anchor="start" letter-spacing="1.2">SCAMLENS AGENT</text>
+<rect x="296" y="500" width="1008" height="252" rx="14" fill="#f8fafc" stroke="#e2e8f0"/>
+<circle cx="331" cy="526" r="11" fill="#059669"/>
+<text x="331" y="530.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#ffffff" text-anchor="middle" >3</text>
+<text x="350" y="530.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#475569" text-anchor="start" letter-spacing="1.2">TOOLS (MCP SERVER)</text>
+<path d="M216 232H319" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#ae)"/>
+<path d="M600 232H659" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#ae)"/>
+<path d="M940 232H999" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#ae)"/>
+<path d="M1280 232H1383" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#ae)"/>
+<path d="M1140 184V164Q1140 156 1132 156H808Q800 156 800 164V183" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#ae)"/>
+<path d="M740 281V499" fill="none" stroke="#64748b" stroke-width="1.6" marker-start="url(#as)" marker-end="url(#ae)"/>
+<path d="M880 281V392Q880 400 888 400H999" fill="none" stroke="#64748b" stroke-width="1.6" marker-start="url(#as)" marker-end="url(#ae)"/>
+<path d="M1140 281V359" fill="none" stroke="#64748b" stroke-width="1.6" marker-start="url(#as)" marker-end="url(#ae)"/>
+<path d="M334 612H217" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#ae)"/>
+<path d="M334 684H217" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#ae)"/>
+<rect x="32" y="184" width="184" height="96" rx="8" fill="#2563eb" filter="url(#shadow)"/>
+<path d="M36 184H208a8 8 0 0 1 8 8V272a8 8 0 0 1 -8 8H36Z" fill="#ffffff"/>
+<path d="M36 184.5H208a7.5 7.5 0 0 1 7.5 7.5V272a7.5 7.5 0 0 1 -7.5 7.5H36" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<text x="52" y="217" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#0f172a" text-anchor="start" >User</text>
+<text x="52" y="240" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start" >pastes a suspicious</text>
+<text x="52" y="257" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start" >message</text>
+<rect x="320" y="184" width="280" height="96" rx="8" fill="#d97706" filter="url(#shadow)"/>
+<path d="M324 184H592a8 8 0 0 1 8 8V272a8 8 0 0 1 -8 8H324Z" fill="#ffffff"/>
+<path d="M324 184.5H592a7.5 7.5 0 0 1 7.5 7.5V272a7.5 7.5 0 0 1 -7.5 7.5H324" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<circle cx="351" cy="213" r="11" fill="#d97706"/>
+<text x="351" y="217.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#ffffff" text-anchor="middle" >1</text>
+<text x="371" y="218.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#0f172a" text-anchor="start" >Guardrails</text>
+<text x="340" y="244" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start" >find links, numbers, emails</text>
+<text x="340" y="261" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start" >flag hidden instructions, mask personal data</text>
+<rect x="660" y="184" width="280" height="96" rx="8" fill="#d97706" filter="url(#shadow)"/>
+<path d="M664 184H932a8 8 0 0 1 8 8V272a8 8 0 0 1 -8 8H664Z" fill="#ffffff"/>
+<path d="M664 184.5H932a7.5 7.5 0 0 1 7.5 7.5V272a7.5 7.5 0 0 1 -7.5 7.5H664" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<circle cx="691" cy="213" r="11" fill="#d97706"/>
+<text x="691" y="217.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#ffffff" text-anchor="middle" >2</text>
+<text x="711" y="218.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#0f172a" text-anchor="start" >Investigator</text>
+<text x="680" y="244" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start" >decides which checks to run</text>
+<rect x="1000" y="184" width="280" height="96" rx="8" fill="#d97706" filter="url(#shadow)"/>
+<path d="M1004 184H1272a8 8 0 0 1 8 8V272a8 8 0 0 1 -8 8H1004Z" fill="#ffffff"/>
+<path d="M1004 184.5H1272a7.5 7.5 0 0 1 7.5 7.5V272a7.5 7.5 0 0 1 -7.5 7.5H1004" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<circle cx="1031" cy="213" r="11" fill="#d97706"/>
+<text x="1031" y="217.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#ffffff" text-anchor="middle" >4</text>
+<text x="1051" y="218.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#0f172a" text-anchor="start" >Reviewer</text>
+<text x="1020" y="244" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start" >is every claim backed by evidence?</text>
+<rect x="1384" y="176" width="184" height="112" rx="8" fill="#2563eb" filter="url(#shadow)"/>
+<path d="M1388 176H1560a8 8 0 0 1 8 8V280a8 8 0 0 1 -8 8H1388Z" fill="#ffffff"/>
+<path d="M1388 176.5H1560a7.5 7.5 0 0 1 7.5 7.5V280a7.5 7.5 0 0 1 -7.5 7.5H1388" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<text x="1404" y="207" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#0f172a" text-anchor="start" >Verdict</text>
+<text x="1404" y="230" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start" >likely scam / unsure /</text>
+<text x="1404" y="247" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start" >likely genuine</text>
+<text x="1404" y="264" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start" >+ evidence + next steps</text>
+<rect x="1000" y="360" width="280" height="80" rx="8" fill="#7c3aed" filter="url(#shadow)"/>
+<path d="M1004 360H1272a8 8 0 0 1 8 8V432a8 8 0 0 1 -8 8H1004Z" fill="#ffffff"/>
+<path d="M1004 360.5H1272a7.5 7.5 0 0 1 7.5 7.5V432a7.5 7.5 0 0 1 -7.5 7.5H1004" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<text x="1020" y="394" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#0f172a" text-anchor="start" >LLM</text>
+<text x="1020" y="416" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start" >Qwen3-14B</text>
+<rect x="320" y="548" width="452" height="180" rx="10" fill="#eef2f6" stroke="#dde3ea"/>
+<text x="334" y="571" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#64748b" text-anchor="start" letter-spacing="1.2">CHECK WHO AND WHERE</text>
+<rect x="334" y="582" width="206" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
+<path d="M338 582H532a8 8 0 0 1 8 8V634a8 8 0 0 1 -8 8H338Z" fill="#ffffff"/>
+<path d="M338 582.5H532a7.5 7.5 0 0 1 7.5 7.5V634a7.5 7.5 0 0 1 -7.5 7.5H338" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<text x="350" y="607" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="13" font-weight="600" fill="#0f172a" text-anchor="start" >check_link</text>
+<text x="350" y="626" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >fake or new website?</text>
+<rect x="552" y="582" width="206" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
+<path d="M556 582H750a8 8 0 0 1 8 8V634a8 8 0 0 1 -8 8H556Z" fill="#ffffff"/>
+<path d="M556 582.5H750a7.5 7.5 0 0 1 7.5 7.5V634a7.5 7.5 0 0 1 -7.5 7.5H556" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<text x="568" y="607" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="13" font-weight="600" fill="#0f172a" text-anchor="start" >check_sender</text>
+<text x="568" y="626" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >real number or sender?</text>
+<rect x="334" y="654" width="206" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
+<path d="M338 654H532a8 8 0 0 1 8 8V706a8 8 0 0 1 -8 8H338Z" fill="#ffffff"/>
+<path d="M338 654.5H532a7.5 7.5 0 0 1 7.5 7.5V706a7.5 7.5 0 0 1 -7.5 7.5H338" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<text x="350" y="679" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="13" font-weight="600" fill="#0f172a" text-anchor="start" >check_qr</text>
+<text x="350" y="698" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >where does the QR / PayNow go?</text>
+<rect x="552" y="654" width="206" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
+<path d="M556 654H750a8 8 0 0 1 8 8V706a8 8 0 0 1 -8 8H556Z" fill="#ffffff"/>
+<path d="M556 654.5H750a7.5 7.5 0 0 1 7.5 7.5V706a7.5 7.5 0 0 1 -7.5 7.5H556" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<text x="568" y="679" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="13" font-weight="600" fill="#0f172a" text-anchor="start" >check_email_headers</text>
+<text x="568" y="698" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >email really from them?</text>
+<rect x="792" y="548" width="234" height="180" rx="10" fill="#eef2f6" stroke="#dde3ea"/>
+<text x="806" y="571" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#64748b" text-anchor="start" letter-spacing="1.2">READ THE WORDING</text>
+<rect x="806" y="582" width="206" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
+<path d="M810 582H1004a8 8 0 0 1 8 8V634a8 8 0 0 1 -8 8H810Z" fill="#ffffff"/>
+<path d="M810 582.5H1004a7.5 7.5 0 0 1 7.5 7.5V634a7.5 7.5 0 0 1 -7.5 7.5H810" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<text x="822" y="607" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="13" font-weight="600" fill="#0f172a" text-anchor="start" >check_conversation</text>
+<text x="822" y="626" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >chat building up to a scam?</text>
+<rect x="806" y="654" width="206" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
+<path d="M810 654H1004a8 8 0 0 1 8 8V706a8 8 0 0 1 -8 8H810Z" fill="#ffffff"/>
+<path d="M810 654.5H1004a7.5 7.5 0 0 1 7.5 7.5V706a7.5 7.5 0 0 1 -7.5 7.5H810" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<text x="822" y="679" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="13" font-weight="600" fill="#0f172a" text-anchor="start" >quick_score</text>
+<text x="822" y="698" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >scam-like wording, 0 to 1</text>
+<rect x="1046" y="548" width="234" height="180" rx="10" fill="#eef2f6" stroke="#dde3ea"/>
+<text x="1060" y="571" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#64748b" text-anchor="start" letter-spacing="1.2">COMPARE WITH KNOWN SCAMS</text>
+<rect x="1060" y="582" width="206" height="60" rx="8" fill="#059669" filter="url(#shadow)"/>
+<path d="M1064 582H1258a8 8 0 0 1 8 8V634a8 8 0 0 1 -8 8H1064Z" fill="#ffffff"/>
+<path d="M1064 582.5H1258a7.5 7.5 0 0 1 7.5 7.5V634a7.5 7.5 0 0 1 -7.5 7.5H1064" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<text x="1076" y="607" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="13" font-weight="600" fill="#0f172a" text-anchor="start" >search_advisories</text>
+<text x="1076" y="626" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >matches police scam warnings</text>
+<rect x="32" y="592" width="184" height="112" rx="8" fill="#7c3aed" filter="url(#shadow)"/>
+<path d="M36 592H208a8 8 0 0 1 8 8V696a8 8 0 0 1 -8 8H36Z" fill="#ffffff"/>
+<path d="M36 592.5H208a7.5 7.5 0 0 1 7.5 7.5V696a7.5 7.5 0 0 1 -7.5 7.5H36" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<text x="52" y="636" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#0f172a" text-anchor="start" >Internet lookups</text>
+<text x="52" y="659" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start" >redirects, domain age,</text>
+<text x="52" y="676" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start" >certificates, blocklists</text>
+<rect x="854.2" y="146" width="231.5" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="970" y="160" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155" text-anchor="middle" >missing evidence: check more (once)</text>
+<rect x="715.8" y="390" width="48.5" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="740" y="404" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155" text-anchor="middle" >calls</text>
+<rect x="837.5" y="330" width="85.1" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="880" y="344" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155" text-anchor="middle" >thinks with</text>
+<rect x="1097.5" y="316" width="85.1" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="1140" y="330" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155" text-anchor="middle" >checks with</text>
+<text x="1344" y="222" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155" text-anchor="middle" >approved</text>
+</svg>
