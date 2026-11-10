@@ -2,17 +2,17 @@
 %% (rsvg-convert -w 3600 architecture_detailed.svg -o architecture_detailed.png).
 %% This file is kept as a text version; keep its labels in step with the SVG.
 graph TD
-  %% ScamLens system architecture
+  %% ScamLens system architecture. Numbers 1 to 6 follow one message through the system.
   subgraph CT["Clients"]
     UI["ScamLens web app<br/>web/ (FastAPI + React)"]
     CLI["CLI / batch runner<br/>python -m agent, run_batch()"]
   end
 
   subgraph AG["Agent (agent/)"]
-    GR["Guardrails<br/>mask personal data, extract links, numbers, emails<br/>flag hidden instructions as notes"]
-    INV["Investigator loop<br/>up to 10 tool calls, 10 turns<br/>ends with submit_verdict"]
-    REV["Reviewer<br/>citation check + LLM claim check<br/>sends back once"]
-    TR["Tracing<br/>traces/group/run_id.jsonl"]
+    GR["1. Guardrails<br/>mask personal data, extract links, numbers, emails<br/>flag hidden instructions as notes"]
+    INV["2. Investigator loop<br/>up to 10 tool calls, 10 turns<br/>ends with submit_verdict"]
+    REV["4. Reviewer<br/>citation check + LLM claim check<br/>sends back once"]
+    TR["6. Tracing<br/>traces/group/run_id.jsonl"]
     TC["MCP client<br/>tools_client.py"]
   end
 
@@ -21,7 +21,7 @@ graph TD
     OL["Ollama on laptop<br/>qwen3:14b"]
   end
 
-  subgraph MCP["MCP tool server (mcp/server.py, stdio)"]
+  subgraph MCP["3. MCP tool server (mcp/server.py, stdio)"]
     T1["check_link"]
     T2["check_sender"]
     T3["check_email_headers"]
@@ -46,7 +46,7 @@ graph TD
     BL["Google Safe Browsing<br/>URLhaus (need API keys)"]
   end
 
-  subgraph TRN["Training (SMU GPU cluster)"]
+  subgraph TRN["Training (SMU GPU cluster, offline)"]
     FT["LLM fine-tuning<br/>QLoRA, cluster/finetune.py"]
     QST["quick_score training<br/>cluster/quick_score_train.py"]
     HF["Hugging Face Hub<br/>danjai/scamlens-qs-name"]
@@ -61,11 +61,11 @@ graph TD
   GR --> INV
   INV --> REV
   REV -->|sent back once if evidence is missing| INV
-  REV -->|verdict + live trace SSE| UI
+  REV -->|5. verdict + live trace SSE| UI
   AG <-->|LLM calls| LLM
   INV <--> TC
   TC <-->|MCP over stdio| MCP
-  TR -.->|traces| EVAL
+  TR -.->|6. traces| EVAL
 
   T1 --> LK
   T1 & T2 & T3 --> REF

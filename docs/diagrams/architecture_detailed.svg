@@ -11,7 +11,7 @@
 </defs>
 <rect width="1800" height="1050" fill="#ffffff"/>
 <text x="32" y="52" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#0f172a" text-anchor="start" >ScamLens architecture (detailed)</text>
-<text x="32" y="78" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#475569" text-anchor="start" >Components, model serving, tools, data and external services</text>
+<text x="32" y="78" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#475569" text-anchor="start" >Components, model serving, tools, data and external services. Follow the numbers 1 to 6 to see how one message is checked.</text>
 <rect x="32" y="112" width="280" height="140" rx="14" fill="#f8fafc" stroke="#e2e8f0"/>
 <text x="56" y="141.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#475569" text-anchor="start" letter-spacing="1.2">LEGEND</text>
 <rect x="352" y="112" width="928" height="140" rx="14" fill="#f8fafc" stroke="#e2e8f0"/>
@@ -39,7 +39,7 @@
 <text x="422.4" y="901.5" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#64748b" text-anchor="start" >mcp/data/</text>
 <rect x="32" y="600" width="280" height="416" rx="14" fill="#f8fafc" stroke="#e2e8f0"/>
 <text x="56" y="629.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#475569" text-anchor="start" letter-spacing="1.2">TRAINING</text>
-<text x="138.8" y="629.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" >SMU GPU cluster</text>
+<text x="138.8" y="629.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" >SMU GPU cluster, offline</text>
 <rect x="56" y="149" width="10" height="10" rx="2" fill="#2563eb"/>
 <text x="74" y="158" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >Clients</text>
 <rect x="184" y="149" width="10" height="10" rx="2" fill="#d97706"/>
@@ -56,6 +56,22 @@
 <text x="100" y="237" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >calls / data</text>
 <path d="M184 233H220" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#ae)"/>
 <text x="228" y="237" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" >network</text>
+<rect x="1320" y="112" width="448" height="140" rx="14" fill="#f8fafc" stroke="#e2e8f0"/>
+<text x="1344" y="141.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#475569" text-anchor="start" letter-spacing="1.2">HOW ONE MESSAGE IS CHECKED</text>
+<g font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">
+<circle cx="1351" cy="158" r="7.5" fill="#d97706"/><text x="1351" y="161.5" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+<text x="1366" y="162"><tspan font-weight="600" fill="#0f172a">Guardrails</tspan> mask personal data, pull out links and numbers</text>
+<circle cx="1351" cy="174" r="7.5" fill="#d97706"/><text x="1351" y="177.5" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+<text x="1366" y="178"><tspan font-weight="600" fill="#0f172a">Investigator</tspan> asks the LLM which check to run next</text>
+<circle cx="1351" cy="190" r="7.5" fill="#059669"/><text x="1351" y="193.5" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<text x="1366" y="194"><tspan font-weight="600" fill="#0f172a">Tools</tspan> run each check, using the data and the internet</text>
+<circle cx="1351" cy="206" r="7.5" fill="#d97706"/><text x="1351" y="209.5" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+<text x="1366" y="210"><tspan font-weight="600" fill="#0f172a">Reviewer</tspan> checks every claim, or sends back to 2 once</text>
+<circle cx="1351" cy="222" r="7.5" fill="#2563eb"/><text x="1351" y="225.5" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+<text x="1366" y="226"><tspan font-weight="600" fill="#0f172a">Verdict</tspan> and live trace stream back to the web app</text>
+<circle cx="1351" cy="238" r="7.5" fill="#0891b2"/><text x="1351" y="241.5" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
+<text x="1366" y="242"><tspan font-weight="600" fill="#0f172a">Trace</tspan> is saved for evaluation (offline)</text>
+</g>
 <path d="M900 232V272H500" fill="none" stroke="#64748b" stroke-width="1.6"/>
 <path d="M500 232V339" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#ae)"/>
 <path d="M1126 340V233" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#ae)"/>
@@ -113,7 +129,9 @@
 <rect x="376" y="484" width="250" height="56" rx="8" fill="#d97706" filter="url(#shadow)"/>
 <path d="M380 484H618a8 8 0 0 1 8 8V532a8 8 0 0 1 -8 8H380Z" fill="#ffffff"/>
 <path d="M380 484.5H618a7.5 7.5 0 0 1 7.5 7.5V532a7.5 7.5 0 0 1 -7.5 7.5H380" fill="none" stroke="#cbd5e1" stroke-width="1"/>
-<text x="394" y="505" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#0f172a" text-anchor="start" >Tracing</text>
+<circle cx="404" cy="500" r="10" fill="#0891b2"/>
+<text x="404" y="504" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle" >6</text>
+<text x="422" y="505" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#0f172a" text-anchor="start" >Tracing</text>
 <text x="394" y="526" font-family="Menlo, Monaco, 'Courier New', monospace" font-size="11" font-weight="400" fill="#475569" text-anchor="start" >traces/&lt;group&gt;/&lt;run_id&gt;.jsonl</text>
 <rect x="676" y="484" width="580" height="56" rx="8" fill="#d97706" filter="url(#shadow)"/>
 <path d="M680 484H1248a8 8 0 0 1 8 8V532a8 8 0 0 1 -8 8H680Z" fill="#ffffff"/>
@@ -272,4 +290,6 @@
 <rect x="1085.2" y="842" width="109.5" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
 <text x="1140" y="856" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155" text-anchor="middle" >record / replay</text>
 <text x="344" y="503" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155" text-anchor="middle" >traces</text>
+<circle cx="1023" cy="272" r="10" fill="#2563eb"/>
+<text x="1023" y="276" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle" >5</text>
 </svg>
