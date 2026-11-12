@@ -124,13 +124,17 @@ async def review(verdict: Verdict, evidence: dict[str, dict], llm, cfg: AgentCon
     layer = "citations"
     risk_objection = False
 
-    if not issues and cfg.use_llm_reviewer and verdict.findings:
+    signs = hard_warning_signs(evidence)
+    # A draft with no findings has nothing to check claim by claim, but its risk level still needs judging when a
+    # check found a warning sign: otherwise "likely_genuine" with no findings skips review past a look-alike link.
+    if not issues and cfg.use_llm_reviewer and (verdict.findings or signs):
         layer = "llm"
         cited_ids = {eid for f in verdict.findings for eid in f.evidence}
         cited = {eid: evidence[eid] for eid in sorted(cited_ids)}
-        # Uncited sender/link/header checks too, so a draft can't hide an "official sender" result by not citing it.
+        # Uncited sender/link/header checks too, so a draft can't hide an "official sender" result by not citing it,
+        # and uncited warning signs, so it can't hide those either.
         other = {eid: e for eid, e in sorted(evidence.items())
-                 if eid not in cited_ids and e.get("tool") in CONTEXT_TOOLS}
+                 if eid not in cited_ids and (e.get("tool") in CONTEXT_TOOLS or eid in signs)}
         resp = await llm.chat(
             [{"role": "system", "content": REVIEWER_SYSTEM},
              {"role": "user", "content": reviewer_user_message(verdict.model_dump(), cited, other, message)}],

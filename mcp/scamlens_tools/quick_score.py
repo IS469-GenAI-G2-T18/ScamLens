@@ -387,7 +387,13 @@ def quick_score(text: str) -> dict:
 
     # 2. Auto-detect trained HuggingFace model in mcp/data/quick_score/hf_model/
     if (DEFAULT_HF_DIR / "config.json").exists():
-        return _score_with_hf(cleaned, str(DEFAULT_HF_DIR))
+        try:
+            return _score_with_hf(cleaned, str(DEFAULT_HF_DIR))
+        except Exception as e:  # torch missing, broken download, out of memory: fall back instead of failing
+            fallback = (_score_with_linear_json(cleaned, str(DEFAULT_LINEAR_JSON)) if DEFAULT_LINEAR_JSON.exists()
+                        else _score_builtin(cleaned))
+            return {**fallback, "note": f"{fallback['note']} The fine-tuned model could not be loaded "
+                                        f"({type(e).__name__}), so a simpler model scored this."}
 
     # 3. Auto-detect trained portable linear model in mcp/data/quick_score/linear_model.json
     if DEFAULT_LINEAR_JSON.exists():

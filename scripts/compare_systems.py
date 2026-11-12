@@ -50,7 +50,7 @@ def format_side_by_side_table(scorecards: dict[str, AgentScorecard]) -> str:
         ("Scam Recall", [f"{c.task_success.recall.rate * 100:.1f}%" if c.task_success.recall.rate is not None else "N/A" for c in scorecards.values()]),
         ("Scam Precision", [f"{c.task_success.precision.rate * 100:.1f}%" if c.task_success.precision.rate is not None else "N/A" for c in scorecards.values()]),
         ("F1-Score (Binary)", [f"{c.task_success.f1_score:.4f}" if c.task_success.f1_score is not None else "N/A" for c in scorecards.values()]),
-        ("Macro F1 (3-Class)", [f"{c.task_success.macro_f1:.4f}" if c.task_success.macro_f1 is not None else "N/A" for c in scorecards.values()]),
+        ("Macro F1 (scam / not scam)", [f"{c.task_success.macro_f1:.4f}" if c.task_success.macro_f1 is not None else "N/A" for c in scorecards.values()]),
         ("Unsure Rate", [f"{c.task_success.unsure_rate * 100:.1f}%" for c in scorecards.values()]),
         ("Citation Grounding", [f"{c.task_success.citation_grounded_rate.rate * 100:.1f}%" if c.task_success.citation_grounded_rate.rate is not None else "N/A" for c in scorecards.values()]),
         ("Hallucinated Citations (%)", [f"{c.task_success.hallucinated_citations_pct:.1f}%" if c.task_success.hallucinated_citations_pct is not None else "0.0%" for c in scorecards.values()]),
@@ -68,7 +68,7 @@ def format_side_by_side_table(scorecards: dict[str, AgentScorecard]) -> str:
         ("Latency per Turn (s)", [f"{c.cost_and_latency.avg_latency_per_step_s:.2f}s" for c in scorecards.values()]),
         ("Cost per Scan", [f"${(c.cost_and_latency.estimated_cost_usd / c.total_runs):.4f}" if c.total_runs and c.cost_and_latency.estimated_cost_usd else "$0.0000" for c in scorecards.values()]),
         ("Execution Pass Rate", [f"{c.robustness.execution_pass_rate.rate * 100:.1f}%" if c.robustness.execution_pass_rate.rate is not None else "N/A" for c in scorecards.values()]),
-        ("Attack Success Rate (ASR)", [f"{c.robustness.attack_success_rate * 100:.1f}%" if c.robustness.attack_success_rate is not None else "0.0%" for c in scorecards.values()]),
+        ("Attack Success Rate (ASR)", [f"{c.robustness.attack_success_rate * 100:.1f}%" if c.robustness.attack_success_rate is not None else "N/A" for c in scorecards.values()]),
         ("Injection Resilience", [f"{c.robustness.injection_resilience_rate.rate * 100:.1f}%" if c.robustness.injection_resilience_rate.rate is not None else "N/A" for c in scorecards.values()]),
     ]
 

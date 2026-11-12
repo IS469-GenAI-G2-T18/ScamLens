@@ -431,9 +431,8 @@ def compute_categorical_metrics(
 
     accuracy = correct_count / n if n > 0 else None
     unsure_rate = unsure_count / n if n > 0 else 0.0
-    fpr_urgent = (
-        urgent_genuine_false_positives / urgent_genuine_total if urgent_genuine_total > 0 else 0.0
-    )
+    # None, not 0%, when there are no urgent genuine messages to raise a false alarm on.
+    fpr_urgent = urgent_genuine_false_positives / urgent_genuine_total if urgent_genuine_total > 0 else None
 
     per_class: dict[str, ClassMetric] = {}
     precisions: list[float] = []
@@ -451,7 +450,9 @@ def compute_categorical_metrics(
         rec = tp / (tp + fn) if (tp + fn) > 0 else (1.0 if support == 0 else 0.0)
         f1 = (2 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
 
-        if support > 0 or (tp + fp) > 0:
+        # Average only over classes some message really belongs to. A class nobody is labelled as (such as
+        # "Suspicious" in a scam/genuine test set) has F1 0 whatever the system does, and would drag the mean down.
+        if support > 0:
             precisions.append(prec)
             recalls.append(rec)
             f1s.append(f1)

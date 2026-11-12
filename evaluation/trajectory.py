@@ -57,6 +57,9 @@ KNOWN_TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
 }
 
 
+# The agent's tool budget (agent/config.py). Runs that use more than this many calls count as over budget.
+DEFAULT_TOOL_BUDGET = 10
+
 def infer_expected_tools(message: dict[str, Any]) -> set[str]:
     """Infers expected forensic tools based on input message modalities and artifacts."""
     if "expected_tools" in message and isinstance(message["expected_tools"], list):
@@ -501,7 +504,7 @@ def validate_mcp_arguments(tool_name: str, args: Any) -> tuple[bool, str | None]
 
 def detect_loops_and_budget(
     tool_calls: list[dict[str, Any]],
-    step_budget: int = 6,
+    step_budget: int = DEFAULT_TOOL_BUDGET,
 ) -> LoopDetectionMetric:
     """Analyzes dispatched tool calls for step budget adherence and runaway loops."""
     total_calls = len(tool_calls)
@@ -549,7 +552,7 @@ def evaluate_trajectory_run(
     run_dict: dict[str, Any],
     message: dict[str, Any],
     trace_events: list[dict[str, Any]],
-    step_budget: int = 6,
+    step_budget: int = DEFAULT_TOOL_BUDGET,
 ) -> dict[str, Any]:
     """Evaluates trajectory precision for a single execution trace."""
     expected_tools = infer_expected_tools(message)
@@ -629,7 +632,7 @@ def evaluate_trajectories(
     runs: Sequence[dict[str, Any] | Any],
     messages: Sequence[dict[str, Any]],
     traces: dict[str, list[dict[str, Any]]] | None = None,
-    step_budget: int = 6,
+    step_budget: int = DEFAULT_TOOL_BUDGET,
     stability_results: RobustnessStabilityReport | None = None,
 ) -> TrajectoryEvaluationReport:
     """Aggregates trajectory evaluation over a batch of runs and traces."""
@@ -741,7 +744,8 @@ def evaluate_trajectories(
         p90_lat = 0.0
 
     # Cascade calculation: settled without LLM or in 0/1 turns
-    cascade_settled = sum(1 for r in run_dicts if int(r.get("llm_calls", 2)) <= 1 or r.get("verdict_via") == "cascade")
+    # Only verdicts a cascade really settled. "One LLM call" is not the same thing: S1 and S2 always make one.
+    cascade_settled = sum(1 for r in run_dicts if r.get("verdict_via") == "cascade")
     share_cascade = cascade_settled / total_runs if total_runs > 0 else 0.0
 
     # Reviewer rejection and fix tracking from traces

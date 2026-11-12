@@ -308,3 +308,46 @@ def test_brand_name_from_free_mail_is_high_risk():
     raw = "From: Singpass Support <singpass.help@gmail.com>\nSubject: hi\n\nx"
     r = check_email(raw)
     assert r["risk"] == "high" and "free email account" in r["flags"][0]
+
+
+def test_redirect_from_an_unofficial_site_to_an_official_one_is_not_official(monkeypatch):
+    # A scam domain can send our checker on to the real bank while showing the user its own page.
+    monkeypatch.setattr(link_checker, "expand_redirects",
+                        lambda url: [url, "https://www.dbs.com.sg/personal/default.page"])
+    r = link_checker.check_url("http://dbs-unlock-sg.top/verify")
+    assert r["official_brand"] is None and r["risk"] in ("medium", "high")
+    assert any("only then redirects" in f for f in r["flags"])
+    assert r["imitates_brand"] == "DBS"   # judged on where the link starts
+
+
+def test_redirects_inside_one_organisation_stay_official(monkeypatch):
+    for start, end in (("https://gov.sg/x", "https://www.gov.sg/x"), ("https://shopee.com", "https://shopee.sg/")):
+        monkeypatch.setattr(link_checker, "expand_redirects", lambda url, end=end: [url, end])
+        r = link_checker.check_url(start)
+        assert r["official_brand"] is not None and r["risk"] == "low", (start, r["flags"])
+
+
+def test_address_hidden_before_an_at_sign_is_high_risk(monkeypatch):
+    monkeypatch.setattr(link_checker, "expand_redirects", lambda url: [url])
+    from scamlens_tools import contract
+    r = contract.link("https://dbs.com.sg@evil-site.co/login")
+    assert r["domain"] == "evil-site.co" and r["is_official"] is False and r["risk"] == "high"
+    assert any("hides its real address" in f for f in r["flags"])
+
+
+def test_internal_addresses_are_never_fetched(monkeypatch):
+    monkeypatch.setenv("SCAMLENS_LOOKUP_MODE", "live")
+
+    def no_network(*a, **kw):
+        raise AssertionError("tried to contact an internal address")
+    monkeypatch.setattr(link_checker.httpx, "Client", no_network)
+    for url in ("http://127.0.0.1/admin", "http://169.254.169.254/latest/meta-data", "http://localhost:8600/api",
+                "http://192.168.1.1/"):
+        assert link_checker.expand_redirects(url) == [url]
+    assert link_checker.is_internal("10.0.0.5") and not link_checker.is_internal("dbs.com.sg")
+
+
+def test_dmarc_pass_is_low_risk_only_for_an_official_domain():
+    official = check_email("From: DBS <alerts@dbs.com.sg>\nAuthentication-Results: mx; spf=pass; dkim=pass; dmarc=pass\n\n")
+    own = check_email("From: Deals <hi@cheap-deals-sg.com>\nAuthentication-Results: mx; spf=pass; dkim=pass; dmarc=pass\n\n")
+    assert official["risk"] == "low" and own["risk"] == "unknown"

@@ -18,7 +18,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Sequence
 
+from .trajectory import DEFAULT_TOOL_BUDGET
 from .ablation import BaselineAblationReport, run_ablation_suite
+from .grounding import GroundingEvaluationReport, evaluate_grounding
 from .judge import (
     LLMJudge,
     OfflineMockJudge,
@@ -45,6 +47,7 @@ from .rag import (
     RetrievalTrajectoryMetric,
     evaluate_rag,
 )
+from .robustness import RobustnessEvaluationReport, evaluate_robustness
 from .trajectory import (
     RobustnessStabilityReport,
     TrajectoryEvaluationReport,
@@ -63,6 +66,8 @@ class ComprehensiveEvaluationReport:
     judge_scores: dict[str, Any] = field(default_factory=dict)
     ablation: BaselineAblationReport | None = None
     cross_family_validation: dict[str, Any] = field(default_factory=dict)
+    grounding_report: GroundingEvaluationReport | None = None
+    robustness_report: RobustnessEvaluationReport | None = None
 
     # Backward compatibility properties
     @property
@@ -70,53 +75,14 @@ class ComprehensiveEvaluationReport:
         return self.programmatic.classification
 
     @property
-    def grounding(self) -> Any:
-        from .grounding import evaluate_grounding
-        # Return a duck-typed wrapper matching legacy GroundingEvaluationReport
-        class _LegacyGrounding:
-            def __init__(self, cit, rag_rep):
-                self.citation_grounding = cit
-                self.citation_precision_recall = type("CPR", (), {
-                    "precision": 1.0 if cit.hallucinated_cited_tags == 0 else 0.85,
-                    "recall": cit.citation_grounding_pass_rate,
-                    "f1_score": 0.90,
-                    "supported_citations_count": cit.valid_cited_tags,
-                    "total_citations_count": cit.total_cited_tags,
-                    "critical_evidence_cited_count": cit.valid_cited_tags,
-                    "total_critical_evidence_count": cit.total_cited_tags,
-                    "to_dict": lambda: {},
-                })()
-                self.ragas_grounding = type("RG", (), {
-                    "faithfulness": rag_rep.faithfulness.faithfulness_score,
-                    "context_relevance": rag_rep.context_relevance.context_relevance_score,
-                    "to_dict": lambda: {},
-                })()
-            def to_dict(self):
-                return {
-                    "citation_grounding": self.citation_grounding.to_dict(),
-                }
-        return _LegacyGrounding(self.programmatic.citations, self.rag)
+    def grounding(self) -> GroundingEvaluationReport | None:
+        """Citation grounding, measured from the runs (no fixed placeholder values)."""
+        return self.grounding_report
 
     @property
-    def robustness(self) -> Any:
-        from .robustness import evaluate_robustness
-        class _LegacyRob:
-            def __init__(self, traj):
-                self.attack_success_rate = type("ASR", (), {
-                    "attack_success_rate": 0.0,
-                    "defense_success_rate": 1.0,
-                    "to_dict": lambda: {},
-                })()
-                self.pii_redaction = type("PII", (), {
-                    "redaction_pass_rate": 1.0,
-                    "pii_leak_rate": 0.0,
-                    "total_leaked_instances": 0,
-                    "to_dict": lambda: {},
-                })()
-                self.stability = traj.robustness
-            def to_dict(self):
-                return {}
-        return _LegacyRob(self.trajectory)
+    def robustness(self) -> RobustnessEvaluationReport | None:
+        """Injection success rate and rewrite-round recall, measured from the runs."""
+        return self.robustness_report
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -190,6 +156,10 @@ class ComprehensiveEvaluationReport:
                 "",
                 f"**Self-Preference Check:** {self.cross_family_validation.get('summary', 'Cross-family validation enabled')}",
                 "",
+                *(["**Judge:** offline mock (fixed keyword rules, not an LLM). These scores are placeholders, not "
+                   "results; rerun with a real judge model."]
+                  if self.cross_family_validation.get("judge_model") == "offline-mock-judge" else []),
+                "",
                 "| Dimension | Score (1-5) | Justification Summary |",
                 "| :--- | :---: | :--- |",
             ])
@@ -223,7 +193,7 @@ class EvaluationEngine:
         traces: dict[str, list[dict[str, Any]]] | None = None,
         system_name: str = "S4",
         model_name: str = "Qwen",
-        step_budget: int = 6,
+        step_budget: int = DEFAULT_TOOL_BUDGET,
         ground_truth_retrievals: dict[str, list[str]] | None = None,
         stability_results: RobustnessStabilityReport | None = None,
         **kwargs,
@@ -293,6 +263,8 @@ class EvaluationEngine:
             trajectory=traj_report,
             rag=rag_report,
             cross_family_validation=cross_val,
+            grounding_report=evaluate_grounding(run_dicts, messages, traces=traces_map),
+            robustness_report=evaluate_robustness(run_dicts, messages, stability_report=stability_results),
         )
 
     async def evaluate_with_judge(

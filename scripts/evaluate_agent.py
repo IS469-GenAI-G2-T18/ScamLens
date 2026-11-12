@@ -38,6 +38,11 @@ def main():
     parser.add_argument("--output", default=None, help="Path to write JSON scorecard report")
     parser.add_argument("--markdown-output", default=None, help="Path to write Markdown scorecard report")
     parser.add_argument("--run-judge", action="store_true", help="Execute LLM-as-a-judge evaluation with bias controls")
+    parser.add_argument("--judge-model", default=None,
+                        help="Judge model id, ideally from a different family than the agent's. Without it, "
+                             "--run-judge uses the offline mock judge, whose scores are placeholders")
+    parser.add_argument("--judge-base-url", default=None, help="Judge server (default: the agent's LLM_BASE_URL)")
+    parser.add_argument("--judge-api-key", default=None, help="Judge API key (default: the agent's LLM_API_KEY)")
     parser.add_argument("-v", "--verbose", action="store_true", help="Print live agent trace events")
     args = parser.parse_args()
 
@@ -88,13 +93,20 @@ def main():
         if args.verbose:
             print(f"{DIM}{'─' * 80}{RESET}")
 
-    run_batch(
-        eval_messages,
-        cfg,
-        tag=f"{args.system}-{tag}",
-        on_event=print_event if args.verbose else None,
-        on_result=on_result,
-    )
+    # One batch per repeat, each with its own run-id tag: the same message id with the same tag would write every
+    # repeat to one trace file, and only the last repeat's trace would survive.
+    done = 0
+    for rep in range(1, args.repeats + 1):
+        batch = [m for m in eval_messages if m.get("_repeat", 1) == rep]
+        suffix = f"-r{rep}" if args.repeats > 1 else ""
+        run_batch(
+            batch,
+            cfg,
+            tag=f"{args.system}-{tag}{suffix}",
+            on_event=print_event if args.verbose else None,
+            on_result=lambda i, m, r, offset=done: on_result(offset + i, m, r),
+        )
+        done += len(batch)
 
     print(f"\n{BOLD}=== Computing Scorecard Metrics ==={RESET}")
     scorecard = calculate_scorecard(
@@ -108,7 +120,15 @@ def main():
         import asyncio
         from evaluation.engine import EvaluationEngine
         print(f"\n{BOLD}=== Running LLM-as-a-Judge Evaluation (Bias Controlled) ==={RESET}")
-        engine = EvaluationEngine()
+        if args.judge_model:
+            from evaluation.judge import OpenAICompatibleJudge
+            judge = OpenAICompatibleJudge(args.judge_model, args.judge_base_url or cfg.base_url,
+                                          args.judge_api_key or cfg.api_key)
+            engine = EvaluationEngine(judge, judge_model_name=args.judge_model)
+        else:
+            print(f"{RED}No --judge-model given: using the offline mock judge. Its scores come from fixed keyword "
+                  f"rules, not an LLM, so don't report them.{RESET}")
+            engine = EvaluationEngine()
         comp_report = asyncio.run(engine.evaluate_with_judge(
             runs=runs,
             messages=messages,

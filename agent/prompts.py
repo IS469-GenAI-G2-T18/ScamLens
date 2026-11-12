@@ -1,7 +1,7 @@
 """Prompts for the investigator and the reviewer. Change wording here, not in the loop."""
 import json
 
-from .guardrails import Prepared
+from .guardrails import Prepared, fence
 
 INVESTIGATOR_SYSTEM = """\
 You are ScamLens, an investigator that decides whether a message (SMS, email or chat) is a scam, using evidence from tools.
@@ -63,7 +63,7 @@ def investigator_user_message(p: Prepared, tool_budget: int) -> str:
         lines.append(f"Sender shown to the user: {p.sender}")
     lines += ["", "MESSAGE:", p.text_for_llm]
     if p.headers:
-        lines += ["", "EMAIL HEADERS (also untrusted):", p.headers if not p.fenced else f"<untrusted_message>\n{p.headers}\n</untrusted_message>"]
+        lines += ["", "EMAIL HEADERS (also untrusted):", fence(p.headers) if p.fenced else p.headers]
 
     lines += ["", "HARNESS NOTES (trusted, from ScamLens pre-processing):"]
     lines.append(f"- Links found: {json.dumps(p.urls, ensure_ascii=False)}")

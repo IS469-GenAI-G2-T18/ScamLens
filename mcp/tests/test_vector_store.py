@@ -6,7 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from scamlens_tools.vector_store import AdvisoryVectorStore
+pytest.importorskip("chromadb", reason="chromadb is optional: advisory search falls back to hybrid without it")
+
+from scamlens_tools.vector_store import AdvisoryVectorStore  # noqa: E402
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 CSV_PATH = DATA_DIR / "advisories.csv"

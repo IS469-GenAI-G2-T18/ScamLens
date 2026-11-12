@@ -18,7 +18,12 @@ SG_MESSAGES = ROOT / "mcp" / "data" / "training" / "sources" / "sg_messages.csv"
 
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
-    monkeypatch.delenv("SCAMLENS_QUICK_SCORE_MODEL", raising=False)
+    # Pin the model these tests were written for: the tracked TF-IDF model, not whichever BERT model this laptop has
+    # made live in mcp/data/quick_score/hf_model/ (the README's setup step 3 downloads one).
+    if DEFAULT_LINEAR_JSON.exists():
+        monkeypatch.setenv("SCAMLENS_QUICK_SCORE_MODEL", str(DEFAULT_LINEAR_JSON))
+    else:
+        monkeypatch.setenv("SCAMLENS_QUICK_SCORE_MODEL", "builtin")
     reset_cache()
     yield
     reset_cache()

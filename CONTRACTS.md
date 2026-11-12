@@ -34,6 +34,7 @@ Tools must **never** crash the server; return an error object instead.
 | `check_email_headers` | M2 | `headers: str` | `from_domain`, `reply_to_domain`, `return_path_domain`, `reply_to_mismatch`, `spf`, `dkim`, `dmarc` |
 | `search_advisories` | M3 | `query: str`, `k: int = 3` | `results: [{title, snippet, source, score}]`, with `score` from 0 to 1 |
 | `quick_score` | M3 | `text: str` | `scam_prob` (0 to 1), `model` |
+| `check_conversation` | M2 | `text: str` (the whole chat, one message per line) | `signals`, `matched_patterns`, `first_request`, `risk` |
 
 Extra fields are fine. Renaming or removing fields is a contract change.
 `mock_tools/server.py` is a working reference implementation of these shapes.
@@ -73,7 +74,7 @@ rs = run_batch(messages, preset("S4", disabled_tools=["check_link"]), tag="r1")
 | `llm_calls`, `prompt_tokens`, `completion_tokens`, `latency_s` | Cost and speed |
 | `review_rounds`, `review_approved` | Self-correction metrics (`None` when the reviewer is off) |
 | `injection_detected` | Harness detector fired |
-| `verdict_via` | `tool` (normal), `text_json`/`json_fallback` (the model didn't use the tool properly), `step_limit` |
+| `verdict_via` | `tool` (normal), `text_json`/`json_fallback` (the model didn't use the tool properly), `step_limit`; S1/S2 also `fallback` (no readable verdict) |
 | `trace_path`, `error` | Trace file; `error` is set only if the run crashed |
 
 **Systems and ablations** are config flags, not code changes:
@@ -91,11 +92,11 @@ rs = run_batch(messages, preset("S4", disabled_tools=["check_link"]), tag="r1")
 | No reviewer | `preset("S4", use_reviewer=False)` |
 | No guardrails | `preset("S4", use_guardrails=False)` |
 
-The tool budget (6) stays on in every system, so cost comparisons are fair.
+The tool budget (10 calls, `AgentConfig.tool_budget`) stays on in every system, so cost comparisons are fair.
 
 ## 5. Trace format (agent → Member 4)
 
-One file per run: `traces/<group>/<run_id>.jsonl` (group `investigate`, `compare/<comparison id>` or `smoke/<system>-<tag>`, set by `trace_group` in the config), one JSON object per line:
+One file per run: `traces/<group>/<run_id>.jsonl` (group `investigate`, `compare/<comparison id>`, `smoke/<system>-<tag>` or `eval/<system>-<tag>`, set by `trace_group` in the config), one JSON object per line:
 `{"run_id": "m042-r1", "t": 1.90, "type": "...", "data": {...}}`. `t` is seconds since the run started.
 
 | `type` | Key `data` fields |
