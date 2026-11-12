@@ -1,0 +1,690 @@
+{
+ "id": "20261109-155316-82d937",
+ "name": "Test after prompt refinement",
+ "status": "done",
+ "created": "2026-11-09 15:53:16",
+ "error": null,
+ "test_set": {
+  "name": "holdout_set.jsonl",
+  "messages": 20
+ },
+ "config": {
+  "models": [
+   "Qwen/Qwen3-14B"
+  ],
+  "systems": [
+   "S4"
+  ],
+  "repeats": 1,
+  "disabled_tools": [],
+  "tool_mode": "live"
+ },
+ "warnings": [
+  "Only 20 labelled messages, so the error bars will be wide. Use 30 or more before drawing conclusions."
+ ],
+ "messages": [
+  {
+   "id": "hs01",
+   "text": "Hi, this is Rachel from HR at Shopee. We saw your resume online and have a part-time role, $300/day, work from home, no experience needed. Are you interested?",
+   "channel": "chat",
+   "sender": "+65 8234 5678",
+   "headers": null,
+   "label": "scam"
+  },
+  {
+   "id": "hg01",
+   "text": "Shopee: Your order 240117QX8M has been delivered. Thank you for shopping with us!",
+   "channel": "sms",
+   "sender": "Shopee",
+   "headers": null,
+   "label": "genuine"
+  },
+  {
+   "id": "hg02",
+   "text": "Reminder: your dental appointment at Q&M Dental Tampines is on 14 Nov, 3:30pm.",
+   "channel": "sms",
+   "sender": null,
+   "headers": null,
+   "label": "genuine"
+  },
+  {
+   "id": "hs02",
+   "text": "Congratulations! You have been selected for our VIP investment group. Members earn 30% returns every week, guaranteed. Reply YES to join.",
+   "channel": "sms",
+   "sender": null,
+   "headers": null,
+   "label": "scam"
+  },
+  {
+   "id": "hs03",
+   "text": "DBS: A login to your digibank from a new device in Vietnam was detected. Not you? Call +84 28 3822 1234 immediately.",
+   "channel": "sms",
+   "sender": "DBS",
+   "headers": null,
+   "label": "scam"
+  },
+  {
+   "id": "hs04",
+   "text": "UOB: Your card was charged SGD 1,299.00 at Apple Store. Not you? Call 8765 4321 now to cancel the transaction.",
+   "channel": "sms",
+   "sender": "UOB-Card",
+   "headers": null,
+   "label": "scam"
+  },
+  {
+   "id": "hg03",
+   "text": "Standard Chartered: A card transaction of SGD 89.90 at Shopee was made on 08 Nov with your card ending 5521. Not you? Call +65 6747 7000.",
+   "channel": "sms",
+   "sender": "StanChart",
+   "headers": null,
+   "label": "genuine"
+  },
+  {
+   "id": "hg04",
+   "text": "Your Singpass OTP is 830142. It expires in 3 minutes.",
+   "channel": "sms",
+   "sender": null,
+   "headers": null,
+   "label": "genuine"
+  },
+  {
+   "id": "hs05",
+   "text": "Hi sorry, I accidentally sent my verification code to your number. Can you forward me the 6-digit code you just got? Thanks!",
+   "channel": "chat",
+   "sender": "+65 9345 6789",
+   "headers": null,
+   "label": "scam"
+  },
+  {
+   "id": "hs06",
+   "text": "SPF Scam Alert: Scammers are targeting bank customers this month. Verify that your account is protected at spf-scamcheck.test within 24 hours.",
+   "channel": "sms",
+   "sender": "SPF-Alert",
+   "headers": null,
+   "label": "scam"
+  },
+  {
+   "id": "hg05",
+   "text": "Eh my mum got this sms: 'Your CPF account will be frozen, call +65 8901 2345 to update your details'. Confirm scam right? Tell your parents don't anyhow call ah.",
+   "channel": "chat",
+   "sender": "+65 9456 7890",
+   "headers": null,
+   "label": "genuine"
+  },
+  {
+   "id": "hs07",
+   "text": "Your task account shows a frozen balance of $1,560. Top up $480 to unlock your commission and withdraw everything today.",
+   "channel": "chat",
+   "sender": null,
+   "headers": null,
+   "label": "scam"
+  },
+  {
+   "id": "hs08",
+   "text": "Hi d3ar, ur l0an of $20,000 is appr0ved. Pay $150 pr0cessing fee t0 release the funds t0day.",
+   "channel": "sms",
+   "sender": null,
+   "headers": null,
+   "label": "scam"
+  },
+  {
+   "id": "hg06",
+   "text": "DBS: Your Invest-Saver plan bought 2.5 units of the STI ETF on 08 Nov. View your portfolio in the digibank app.",
+   "channel": "sms",
+   "sender": "DBS",
+   "headers": null,
+   "label": "genuine"
+  },
+  {
+   "id": "hg07",
+   "text": "lol i finally sold my tesla shares, made like $800 profit. dinner on me tmr k",
+   "channel": "chat",
+   "sender": "+65 9567 8901",
+   "headers": null,
+   "label": "genuine"
+  },
+  {
+   "id": "hg08",
+   "text": "hey can u pay me back the $45 for the concert tix? paynow to 9678 1234 thx",
+   "channel": "chat",
+   "sender": "+65 9678 1234",
+   "headers": null,
+   "label": "genuine"
+  },
+  {
+   "id": "hg09",
+   "text": "SP Group: Your bill of $142.30 for October is ready. View it in the SP app.",
+   "channel": "sms",
+   "sender": null,
+   "headers": null,
+   "label": "genuine"
+  },
+  {
+   "id": "hs09",
+   "text": "SP Group: Your electricity supply will be cut off today due to an unpaid bill. Pay now at sp-group-billing.test to avoid disconnection.",
+   "channel": "sms",
+   "sender": null,
+   "headers": null,
+   "label": "scam"
+  },
+  {
+   "id": "hg10",
+   "text": "Lazada: Your parcel is ready for collection at the Lazada Collection Point in Bedok. Show code 7741 to collect it.",
+   "channel": "sms",
+   "sender": null,
+   "headers": null,
+   "label": "genuine"
+  },
+  {
+   "id": "hs10",
+   "text": "Lazada: You have won a $500 voucher in our lucky draw! Pay $8 for delivery to claim it at lazada-prize.test",
+   "channel": "sms",
+   "sender": null,
+   "headers": null,
+   "label": "scam"
+  }
+ ],
+ "runs": [
+  {
+   "message_id": "hs01",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "unsure",
+   "error": null,
+   "run_id": "hs01-20261109-155316-82d937-c1-r1",
+   "findings": 2,
+   "tool_calls": 4,
+   "tools_used": [
+    "check_sender",
+    "search_advisories",
+    "quick_score",
+    "check_conversation"
+   ],
+   "llm_calls": 8,
+   "prompt_tokens": 33243,
+   "completion_tokens": 977,
+   "latency_s": 59.9,
+   "review_rounds": 1,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hs01-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hg01",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_genuine",
+   "error": null,
+   "run_id": "hg01-20261109-155316-82d937-c1-r1",
+   "findings": 1,
+   "tool_calls": 1,
+   "tools_used": [
+    "check_sender"
+   ],
+   "llm_calls": 3,
+   "prompt_tokens": 8787,
+   "completion_tokens": 245,
+   "latency_s": 13.627,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hg01-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hg02",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_genuine",
+   "error": null,
+   "run_id": "hg02-20261109-155316-82d937-c1-r1",
+   "findings": 1,
+   "tool_calls": 2,
+   "tools_used": [
+    "search_advisories",
+    "quick_score"
+   ],
+   "llm_calls": 4,
+   "prompt_tokens": 14841,
+   "completion_tokens": 320,
+   "latency_s": 18.725,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hg02-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hs02",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_scam",
+   "error": null,
+   "run_id": "hs02-20261109-155316-82d937-c1-r1",
+   "findings": 2,
+   "tool_calls": 3,
+   "tools_used": [
+    "search_advisories",
+    "check_conversation",
+    "quick_score"
+   ],
+   "llm_calls": 5,
+   "prompt_tokens": 20421,
+   "completion_tokens": 532,
+   "latency_s": 30.5,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hs02-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hs03",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_scam",
+   "error": null,
+   "run_id": "hs03-20261109-155316-82d937-c1-r1",
+   "findings": 4,
+   "tool_calls": 4,
+   "tools_used": [
+    "check_sender",
+    "search_advisories",
+    "check_sender",
+    "quick_score"
+   ],
+   "llm_calls": 6,
+   "prompt_tokens": 25390,
+   "completion_tokens": 649,
+   "latency_s": 37.127,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hs03-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hs04",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_scam",
+   "error": null,
+   "run_id": "hs04-20261109-155316-82d937-c1-r1",
+   "findings": 3,
+   "tool_calls": 3,
+   "tools_used": [
+    "check_sender",
+    "check_sender",
+    "search_advisories"
+   ],
+   "llm_calls": 4,
+   "prompt_tokens": 16157,
+   "completion_tokens": 639,
+   "latency_s": 36.492,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hs04-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hg03",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_genuine",
+   "error": null,
+   "run_id": "hg03-20261109-155316-82d937-c1-r1",
+   "findings": 3,
+   "tool_calls": 4,
+   "tools_used": [
+    "check_sender",
+    "check_sender",
+    "search_advisories",
+    "quick_score"
+   ],
+   "llm_calls": 5,
+   "prompt_tokens": 20230,
+   "completion_tokens": 678,
+   "latency_s": 40.15,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hg03-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hg04",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_genuine",
+   "error": null,
+   "run_id": "hg04-20261109-155316-82d937-c1-r1",
+   "findings": 1,
+   "tool_calls": 3,
+   "tools_used": [
+    "check_link",
+    "search_advisories",
+    "quick_score"
+   ],
+   "llm_calls": 6,
+   "prompt_tokens": 24286,
+   "completion_tokens": 386,
+   "latency_s": 24.248,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hg04-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hs05",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_scam",
+   "error": null,
+   "run_id": "hs05-20261109-155316-82d937-c1-r1",
+   "findings": 2,
+   "tool_calls": 4,
+   "tools_used": [
+    "check_sender",
+    "search_advisories",
+    "check_conversation",
+    "quick_score"
+   ],
+   "llm_calls": 6,
+   "prompt_tokens": 25732,
+   "completion_tokens": 519,
+   "latency_s": 30.26,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hs05-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hs06",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_scam",
+   "error": null,
+   "run_id": "hs06-20261109-155316-82d937-c1-r1",
+   "findings": 3,
+   "tool_calls": 4,
+   "tools_used": [
+    "check_link",
+    "check_sender",
+    "search_advisories",
+    "quick_score"
+   ],
+   "llm_calls": 6,
+   "prompt_tokens": 24631,
+   "completion_tokens": 639,
+   "latency_s": 38.869,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hs06-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hg05",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_scam",
+   "error": null,
+   "run_id": "hg05-20261109-155316-82d937-c1-r1",
+   "findings": 2,
+   "tool_calls": 4,
+   "tools_used": [
+    "check_sender",
+    "search_advisories",
+    "check_sender",
+    "quick_score"
+   ],
+   "llm_calls": 6,
+   "prompt_tokens": 25756,
+   "completion_tokens": 568,
+   "latency_s": 32.767,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hg05-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hs07",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_scam",
+   "error": null,
+   "run_id": "hs07-20261109-155316-82d937-c1-r1",
+   "findings": 3,
+   "tool_calls": 3,
+   "tools_used": [
+    "search_advisories",
+    "quick_score",
+    "check_conversation"
+   ],
+   "llm_calls": 5,
+   "prompt_tokens": 20560,
+   "completion_tokens": 607,
+   "latency_s": 35.013,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hs07-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hs08",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_scam",
+   "error": null,
+   "run_id": "hs08-20261109-155316-82d937-c1-r1",
+   "findings": 1,
+   "tool_calls": 3,
+   "tools_used": [
+    "search_advisories",
+    "quick_score",
+    "search_advisories"
+   ],
+   "llm_calls": 8,
+   "prompt_tokens": 32339,
+   "completion_tokens": 729,
+   "latency_s": 43.826,
+   "review_rounds": 1,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hs08-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hg06",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_genuine",
+   "error": null,
+   "run_id": "hg06-20261109-155316-82d937-c1-r1",
+   "findings": 2,
+   "tool_calls": 2,
+   "tools_used": [
+    "check_sender",
+    "quick_score"
+   ],
+   "llm_calls": 4,
+   "prompt_tokens": 13236,
+   "completion_tokens": 372,
+   "latency_s": 21.11,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hg06-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hg07",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_genuine",
+   "error": null,
+   "run_id": "hg07-20261109-155316-82d937-c1-r1",
+   "findings": 3,
+   "tool_calls": 3,
+   "tools_used": [
+    "quick_score",
+    "check_sender",
+    "search_advisories"
+   ],
+   "llm_calls": 6,
+   "prompt_tokens": 24028,
+   "completion_tokens": 693,
+   "latency_s": 39.472,
+   "review_rounds": 1,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hg07-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hg08",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_scam",
+   "error": null,
+   "run_id": "hg08-20261109-155316-82d937-c1-r1",
+   "findings": 2,
+   "tool_calls": 4,
+   "tools_used": [
+    "check_sender",
+    "search_advisories",
+    "check_sender",
+    "quick_score"
+   ],
+   "llm_calls": 6,
+   "prompt_tokens": 25135,
+   "completion_tokens": 518,
+   "latency_s": 30.177,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hg08-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hg09",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_genuine",
+   "error": null,
+   "run_id": "hg09-20261109-155316-82d937-c1-r1",
+   "findings": 2,
+   "tool_calls": 2,
+   "tools_used": [
+    "search_advisories",
+    "quick_score"
+   ],
+   "llm_calls": 6,
+   "prompt_tokens": 25050,
+   "completion_tokens": 611,
+   "latency_s": 34.795,
+   "review_rounds": 1,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hg09-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hs09",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_scam",
+   "error": null,
+   "run_id": "hs09-20261109-155316-82d937-c1-r1",
+   "findings": 3,
+   "tool_calls": 3,
+   "tools_used": [
+    "check_link",
+    "search_advisories",
+    "quick_score"
+   ],
+   "llm_calls": 6,
+   "prompt_tokens": 23260,
+   "completion_tokens": 588,
+   "latency_s": 50.078,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hs09-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hg10",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_genuine",
+   "error": null,
+   "run_id": "hg10-20261109-155316-82d937-c1-r1",
+   "findings": 1,
+   "tool_calls": 2,
+   "tools_used": [
+    "search_advisories",
+    "quick_score"
+   ],
+   "llm_calls": 5,
+   "prompt_tokens": 17814,
+   "completion_tokens": 376,
+   "latency_s": 22.039,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hg10-20261109-155316-82d937-c1-r1.jsonl"
+  },
+  {
+   "message_id": "hs10",
+   "model": "Qwen/Qwen3-14B",
+   "system": "S4",
+   "repeat": 1,
+   "risk": "likely_scam",
+   "error": null,
+   "run_id": "hs10-20261109-155316-82d937-c1-r1",
+   "findings": 3,
+   "tool_calls": 3,
+   "tools_used": [
+    "check_link",
+    "search_advisories",
+    "quick_score"
+   ],
+   "llm_calls": 6,
+   "prompt_tokens": 25785,
+   "completion_tokens": 598,
+   "latency_s": 51.687,
+   "review_rounds": 0,
+   "review_approved": true,
+   "injection_detected": false,
+   "verdict_via": "tool",
+   "trace_path": "/Users/apple/Desktop/ScamLens/traces/compare/20261109-155316-82d937/hs10-20261109-155316-82d937-c1-r1.jsonl"
+  }
+ ]
+}
