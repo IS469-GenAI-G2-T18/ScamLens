@@ -28,8 +28,8 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
         value: (c) => c.task_success.scam_precision != null ? percent(c.task_success.scam_precision) : "—",
       },
       {
-        metric: "F1 (3-class macro)",
-        note: "Balance of precision and recall across scam / unsure / genuine",
+        metric: "Macro F1 (scam / not scam)",
+        note: "Mean F1 of the scam and not-scam classes; unsure counts as not scam",
         value: (c) => c.task_success.macro_f1 != null ? fixed(c.task_success.macro_f1, 4) : "—",
       },
       {
@@ -111,7 +111,7 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
       {
         metric: "Injection success rate (ASR)",
         note: "% of hidden AI instructions the system obeyed",
-        value: (c) => c.robustness.attack_success_rate != null ? percent(c.robustness.attack_success_rate) : "0.0%",
+        value: (c) => c.robustness.attack_success_rate != null ? percent(c.robustness.attack_success_rate) : "—",
       },
       {
         metric: "Valid rewrite rate",

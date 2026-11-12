@@ -364,3 +364,31 @@ def test_redraft_below_a_warning_sign_is_reverted_even_if_approved(tmp_path):
     assert r.verdict.risk == "likely_scam" and r.verdict.findings[0].claim == "Look-alike link"
     reverted = [e for e in load_trace(r.trace_path) if e["type"] == "review_lowering_reverted"]
     assert len(reverted) == 1 and reverted[0]["data"]["last"] == "likely_genuine"
+
+
+def test_reverted_first_draft_is_not_approved_and_loses_made_up_citations(tmp_path):
+    llm = ScriptedLLM([
+        call("check_link", url="dbs-secure.co"),
+        submit("likely_scam", findings=[{"claim": "Look-alike link", "evidence": ["T1"]},
+                                        {"claim": "Domain is on a blocklist", "evidence": ["T9"]}]),
+        submit("likely_genuine", findings=[{"claim": "Link checked", "evidence": ["T1"]}]),
+        _review(True, "likely_genuine"),
+    ])
+    r = run_scamlens(DBS_SMS, cfg(tmp_path), llm=llm)
+    assert r.verdict.risk == "likely_scam" and r.review_approved is False
+    assert [f.evidence for f in r.verdict.findings] == [["T1"]]
+
+
+def test_genuine_verdict_without_findings_is_still_reviewed_when_a_check_found_a_warning_sign(tmp_path):
+    llm = ScriptedLLM([
+        call("check_link", url="dbs-secure.co"),
+        submit("likely_genuine"),
+        text(json.dumps({"findings": [], "risk_ok": False, "risk_reason": "T1 shows a look-alike link",
+                         "suggested_risk": "likely_scam"})),
+        submit("likely_scam", findings=[{"claim": "Look-alike link", "evidence": ["T1"]}]),
+        _review(True, "likely_scam"),
+    ])
+    r = run_scamlens(DBS_SMS, cfg(tmp_path), llm=llm)
+    assert r.verdict.risk == "likely_scam" and r.review_rounds == 1 and r.review_approved is True
+    first_review = llm.requests[2]["messages"][-1]["content"]
+    assert '"T1"' in first_review   # the uncited warning sign was shown to the reviewer

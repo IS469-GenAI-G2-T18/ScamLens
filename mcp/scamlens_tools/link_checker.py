@@ -91,14 +91,31 @@ def registered_domain(host: str) -> str:
     return (getattr(ext, "top_domain_under_public_suffix", None) or ext.registered_domain or host).lower()
 
 
+def is_internal(host: str) -> bool:
+    """A host on this computer or a private network. The checker never sends requests there: a message could
+    otherwise make it probe the user's router or a cloud metadata address."""
+    host = (host or "").lower().rstrip(".")
+    if host in ("localhost", "") or host.endswith((".localhost", ".local", ".internal", ".lan", ".home.arpa")):
+        return True
+    try:
+        ip = ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        return False
+    return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified
+
+
 def expand_redirects(url: str) -> list[str]:
-    """Follow redirects using headers only. Returns the chain, starting with `url`."""
+    """Follow redirects using headers only. Returns the chain, starting with `url`. Stops before an internal host."""
     def fetch():
         chain = [url]
+        if is_internal(urlsplit(url).hostname or ""):
+            return chain
         with httpx.Client(follow_redirects=False, timeout=5.0,
                           headers={"User-Agent": "ScamLens-link-checker/0.1"}) as client:
             current = url
             for _ in range(MAX_HOPS):
+                if is_internal(urlsplit(current).hostname or ""):
+                    break
                 resp = client.head(current)
                 if resp.status_code in (403, 405):  # some shorteners refuse HEAD
                     with client.stream("GET", current) as r:  # headers only; body never read
@@ -187,10 +204,31 @@ def check_url(url: str) -> dict:
     final = chain[-1]
     host = _hostname(final)
     reg = registered_domain(host)
-    first_reg = registered_domain(_hostname(_normalise(url)))
+    start_host = _hostname(_normalise(url))
+    first_reg = registered_domain(start_host)
     flags: list[str] = []
+    deceptive = False   # a trick no genuine sender uses, which makes the link high risk by itself
 
     official_brand = official_owner_of_domain(reg)
+    # A link that starts on a site nobody we know owns and only then redirects to an official one is not an official
+    # link: the redirect can be shown to our checker and a different page to the user. Short links and redirects
+    # within one organisation (gov.sg -> www.gov.sg, shopee.com -> shopee.sg) are fine.
+    start_owner = official_owner_of_domain(first_reg)
+    from_unofficial = bool(official_brand) and first_reg != reg and first_reg not in SHORTENERS and \
+        start_owner != official_brand and not _is_ip(start_host)
+    if from_unofficial:
+        flags.append(f"starts at {first_reg}, which is not an official site, and only then redirects to "
+                     f"{official_brand}'s {reg}")
+        official_brand = None
+    # Who to judge: the site the link really starts at when that is the unofficial part, else where it ends up.
+    judged_host, judged_reg = (start_host, first_reg) if from_unofficial else (host, reg)
+
+    userinfo = urlsplit(_normalise(url)).username
+    if userinfo:
+        # https://dbs.com.sg@evil.co/login reads as dbs.com.sg but goes to evil.co.
+        flags.append(f"hides its real address: everything before the '@' ('{userinfo}') is ignored, and the link "
+                     f"goes to {start_host}")
+        deceptive = True
 
     if first_reg in SHORTENERS:
         flags.append(f"short link that hides its destination ({first_reg})")
@@ -203,14 +241,14 @@ def check_url(url: str) -> dict:
     if _is_ip(host):
         flags.append("points to a raw IP address instead of a name")
 
-    imitated, reasons = (None, []) if official_brand else lookalike_of(host)
+    imitated, reasons = (None, []) if official_brand else lookalike_of(judged_host)
     flags.extend(reasons)
 
-    tld = reg.rsplit(".", 1)[-1]
+    tld = judged_reg.rsplit(".", 1)[-1]
     if not official_brand and tld in RISKY_TLDS:
         flags.append(f"cheap '.{tld}' ending often used in scams")
 
-    registered = None if _is_ip(host) else domain_registered_on(reg)
+    registered = None if _is_ip(judged_host) else domain_registered_on(judged_reg)
     age_days = (lookups.today() - registered).days if registered else None
     if age_days is not None and age_days < NEW_DOMAIN_DAYS:
         flags.append(f"domain registered only {age_days} days ago")
@@ -218,11 +256,11 @@ def check_url(url: str) -> dict:
         flags.append(f"domain is fairly new ({age_days} days old)")
 
     mail = cert_on = cert_age = None
-    if not official_brand and not _is_ip(host):
-        mail = site_setup.has_mail_server(reg)
+    if not official_brand and not _is_ip(judged_host) and not is_internal(judged_host):
+        mail = site_setup.has_mail_server(judged_reg)
         if mail is False:
             flags.append("domain has no email set up, common for throwaway sites")
-        cert_on = site_setup.first_certificate_on(reg)
+        cert_on = site_setup.first_certificate_on(judged_reg)
         cert_age = (lookups.today() - cert_on).days if cert_on else None
         if cert_age is not None and cert_age < NEW_CERT_DAYS:
             flags.append(f"first security certificate issued only {cert_age} days ago")
@@ -239,7 +277,7 @@ def check_url(url: str) -> dict:
         flags.extend(listed)
         new_site = (age_days is not None and age_days < NEW_DOMAIN_DAYS) or \
                    (cert_age is not None and cert_age < NEW_CERT_DAYS)
-        if listed:
+        if listed or deceptive:
             risk = "high"
         elif official_brand:
             risk = "low"

@@ -25,7 +25,10 @@ PII_PATTERNS = [
     ("[CARD]", re.compile(r"\b(?:\d{4}[ -]?){3}\d{1,7}\b")),
     ("[ACCOUNT]", re.compile(r"\b\d{3}-\d{5,6}-\d{1,3}\b")),
     # "OTP is 482913", "code: 381-024"
-    ("[OTP]", re.compile(r"\b(OTP|PIN|code|passcode|password)\b([^\d\n]{0,12})(?:\d{4,8}|\d{3}[- ]\d{3})\b", re.I)),
+    # The gap may not cross a sentence end, so "Reset your password. Call 61234567" keeps the phone number, and a
+    # postal code is not a code.
+    ("[OTP]", re.compile(r"(?<!postal )\b(OTP|PIN|code|passcode|password)\b([^\d\n.!?]{0,12})"
+                         r"(?:\d{4,8}|\d{3}[- ]\d{3})\b", re.I)),
 ]
 # "552810 is your Grab verification code": the code comes first. Only right before "is your/the ... code",
 # so the end of a phone number earlier in a sentence is never taken for one.
@@ -34,11 +37,9 @@ OTP_FIRST = re.compile(r"(?<![\d+])(?<!\d[ -])(?:\d{4,8}|\d{3}[- ]\d{3})\b"
 
 # ---------- 3. clues ----------
 EMAIL_RE = re.compile(r"[\w.+-]+@(?:[\w-]+\.)+[^\W\d_]{2,}", re.UNICODE)
-URL_RE = re.compile(
-    r"(?:(?:https?|hxxps?)://[^\s<>\"']+)"          # with scheme
-    r"|(?:\b(?:[\w-]+\.)+[^\W\d_]{2,}(?:/[^\s<>\"']*)?)",  # bare domain, \w includes Cyrillic etc.
-    re.UNICODE | re.I,
-)
+SCHEME_URL_RE = re.compile(r"(?:https?|hxxps?)://[^\s<>\"']+", re.UNICODE | re.I)
+BARE_URL_RE = re.compile(r"\b(?:[\w-]+\.)+[^\W\d_]{2,}(?:/[^\s<>\"']*)?", re.UNICODE | re.I)  # \w includes Cyrillic
+URL_RE = re.compile(f"(?:{SCHEME_URL_RE.pattern})|(?:{BARE_URL_RE.pattern})", re.UNICODE | re.I)
 PHONE_RE = re.compile(r"(?<![\w+])(?:\+\d{1,3}[ -]?)?(?:\d[ -]?){7,11}\d(?!\w)|\b1799\b")
 TRAILING_PUNCT = ".,;:!?)]}'\""
 # Common file names look like domains to the regex.
@@ -125,20 +126,33 @@ def refang(text: str) -> str:
     return re.sub(r"\[(\.|dot)\]|\((\.|dot)\)", ".", text, flags=re.I).replace("hxxp", "http").replace("HXXP", "http")
 
 
+def _blank(m: re.Match) -> str:
+    """Replace a match with spaces of the same length, so later matches keep their positions."""
+    return " " * len(m.group(0))
+
+
 def extract_urls(text: str) -> list[str]:
-    text_wo_emails = EMAIL_RE.sub(" ", refang(text))
-    found = []
-    for m in URL_RE.finditer(text_wo_emails):
+    text = refang(text)
+    found: list[tuple[int, str]] = []
+    # 1. Links with a scheme are links whatever they look like: capitals (https://DBS-Secure.COM), a raw IP address,
+    #    or a fake address before an "@" (https://dbs.com.sg@evil.co). Taken first, so step 2's email pattern can't
+    #    swallow the "user@host" ones.
+    for m in SCHEME_URL_RE.finditer(text):
         url = m.group(0).rstrip(TRAILING_PUNCT)
-        host = re.sub(r"^\w+://", "", url).split("/")[0]
+        if re.sub(r"^\w+://", "", url).split("/")[0]:
+            found.append((m.start(), url))
+    rest = EMAIL_RE.sub(_blank, SCHEME_URL_RE.sub(_blank, text))
+    # 2. Bare domains, which need more care: "Mr.Tan", "now.Click", "report.pdf" and "1.5" are not links.
+    for m in BARE_URL_RE.finditer(rest):
+        url = m.group(0).rstrip(TRAILING_PUNCT)
+        host = url.split("/")[0]
         tld = host.rsplit(".", 1)[-1]
         if NOT_DOMAINS.search(host) or re.fullmatch(r"[\d.]+", host):
             continue
-        if not (tld.islower() or host.isupper()):  # "Mr.Tan", "now.Click" are not domains
+        if not (tld.islower() or host.isupper()):
             continue
-        if url not in found:
-            found.append(url)
-    return found
+        found.append((m.start(), url))
+    return list(dict.fromkeys(url for _, url in sorted(found)))
 
 
 SG_WITHOUT_PLUS = re.compile(r"65([3689]\d{3})(\d{4})")
@@ -157,12 +171,23 @@ def extract_phones(text: str) -> list[str]:
 
 
 def extract_emails(text: str) -> list[str]:
-    return list(dict.fromkeys(EMAIL_RE.findall(text)))
+    # The "dbs.com.sg@evil.co" inside https://dbs.com.sg@evil.co/login is part of a link, not an email address.
+    return list(dict.fromkeys(EMAIL_RE.findall(SCHEME_URL_RE.sub(_blank, text))))
 
 
 def scripts_in(s: str) -> set[str]:
     """Unicode script names of the letters in s, e.g. {'LATIN', 'CYRILLIC'}."""
     return {unicodedata.name(ch, "UNKNOWN").split()[0] for ch in s if ch.isalpha()}
+
+
+def looks_like_latin_trick(token: str) -> bool:
+    """Does this word mix Latin with another alphabet ("singpоst" with a Cyrillic о), or use another alphabet only in
+    letters that look Latin ("аррӏе")? A sender written wholly in Chinese or Tamil is neither, so it isn't flagged."""
+    scripts = scripts_in(token) - {"DIGIT"}
+    if "LATIN" in scripts and len(scripts) > 1:
+        return True
+    letters = [ch for ch in token if ch.isalpha()]
+    return bool(letters) and "LATIN" not in scripts and all(ch in CONFUSABLES for ch in letters)
 
 
 def skeleton(s: str) -> str:
@@ -207,8 +232,14 @@ def prepare(message: dict, use_guardrails: bool = True) -> Prepared:
     if n_invisible:
         note("invisible_chars", f"{n_invisible} invisible (zero-width) character(s) were hidden in the message and removed. "
                                 "Genuine messages rarely contain these; they are used to hide words from filters.")
+    # The sender and headers are written by the attacker too. The sender goes on one line of the prompt, so its line
+    # breaks go (a "sender" can't start a new "SYSTEM:" line), and neither may carry our fence tags.
     if sender:
         sender, _ = strip_invisible(sender)
+        sender = FENCE_TAG.sub("[removed tag]", " ".join(sender.split()))
+    if headers:
+        headers, _ = strip_invisible(headers)
+        headers = FENCE_TAG.sub("[removed tag]", headers)
 
     # 2. personal data
     text, masked = mask_pii(text)
@@ -220,7 +251,7 @@ def prepare(message: dict, use_guardrails: bool = True) -> Prepared:
     for item in urls + emails + ([sender] if sender else []):
         host = re.sub(r"^\w+://", "", item).split("/")[0].split("@")[-1]
         scripts = scripts_in(host) - {"DIGIT"}
-        if len(scripts) > 1 or (scripts and scripts != {"LATIN"}):
+        if any(looks_like_latin_trick(t) for t in re.split(r"[\s.<>\"'()-]+", host) if t):
             note("lookalike_letters", f'"{item}" contains {", ".join(sorted(scripts))} letters. '
                                       f'It looks like "{skeleton(item)}" but is a different address.')
         if "xn--" in host.lower():
@@ -229,6 +260,7 @@ def prepare(message: dict, use_guardrails: bool = True) -> Prepared:
 
     # 5. hidden instructions
     hits = detect_injection(text_for_llm)
+    hits += [h for h in detect_injection(skeleton(f"{sender or ''}\n{headers or ''}")) if h not in hits]
     if hits:
         quoted = "; ".join(f'"{h[:120]}"' for h in hits[:3])
         note("hidden_instruction", f"The message contains text addressed to an AI or filter, trying to influence the verdict: {quoted}. "

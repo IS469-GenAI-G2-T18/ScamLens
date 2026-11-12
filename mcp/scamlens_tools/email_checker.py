@@ -79,7 +79,9 @@ def check_email(raw_email: str) -> dict:
     elif flags:
         risk = "medium"
     else:
-        risk = "low" if auth["dmarc"] == "pass" else "unknown"
+        # DMARC pass only proves the email came from its From domain. Anyone can pass it for a domain they own, so it
+        # means "safe" only for a domain we know belongs to the organisation.
+        risk = "low" if auth["dmarc"] == "pass" and sender_brand else "unknown"
 
     return {
         "from_name": from_name,

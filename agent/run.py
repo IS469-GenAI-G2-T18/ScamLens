@@ -35,6 +35,7 @@ class ScamLens:
             await self.tools.__aenter__()
             unknown = set(self.cfg.disabled_tools) - set(self.tools.names)
             if unknown:
+                await self.tools.__aexit__(None, None, None)  # __aexit__ won't run, so stop the server here
                 raise ValueError(f"disabled_tools {sorted(unknown)} are not on the tool server {self.tools.names}")
         return self
 
@@ -96,6 +97,9 @@ class ScamLens:
                 # whether or not the reviewer approved the lower level.
                 trace.log("review_lowering_reverted", first=first_risk, last=verdict.risk, warning_signs=signs)
                 verdict = first_verdict
+                # The first draft is the one the reviewer sent back, so it was never approved. Marking it approved
+                # would also skip drop_unsupported() below and keep any made-up evidence ids it cites.
+                approved = False
             if not approved:
                 verdict = drop_unsupported(verdict, inv.evidence)
                 if result["risk_objection"] and rounds and verdict.risk != first_risk and verdict.risk != "unsure":

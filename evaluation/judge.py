@@ -257,6 +257,23 @@ def parse_structured_pairwise(text: str) -> tuple[str, str]:
 # Offline Mock Judge for CI/CD and Deterministic Testing
 # ==============================================================================
 
+class OpenAICompatibleJudge:
+    """A real judge: any OpenAI-compatible server (vLLM, Ollama, a hosted API), through the agent's own LLM wrapper.
+    Use a model from a different family than the agent's, so the judge does not favour its own kind of answer."""
+
+    def __init__(self, model: str, base_url: str, api_key: str = "EMPTY", timeout_s: float = 120):
+        from agent.config import AgentConfig
+        from agent.llm import LLM
+
+        self.model = model
+        self._llm = LLM(AgentConfig(model=model, base_url=base_url, api_key=api_key, llm_timeout_s=timeout_s,
+                                    chat_template_kwargs={}))
+
+    async def chat(self, messages: list[dict[str, str]], temperature: float = 0.0) -> str:
+        resp = await self._llm.chat(messages, temperature=temperature)
+        return resp.choices[0].message.content or ""
+
+
 class OfflineMockJudge:
     """Deterministic mock judge for offline execution, unit tests, and CI/CD without network access."""
 
@@ -584,6 +601,7 @@ Reasoning Coherence
 __all__ = [
     "LLMJudge",
     "OfflineMockJudge",
+    "OpenAICompatibleJudge",
     "JudgeLLMProtocol",
     "PointwiseScoreResult",
     "PairwiseComparisonResult",

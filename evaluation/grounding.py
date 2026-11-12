@@ -104,10 +104,13 @@ def evaluate_grounding(
     cit_metric = verify_trace_citations(runs, traces=traces)
     rag_rep = evaluate_rag(runs, messages, traces=traces)
 
+    # precision: share of cited ids that exist; recall: share of findings whose citations all exist.
+    precision = (cit_metric.valid_cited_tags / cit_metric.total_cited_tags) if cit_metric.total_cited_tags else None
+    recall = cit_metric.citation_grounding_pass_rate
     cit_pr = CitationPrecisionRecallMetric(
-        precision=1.0 if cit_metric.total_cited_tags > 0 and cit_metric.hallucinated_cited_tags == 0 else 0.85,
-        recall=cit_metric.citation_grounding_pass_rate,
-        f1_score=0.90,
+        precision=precision,
+        recall=recall,
+        f1_score=(2 * precision * recall / (precision + recall)) if precision is not None and (precision + recall) else None,
         supported_citations_count=cit_metric.valid_cited_tags,
         total_citations_count=cit_metric.total_cited_tags,
         critical_evidence_cited_count=cit_metric.valid_cited_tags,

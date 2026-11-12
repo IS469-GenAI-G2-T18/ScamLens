@@ -258,9 +258,8 @@ def check_answer_relevance(
     v_lower = v_text.lower()
     # At least some key entity/topic or domain relevance
     matches = sum(1 for w in key_msg_words if w in v_lower)
-    if matches >= 1 or any(k in v_lower for k in ("scam", "phishing", "genuine", "safe", "hotline", "link", "sender")):
-        return True
-    return False
+    # Words such as "scam" or "link" appear in almost every verdict, so they don't show it addresses this message.
+    return matches >= 1
 
 
 # ==============================================================================
