@@ -102,6 +102,23 @@ You can investigate a message without the web app. This uses the model in `.env`
 
 Add `--full` to see complete tool results.
 
+## Saved Results and Traces
+
+The agent comparisons in the report are saved in the repo, so you can view them without rerunning anything or connecting a model.
+
+- `results/comparisons/` has one file per comparison: the settings, the scores and every verdict.
+- `traces/compare/` has a trace for every message in those comparisons: each tool call, what the tool returned, the reviewer's check and the final verdict.
+
+To view them, start the app (step 4) and open the **Evaluate** page. Pick one or more saved comparisons and click **Compare** to see their scores side by side. In the example table, click a verdict to see how the agent reached it.
+
+To replay a trace in the terminal, pass its file. Add `--full` to see complete tool results:
+
+```bash
+.venv/bin/python scripts/show_trace.py traces/compare/20261108-191141-2fe198/sgb051-20261108-191141-2fe198-c1-r1.jsonl
+```
+
+New investigations and comparisons also save files here. Commit only the ones you want to share. To delete old traces from single investigations and smoke tests, run `.venv/bin/python scripts/prune_traces.py`. It never deletes comparison traces.
+
 ## Common Problems
 
 | Problem | Cause | Fix |
